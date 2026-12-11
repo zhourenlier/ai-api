@@ -1,0 +1,208 @@
+import { createPinia, setActivePinia } from 'pinia';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError, type Admin, type AdminClient, type AdminGroup } from '@project/api-client';
+import { useAdminsPage } from '../src/modules/system/useAdminsPage';
+import { useGroupsPage } from '../src/modules/system/useGroupsPage';
+import { useAuditLogList } from '../src/modules/audit/useAuditLogList';
+import { useAdminSessionStore } from '../src/modules/auth/session';
+
+function client(overrides: Partial<AdminClient> = {}): AdminClient {
+  return {
+    getHealth: vi.fn(),
+    login: vi.fn(),
+    logout: vi.fn(),
+    me: vi.fn(),
+    listPermissions: vi.fn().mockResolvedValue([]),
+    listAdmins: vi.fn().mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 20 }),
+    createAdmin: vi.fn(),
+    updateAdmin: vi.fn(),
+    deleteAdmin: vi.fn(),
+    resetAdminPassword: vi.fn(),
+    listAdminGroups: vi.fn().mockResolvedValue([]),
+    createAdminGroup: vi.fn(),
+    updateAdminGroup: vi.fn(),
+    deleteAdminGroup: vi.fn(),
+    listOperationLogs: vi.fn().mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 20 }),
+    listLoginLogs: vi.fn().mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 20 }),
+    getOperationLog: vi.fn(),
+    ...overrides,
+  };
+}
+
+function session(permissions: string[]) {
+  const store = useAdminSessionStore();
+  store.establish('token', { id: 7, username: 'operator', displayName: 'Operator', permissions });
+  return store;
+}
+
+beforeEach(() => {
+  window.localStorage?.clear();
+  setActivePinia(createPinia());
+});
+
+describe('Admin page state', () => {
+  it('validates a form before issuing requests and reloads after successful creation', async () => {
+    const api = client();
+    const state = useAdminsPage(api, session(['system.admin.create', 'system.admin-group.read']));
+    state.openCreateDialog();
+    await state.save();
+    expect(state.formError.value).not.toBe('');
+    expect(api.createAdmin).not.toHaveBeenCalled();
+    state.form.value = {
+      username: ' new-user ',
+      displayName: ' Operator ',
+      password: 'long-password-123',
+      status: 'enabled',
+      groupIds: [2],
+    };
+    await state.save();
+    expect(api.createAdmin).toHaveBeenCalledWith({
+      username: 'new-user',
+      displayName: 'Operator',
+      password: 'long-password-123',
+      status: 'enabled',
+      groupIds: [2],
+    });
+    expect(api.listAdmins).toHaveBeenCalledOnce();
+    expect(state.dialogVisible.value).toBe(false);
+    expect(state.saving.value).toBe(false);
+  });
+
+  it('blocks unauthorized dialogs and protected deletion', async () => {
+    const api = client();
+    const state = useAdminsPage(api, session([]));
+    state.openCreateDialog();
+    expect(state.dialogVisible.value).toBe(false);
+    await state.remove({ id: 1, isRoot: true } as Admin);
+    await state.remove({ id: 2, isRoot: false } as Admin);
+    expect(api.deleteAdmin).not.toHaveBeenCalled();
+    await state.load();
+    expect(api.listAdminGroups).not.toHaveBeenCalled();
+  });
+
+  it.each([0, 403, 500])(
+    'retains request failure (%s), resets loading, and can retry',
+    async (status) => {
+      const failure = new ApiError({
+        message: 'unavailable',
+        code: 'FAILED',
+        httpStatus: status,
+        requestId: 'request-7',
+      });
+      const api = client({
+        listAdmins: vi
+          .fn()
+          .mockRejectedValueOnce(failure)
+          .mockResolvedValue({ items: [], total: 0 }),
+      });
+      const state = useAdminsPage(api, session([]));
+      await state.load();
+      expect(state.error.value).toBe(failure);
+      expect(state.loading.value).toBe(false);
+      await state.search();
+      expect(state.error.value).toBeNull();
+      expect(state.page.value).toBe(1);
+    },
+  );
+});
+
+describe('Group page state', () => {
+  it('requires loaded permissions and a name, and reuses the loaded catalog', async () => {
+    const api = client();
+    const state = useGroupsPage(
+      api,
+      session(['system.admin-group.create', 'system.permission.read']),
+    );
+    await state.save();
+    expect(api.createAdminGroup).not.toHaveBeenCalled();
+    await state.openDialog();
+    await state.save();
+    expect(api.createAdminGroup).not.toHaveBeenCalled();
+    state.form.value = {
+      name: ' Editors ',
+      description: ' Example ',
+      permissionCodes: ['system.admin.read'],
+    };
+    await state.save();
+    expect(api.createAdminGroup).toHaveBeenCalledWith({
+      name: 'Editors',
+      description: 'Example',
+      permissionCodes: ['system.admin.read'],
+    });
+    await state.openDialog();
+    expect(api.listPermissions).toHaveBeenCalledOnce();
+  });
+
+  it('blocks protected/unauthorized edits and preserves catalog failures for retry', async () => {
+    const api = client({
+      listPermissions: vi.fn().mockRejectedValueOnce(new Error('forbidden')).mockResolvedValue([]),
+    });
+    const store = session([]);
+    const state = useGroupsPage(api, store);
+    await state.openDialog();
+    expect(state.dialogVisible.value).toBe(false);
+    store.establish('token', {
+      id: 7,
+      username: 'operator',
+      displayName: 'Operator',
+      permissions: ['system.admin-group.update', 'system.permission.read'],
+    });
+    await state.openDialog({ isRoot: true } as AdminGroup);
+    expect(state.dialogVisible.value).toBe(false);
+    await state.openDialog({
+      id: 4,
+      isRoot: false,
+      name: 'editors',
+      description: '',
+      permissionCodes: [],
+    } as unknown as AdminGroup);
+    expect(state.formError.value).toBe('forbidden');
+    expect(state.loadingPermissions.value).toBe(false);
+    await state.ensurePermissions();
+    expect(state.permissionsLoaded.value).toBe(true);
+  });
+});
+
+describe('Audit page state', () => {
+  it.each(['login', 'operation'] as const)(
+    'resets pagination and applies %s filters',
+    async (kind) => {
+      const api = client();
+      const state = useAuditLogList({ kind }, api);
+      state.page.value = 9;
+      state.keyword.value = ' lookup ';
+      state.result.value = 'failure';
+      await state.search();
+      expect(kind === 'login' ? api.listLoginLogs : api.listOperationLogs).toHaveBeenCalledWith({
+        page: 1,
+        pageSize: 20,
+        result: 'failure',
+        [kind === 'login' ? 'username' : 'action']: 'lookup',
+      });
+      expect(state.loading.value).toBe(false);
+    },
+  );
+
+  it('keeps list and detail errors separate', async () => {
+    const listFailure = new Error('offline');
+    const detailFailure = new Error('forbidden');
+    const api = client({
+      listOperationLogs: vi.fn().mockRejectedValue(listFailure),
+      getOperationLog: vi.fn().mockRejectedValue(detailFailure),
+    });
+    const state = useAuditLogList({ kind: 'operation' }, api);
+    await state.load();
+    await state.showDetail({
+      id: 5,
+      account: '',
+      action: '',
+      createdAt: '',
+      ip: '',
+      requestId: '',
+      result: 'success',
+    });
+    expect(state.error.value).toBe(listFailure);
+    expect(state.detailError.value).toBe(detailFailure);
+    expect(state.detail.value).toBeNull();
+  });
+});

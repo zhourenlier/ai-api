@@ -1,0 +1,127 @@
+version: '3'
+
+tasks:
+  docs:check:
+    desc: 校验目录 README 和带日期的核心业务更新日志
+    cmds:
+      - node server/tests/validation/check-docs.mjs
+      - node server/tests/validation/check-changelog.mjs
+
+  server:check:
+    desc: 校验 Go 格式、静态分析、MySQL Ent 模型
+    dir: server
+    cmds:
+      - node tests/validation/check-go-format.mjs
+      - go vet ./...
+      - node tests/validation/check-ent-schema.mjs
+      - node tests/validation/check-mysql-architecture.mjs
+      - node tests/validation/check-provider-boundaries.mjs
+      - go run ./tests/validation/check-business-comments.go
+      - go run ./tests/validation/check-import-boundaries.go
+      - go run ./tests/validation/check-contract.go
+      - node tests/validation/check-secrets.mjs
+
+  wire:generate:
+    desc: 重新生成 HTTP 服务与管理受控命令的 Wire 注入器
+    cmds:
+      - go -C server run -mod=mod github.com/google/wire/cmd/wire ./services/api/cmd/server ./services/admin/cmd/server ./services/admin/cmd/bootstrap ./services/admin/cmd/purge-logs
+
+  wire:check:
+    desc: 校验 Wire 生成文件
+    cmds:
+      - node server/tests/validation/check-wire.mjs
+
+  ent:generate:
+    desc: 从 Ent schema 重新生成 MySQL 数据访问代码
+    cmds:
+      - go -C server generate ./data/default/ent
+
+  frontend:admin:install:
+    desc: 安装 Admin 应用的锁定依赖
+    dir: frontend/apps/admin
+    cmds:
+      - npm ci
+
+  frontend:web:install:
+    desc: 安装 Web 应用的锁定依赖
+    dir: frontend/apps/web
+    cmds:
+      - npm ci
+
+  frontend:install:
+    desc: 依次安装两个独立前端应用的锁定依赖
+    cmds:
+      - task: frontend:admin:install
+      - task: frontend:web:install
+
+  frontend:admin:check:
+    desc: 校验 Admin 应用的格式、Lint、类型、契约、隔离、测试与构建
+    dir: frontend/apps/admin
+    cmds:
+      - npm run format:check
+      - npm run lint
+      - npm run typecheck
+      - npm run api:check
+      - npm run api:no-manual-request:check
+      - npm run isolation:check
+      - npm run test
+      - npm run build
+
+  frontend:web:check:
+    desc: 校验 Web 应用的格式、Lint、类型、契约、隔离、测试与构建
+    dir: frontend/apps/web
+    cmds:
+      - npm run format:check
+      - npm run lint
+      - npm run typecheck
+      - npm run api:check
+      - npm run api:no-manual-request:check
+      - npm run isolation:check
+      - npm run test
+      - npm run build
+
+  frontend:check:
+    desc: 依次汇总两个完全隔离的前端应用检查
+    cmds:
+      - task: frontend:admin:check
+      - task: frontend:web:check
+
+  api:check:
+    desc: 分别校验两个应用的 OpenAPI 契约与私有客户端
+    cmds:
+      - npm --prefix frontend/apps/admin run api:check
+      - npm --prefix frontend/apps/web run api:check
+
+  test:
+    desc: 执行后端单元测试；前端测试由 frontend:check 分别执行
+    cmds:
+      - go -C server test ./...
+
+  worker:run:
+    desc: 启动直连 RabbitMQ 消费 Worker（需要外部 MySQL 与 RabbitMQ）
+    cmds:
+      - go -C server run ./services/worker/cmd/worker
+
+  migration:run:
+    desc: 显式执行 MySQL Ent 迁移
+    cmds:
+      - go -C server run ./cmd/migrate
+
+  integration:test:
+    desc: 使用显式配置的外部 MySQL、RabbitMQ 与测试管理服务运行集成测试
+    cmds:
+      - go -C server test -tags=integration ./tests/integration/...
+
+  flow:check:
+    desc: 校验结构化流程日志约束
+    cmds:
+      - node server/tests/validation/check-flow-logging.mjs
+
+  perf:check:
+    desc: 校验性能分析文档与基准脚本入口
+    cmds:
+      - node server/tests/validation/check-performance.mjs
+
+  validate:
+    desc: 运行全部发布前门禁
+    deps: [docs:check, server:check, wire:check, frontend:check, test, flow:check, perf:check]

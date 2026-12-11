@@ -1,0 +1,55 @@
+.mobile-page-layout {
+  min-height: 100vh;
+  background: #f7f8fa;
+}
+
+.mobile-page-layout__header {
+  display: flex;
+  min-height: 58px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 20px;
+  border-bottom: 1px solid #d9e1e8;
+  background: #ffffff;
+}
+
+.mobile-page-layout__brand {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  color: #17324d;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.mobile-page-layout__brand img {
+  flex: 0 0 auto;
+}
+
+.mobile-page-layout__home {
+  color: #07566d;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.mobile-page-layout__content {
+  width: min(100% - 40px, 640px);
+  margin: 0 auto;
+  padding: 34px 0 52px;
+}
+
+.mobile-page-layout__eyebrow {
+  margin: 0 0 8px;
+  color: #0d6e8a;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.mobile-page-layout__content h1 {
+  margin: 0;
+  color: #17324d;
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.3;
+}

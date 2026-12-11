@@ -1,0 +1,38 @@
+server:
+  service: api
+  env: dev
+  http:
+    host: 127.0.0.1
+    port: 8000
+    mode: debug
+admin:
+  http:
+    host: 127.0.0.1
+    port: 8001
+    mode: debug
+data:
+  database:
+    driver: mysql
+    source: user:password@tcp(127.0.0.1:3306)/project?charset=utf8mb4&parseTime=True&loc=Local
+  redis:
+    addr: 127.0.0.1:6379
+    password: ""
+    prefix: project_
+    db: 0
+    read_timeout: 200ms
+    write_timeout: 200ms
+rabbitmq:
+  source: amqp://guest:guest@127.0.0.1:5672/
+  prefix: project_
+jwt_auth:
+  key: replace-in-deployment
+  expire_timeout: 24h
+worker:
+  enabled: false
+  max_attempts: 3
+other:
+  allow_origins: ["http://localhost:5173", "http://localhost:5174"]
+upload:
+  local_dir: uploads
+  base_url: /uploads
+  max_mb: 10

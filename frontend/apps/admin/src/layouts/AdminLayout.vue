@@ -1,0 +1,205 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue';
+import { Expand, Fold } from '@element-plus/icons-vue';
+import { useRoute, useRouter } from 'vue-router';
+import {
+  ADMIN_ACCOUNT_ICON,
+  ADMIN_NAVIGATION_GROUPS,
+  visibleAdminNavigation,
+} from '../navigation/admin-navigation';
+import { useAdminSessionStore } from '../modules/auth/session';
+
+defineProps<{ title: string }>();
+
+const route = useRoute();
+const router = useRouter();
+const session = useAdminSessionStore();
+const collapsed = ref(false);
+const navigation = computed(() => visibleAdminNavigation(session.permissions));
+
+function itemsFor(group: (typeof ADMIN_NAVIGATION_GROUPS)[number]) {
+  return navigation.value.filter((item) => item.group === group);
+}
+
+async function selectMenu(path: string) {
+  if (route.path !== path) await router.push(path);
+}
+
+async function handleAccount(command: string) {
+  if (command !== 'logout') return;
+  try {
+    await session.logout();
+  } catch {
+    // 登出请求失败也必须清理本地会话，避免保留已不可信的访问状态。
+  }
+  await router.replace('/login');
+}
+</script>
+
+<template>
+  <el-container class="admin-shell">
+    <el-aside class="sidebar" :width="collapsed ? '72px' : '244px'">
+      <div class="brand" :class="{ compact: collapsed }">
+        <span class="brand-mark">P</span>
+        <span v-if="!collapsed">项目后台</span>
+      </div>
+      <nav class="nav" aria-label="后台菜单">
+        <el-menu :collapse="collapsed" :default-active="route.path" @select="selectMenu">
+          <template v-for="group in ADMIN_NAVIGATION_GROUPS" :key="group">
+            <p v-if="!collapsed && itemsFor(group).length" class="nav-group">{{ group }}</p>
+            <el-menu-item v-for="item in itemsFor(group)" :key="item.key" :index="item.path">
+              <el-icon><component :is="item.icon" /></el-icon>
+              <template #title>{{ item.title }}</template>
+            </el-menu-item>
+          </template>
+        </el-menu>
+      </nav>
+      <div class="sidebar-footer">
+        <el-tooltip :content="collapsed ? '展开侧栏' : '收起侧栏'" placement="right">
+          <el-button circle text aria-label="切换侧栏" @click="collapsed = !collapsed">
+            <el-icon><component :is="collapsed ? Expand : Fold" /></el-icon>
+          </el-button>
+        </el-tooltip>
+      </div>
+    </el-aside>
+    <el-container class="workspace">
+      <el-header class="topbar">
+        <el-breadcrumb separator="/">
+          <el-breadcrumb-item>后台管理</el-breadcrumb-item>
+          <el-breadcrumb-item>{{ title }}</el-breadcrumb-item>
+        </el-breadcrumb>
+        <el-dropdown @command="handleAccount">
+          <button class="account" type="button">
+            <el-icon><component :is="ADMIN_ACCOUNT_ICON" /></el-icon>
+            <span>{{ session.principal?.displayName ?? '管理员' }}</span>
+          </button>
+          <template #dropdown>
+            <el-dropdown-menu>
+              <el-dropdown-item command="logout">退出登录</el-dropdown-item>
+            </el-dropdown-menu>
+          </template>
+        </el-dropdown>
+      </el-header>
+      <el-main class="page-content">
+        <slot />
+      </el-main>
+    </el-container>
+  </el-container>
+</template>
+
+<style scoped>
+.admin-shell {
+  min-height: 100vh;
+}
+
+.sidebar {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: #16243d;
+  transition: width 180ms ease;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 64px;
+  padding: 0 20px;
+  overflow: hidden;
+  color: #ffffff;
+  font-size: 17px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.brand.compact {
+  justify-content: center;
+  padding: 0;
+}
+
+.brand-mark {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  place-items: center;
+  border-radius: 6px;
+  background: #2d7ff9;
+  color: #ffffff;
+  font-size: 14px;
+}
+
+.nav {
+  flex: 1;
+  overflow-y: auto;
+}
+
+.nav :deep(.el-menu) {
+  border-right: 0;
+  background: transparent;
+}
+
+.nav :deep(.el-menu-item) {
+  margin: 2px 10px;
+  border-radius: 5px;
+  color: #b9c5d9;
+}
+
+.nav :deep(.el-menu-item:hover),
+.nav :deep(.el-menu-item.is-active) {
+  background: #253b60;
+  color: #ffffff;
+}
+
+.nav :deep(.el-menu--collapse .el-menu-item) {
+  margin: 2px 8px;
+}
+
+.nav-group {
+  margin: 18px 20px 6px;
+  color: #8190a8;
+  font-size: 12px;
+}
+
+.sidebar-footer {
+  display: flex;
+  justify-content: flex-end;
+  padding: 12px 16px;
+  border-top: 1px solid #293d5e;
+}
+
+.sidebar-footer :deep(.el-button) {
+  color: #b9c5d9;
+}
+
+.workspace {
+  min-width: 0;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 64px;
+  padding: 0 28px;
+  border-bottom: 1px solid #e7ecf3;
+  background: #ffffff;
+}
+
+.account {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  background: transparent;
+  color: #344054;
+  cursor: pointer;
+}
+
+.page-content {
+  min-width: 0;
+  padding: 24px 28px 32px;
+}
+</style>

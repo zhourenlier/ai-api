@@ -1,0 +1,590 @@
+openapi: 3.0.3
+info:
+  title: Project API
+  version: 0.2.0
+  description: 用户端与管理端唯一 HTTP API 契约。
+servers:
+  - url: http://localhost:8000
+    description: 用户 API
+  - url: http://localhost:8001
+    description: 管理 API
+tags:
+  - name: Health
+  - name: AdminAuth
+  - name: Admins
+  - name: AdminGroups
+  - name: Permissions
+  - name: AuditLogs
+paths:
+  /health:
+    get:
+      tags: [Health]
+      operationId: getHealth
+      summary: 服务健康检查
+      responses:
+        '200': { $ref: '#/components/responses/Health' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /api/v1/health:
+    get:
+      tags: [Health]
+      operationId: getUserApiHealth
+      summary: 用户 API 健康检查
+      responses:
+        '200': { $ref: '#/components/responses/Health' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /admin/v1/health:
+    get:
+      tags: [Health]
+      operationId: getAdminApiHealth
+      summary: 管理 API 健康检查
+      responses:
+        '200': { $ref: '#/components/responses/Health' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /admin/v1/auth/login:
+    post:
+      tags: [AdminAuth]
+      operationId: loginAdmin
+      summary: 管理员登录
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/Login' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /admin/v1/auth/logout:
+    post:
+      tags: [AdminAuth]
+      operationId: logoutAdmin
+      summary: 管理员退出登录
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/Empty' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /admin/v1/auth/me:
+    get:
+      tags: [AdminAuth]
+      operationId: getCurrentAdmin
+      summary: 当前管理员
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/Principal' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /admin/v1/permissions:
+    get:
+      tags: [Permissions]
+      operationId: listPermissions
+      summary: 权限目录
+      x-permission: system.permission.read
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/PermissionList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /admin/v1/admins:
+    get:
+      tags: [Admins]
+      operationId: listAdmins
+      summary: 管理员列表
+      x-permission: system.admin.read
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - { name: username, in: query, schema: { type: string } }
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/AdminStatus' } }
+      responses:
+        '200': { $ref: '#/components/responses/AdminList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    post:
+      tags: [Admins]
+      operationId: createAdmin
+      summary: 创建管理员
+      x-permission: system.admin.create
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminCreateRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/Admin' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /admin/v1/admins/{id}:
+    parameters:
+      - { $ref: '#/components/parameters/ResourceID' }
+    get:
+      tags: [Admins]
+      operationId: getAdmin
+      summary: 管理员详情
+      x-permission: system.admin.read
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/Admin' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    patch:
+      tags: [Admins]
+      operationId: updateAdmin
+      summary: 更新管理员
+      x-permission: system.admin.update
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminUpdateRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/Admin' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    delete:
+      tags: [Admins]
+      operationId: deleteAdmin
+      summary: 删除管理员
+      x-permission: system.admin.delete
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/Empty' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /admin/v1/admins/{id}/reset-password:
+    parameters:
+      - { $ref: '#/components/parameters/ResourceID' }
+    post:
+      tags: [Admins]
+      operationId: resetAdminPassword
+      summary: 重置管理员密码
+      x-permission: system.admin.update
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ResetPasswordRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/Empty' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /admin/v1/admin-groups:
+    get:
+      tags: [AdminGroups]
+      operationId: listAdminGroups
+      summary: 管理员组列表
+      x-permission: system.admin-group.read
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/AdminGroupList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    post:
+      tags: [AdminGroups]
+      operationId: createAdminGroup
+      summary: 创建管理员组
+      x-permission: system.admin-group.create
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminGroupRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/AdminGroup' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /admin/v1/admin-groups/{id}:
+    parameters:
+      - { $ref: '#/components/parameters/ResourceID' }
+    patch:
+      tags: [AdminGroups]
+      operationId: updateAdminGroup
+      summary: 更新管理员组
+      x-permission: system.admin-group.update
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminGroupRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/AdminGroup' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    delete:
+      tags: [AdminGroups]
+      operationId: deleteAdminGroup
+      summary: 删除管理员组
+      x-permission: system.admin-group.delete
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/Empty' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /admin/v1/operation-logs:
+    get:
+      tags: [AuditLogs]
+      operationId: listAdminOperationLogs
+      summary: 操作日志
+      x-permission: system.audit-log.read
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - { name: action, in: query, schema: { type: string } }
+        - { name: result, in: query, schema: { type: string, enum: [success, failure] } }
+      responses:
+        '200': { $ref: '#/components/responses/OperationLogList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /admin/v1/operation-logs/{id}:
+    parameters:
+      - { $ref: '#/components/parameters/ResourceID' }
+    get:
+      tags: [AuditLogs]
+      operationId: getAdminOperationLog
+      summary: 操作日志详情
+      x-permission: system.audit-log.read
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/OperationLog' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /admin/v1/login-logs:
+    get:
+      tags: [AuditLogs]
+      operationId: listAdminLoginLogs
+      summary: 登录日志
+      x-permission: system.audit-log.read
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - { name: username, in: query, schema: { type: string } }
+        - { name: result, in: query, schema: { type: string, enum: [success, failure] } }
+      responses:
+        '200': { $ref: '#/components/responses/LoginLogList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+  parameters:
+    ResourceID:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer, minimum: 1 }
+    Page:
+      name: page
+      in: query
+      schema: { type: integer, minimum: 1, default: 1 }
+    PageSize:
+      name: pageSize
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+  responses:
+    Health: { description: 服务正常, content: { application/json: { schema: { $ref: '#/components/schemas/HealthResponse' } } } }
+    Login: { description: 登录成功, content: { application/json: { schema: { $ref: '#/components/schemas/LoginResponse' } } } }
+    Principal: { description: 当前管理员, content: { application/json: { schema: { $ref: '#/components/schemas/PrincipalEnvelope' } } } }
+    Admin: { description: 管理员, content: { application/json: { schema: { $ref: '#/components/schemas/AdminEnvelope' } } } }
+    AdminList: { description: 管理员列表, content: { application/json: { schema: { $ref: '#/components/schemas/AdminListEnvelope' } } } }
+    AdminGroup: { description: 管理员组, content: { application/json: { schema: { $ref: '#/components/schemas/AdminGroupEnvelope' } } } }
+    AdminGroupList: { description: 管理员组列表, content: { application/json: { schema: { $ref: '#/components/schemas/AdminGroupListEnvelope' } } } }
+    PermissionList: { description: 权限目录, content: { application/json: { schema: { $ref: '#/components/schemas/PermissionListEnvelope' } } } }
+    OperationLog: { description: 操作日志, content: { application/json: { schema: { $ref: '#/components/schemas/OperationLogEnvelope' } } } }
+    OperationLogList: { description: 操作日志列表, content: { application/json: { schema: { $ref: '#/components/schemas/OperationLogListEnvelope' } } } }
+    LoginLogList: { description: 登录日志列表, content: { application/json: { schema: { $ref: '#/components/schemas/LoginLogListEnvelope' } } } }
+    Empty: { description: 操作成功, content: { application/json: { schema: { $ref: '#/components/schemas/EmptyEnvelope' } } } }
+    BadRequest: { description: 请求参数错误, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+    Unauthorized: { description: 未认证或登录失效, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+    Forbidden: { description: 权限不足或 root 保护, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+    NotFound: { description: 资源不存在, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+    Conflict: { description: 唯一键或资源状态冲突, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+    InternalError: { description: 内部依赖失败, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+  schemas:
+    AdminStatus: { type: string, enum: [enabled, disabled] }
+    LoginRequest:
+      type: object
+      additionalProperties: false
+      required: [username, password]
+      properties:
+        username: { type: string, minLength: 1 }
+        password: { type: string, format: password, minLength: 1 }
+    AdminCreateRequest:
+      type: object
+      additionalProperties: false
+      required: [username, displayName, password, status, groupIds]
+      properties:
+        username: { type: string, minLength: 1 }
+        displayName: { type: string, minLength: 1 }
+        password: { type: string, format: password, minLength: 12 }
+        status: { $ref: '#/components/schemas/AdminStatus' }
+        groupIds: { type: array, items: { type: integer, minimum: 1 }, uniqueItems: true }
+    AdminUpdateRequest:
+      type: object
+      additionalProperties: false
+      required: [displayName, status, groupIds]
+      properties:
+        displayName: { type: string, minLength: 1 }
+        status: { $ref: '#/components/schemas/AdminStatus' }
+        groupIds: { type: array, items: { type: integer, minimum: 1 }, uniqueItems: true }
+    ResetPasswordRequest:
+      type: object
+      additionalProperties: false
+      required: [password]
+      properties:
+        password: { type: string, format: password, minLength: 12 }
+    AdminGroupRequest:
+      type: object
+      additionalProperties: false
+      required: [name, description, permissionCodes]
+      properties:
+        name: { type: string, minLength: 1 }
+        description: { type: string }
+        permissionCodes: { type: array, items: { type: string }, uniqueItems: true }
+    BaseEnvelope:
+      type: object
+      required: [code, message, requestId]
+      properties:
+        code: { type: string }
+        message: { type: string }
+        requestId: { type: string }
+    ErrorResponse:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties:
+            data: { nullable: true }
+    HealthData:
+      type: object
+      required: [service]
+      properties:
+        service: { type: string, enum: [api, admin] }
+    Principal:
+      type: object
+      required: [id, username, displayName, permissions]
+      properties:
+        id: { type: integer }
+        username: { type: string }
+        displayName: { type: string }
+        permissions: { type: array, items: { type: string } }
+    GroupReference:
+      type: object
+      required: [id, name, isRoot]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        isRoot: { type: boolean }
+    Admin:
+      type: object
+      required: [id, username, displayName, status, isRoot, groupIds, groups, createdAt]
+      properties:
+        id: { type: integer }
+        username: { type: string }
+        displayName: { type: string }
+        status: { type: string, enum: [enabled, disabled, deleted] }
+        isRoot: { type: boolean }
+        groupIds: { type: array, items: { type: integer } }
+        groups: { type: array, items: { $ref: '#/components/schemas/GroupReference' } }
+        createdAt: { type: string, format: date-time }
+    AdminGroup:
+      type: object
+      required: [id, name, description, isRoot, permissionCodes, adminCount, createdAt]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        description: { type: string }
+        isRoot: { type: boolean }
+        permissionCodes: { type: array, items: { type: string } }
+        adminCount: { type: integer, minimum: 0 }
+        createdAt: { type: string, format: date-time }
+    Permission:
+      type: object
+      required: [id, code, name, module]
+      properties:
+        id: { type: integer }
+        code: { type: string }
+        name: { type: string }
+        module: { type: string }
+    OperationLog:
+      type: object
+      required: [id, actor_username, permission_code, action, target_type, target_id, request_id, ip, user_agent, result, error_code, duration_ms, change_summary, created_at]
+      properties:
+        id: { type: integer }
+        admin_id: { type: integer, nullable: true }
+        actor_username: { type: string }
+        permission_code: { type: string }
+        action: { type: string }
+        target_type: { type: string }
+        target_id: { type: string }
+        request_id: { type: string }
+        ip: { type: string }
+        user_agent: { type: string }
+        result: { type: string, enum: [success, failure] }
+        error_code: { type: string }
+        duration_ms: { type: integer, format: int64 }
+        change_summary: { type: string }
+        created_at: { type: string, format: date-time }
+    LoginLog:
+      type: object
+      required: [id, username, event, result, reason, request_id, ip, user_agent, created_at]
+      properties:
+        id: { type: integer }
+        admin_id: { type: integer, nullable: true }
+        username: { type: string }
+        event: { type: string }
+        result: { type: string, enum: [success, failure] }
+        reason: { type: string }
+        request_id: { type: string }
+        ip: { type: string }
+        user_agent: { type: string }
+        created_at: { type: string, format: date-time }
+    PageMeta:
+      type: object
+      required: [total, page, pageSize]
+      properties:
+        total: { type: integer, minimum: 0 }
+        page: { type: integer, minimum: 1 }
+        pageSize: { type: integer, minimum: 1, maximum: 100 }
+    AdminPage:
+      allOf:
+        - { $ref: '#/components/schemas/PageMeta' }
+        - type: object
+          required: [items]
+          properties: { items: { type: array, items: { $ref: '#/components/schemas/Admin' } } }
+    OperationLogPage:
+      allOf:
+        - { $ref: '#/components/schemas/PageMeta' }
+        - type: object
+          required: [items]
+          properties: { items: { type: array, items: { $ref: '#/components/schemas/OperationLog' } } }
+    LoginLogPage:
+      allOf:
+        - { $ref: '#/components/schemas/PageMeta' }
+        - type: object
+          required: [items]
+          properties: { items: { type: array, items: { $ref: '#/components/schemas/LoginLog' } } }
+    HealthResponse:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/HealthData' } }
+    LoginResponse:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties:
+            data:
+              type: object
+              required: [accessToken, admin]
+              properties:
+                accessToken: { type: string }
+                admin: { $ref: '#/components/schemas/Principal' }
+    PrincipalEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/Principal' } }
+    AdminEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/Admin' } }
+    AdminListEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/AdminPage' } }
+    AdminGroupEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/AdminGroup' } }
+    AdminGroupListEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties:
+            data:
+              type: object
+              required: [items]
+              properties: { items: { type: array, items: { $ref: '#/components/schemas/AdminGroup' } } }
+    PermissionListEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties:
+            data:
+              type: object
+              required: [items]
+              properties: { items: { type: array, items: { $ref: '#/components/schemas/Permission' } } }
+    OperationLogEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/OperationLog' } }
+    OperationLogListEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/OperationLogPage' } }
+    LoginLogListEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/LoginLogPage' } }
+    EmptyEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { type: object, additionalProperties: false } }

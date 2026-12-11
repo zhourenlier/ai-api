@@ -1,0 +1,33 @@
+.pc-not-found {
+  margin-top: 44px;
+  padding: 36px;
+  border: 1px solid #d9e1e8;
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+.pc-not-found__code {
+  margin: 0;
+  color: #bd3c4d;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.pc-not-found h2 {
+  margin: 10px 0 24px;
+  color: #17324d;
+  font-size: 22px;
+  line-height: 1.4;
+}
+
+.pc-not-found__back {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  padding: 0 16px;
+  border: 1px solid #0d6e8a;
+  border-radius: 6px;
+  color: #07566d;
+  font-size: 14px;
+  font-weight: 600;
+}

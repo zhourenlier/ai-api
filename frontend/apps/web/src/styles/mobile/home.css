@@ -1,0 +1,81 @@
+.mobile-home {
+  margin-top: 30px;
+}
+
+.mobile-home__intro {
+  margin: 0;
+  color: #526579;
+  font-size: 15px;
+  line-height: 1.65;
+}
+
+.mobile-home__health {
+  margin-top: 26px;
+  padding: 24px;
+  border: 1px solid #d9e1e8;
+  border-top: 4px solid #0d6e8a;
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+.mobile-home__health[data-state='success'] {
+  border-top-color: #14804a;
+}
+
+.mobile-home__health[data-state='error'] {
+  border-top-color: #bd3c4d;
+}
+
+.mobile-home__status-label {
+  margin: 0 0 10px;
+  color: #526579;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.mobile-home__health h2 {
+  margin: 0;
+  color: #17324d;
+  font-size: 22px;
+  line-height: 1.35;
+}
+
+.mobile-home__health h2 + p {
+  margin: 10px 0 0;
+  color: #526579;
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.mobile-home__request-id {
+  margin: 16px 0 0;
+  overflow-wrap: anywhere;
+  color: #758497;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 12px;
+}
+
+.mobile-home__retry {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 22px;
+  border: 1px solid #0d6e8a;
+  border-radius: 6px;
+  background: #0d6e8a;
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.mobile-home__retry:focus-visible {
+  outline: 3px solid #9bd3df;
+  outline-offset: 2px;
+}
+
+.mobile-home__loading {
+  display: block;
+  margin-top: 20px;
+  color: #9a6700;
+  font-size: 14px;
+  font-weight: 600;
+}

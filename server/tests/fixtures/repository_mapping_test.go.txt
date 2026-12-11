@@ -1,0 +1,116 @@
+package repository
+
+import (
+	"errors"
+	"project.com/data/default/ent"
+	"project.com/data/default/operate"
+	"project.com/services/admin/model"
+	"reflect"
+	"testing"
+	"time"
+)
+
+func TestAdminAndGroupMapping(t *testing.T) {
+	now := time.Date(2026, 9, 21, 0, 0, 0, 0, time.UTC)
+	for _, tc := range []struct {
+		name   string
+		groups []*ent.AdminGroup
+	}{
+		{"empty", nil},
+		{"permissions", []*ent.AdminGroup{{ID: 2, Name: "editors", Description: "group", IsRoot: false, CreatedAt: now, Edges: ent.AdminGroupEdges{Permissions: []*ent.Permission{{Code: "system.admin.read"}}}}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			item := &ent.Admin{ID: 7, Username: "operator", DisplayName: "Operator", PasswordHash: "hashed", Status: "enabled", IsRoot: true, TokenVersion: 3, DeletedAt: &now, CreatedAt: now, Edges: ent.AdminEdges{Groups: tc.groups}}
+			actual := adminModel(item)
+			expected := &model.Admin{ID: 7, Username: "operator", DisplayName: "Operator", PasswordHash: "hashed", Status: "enabled", IsRoot: true, TokenVersion: 3, DeletedAt: &now, CreatedAt: now, Groups: []model.Group{}}
+			if len(tc.groups) > 0 {
+				expected.Groups = append(expected.Groups, model.Group{ID: 2, Name: "editors", Description: "group", CreatedAt: now, PermissionCodes: []string{"system.admin.read"}})
+			}
+			if !reflect.DeepEqual(actual, expected) {
+				t.Fatalf("mapped=%#v want=%#v", actual, expected)
+			}
+			if len(tc.groups) > 0 {
+				actual.Groups[0].PermissionCodes[0] = "changed"
+				if tc.groups[0].Edges.Permissions[0].Code != "system.admin.read" {
+					t.Fatal("mapping aliases source permissions")
+				}
+			}
+		})
+	}
+	group := groupModel(&ent.AdminGroup{Edges: ent.AdminGroupEdges{}}, 12)
+	if group.AdminCount != 12 || group.PermissionCodes == nil {
+		t.Fatalf("group mapping=%#v", group)
+	}
+}
+
+func TestInputAndAuditMapping(t *testing.T) {
+	permission := permissionModel(&ent.Permission{ID: 4, Code: "read", Name: "Read", Module: "system"})
+	if !reflect.DeepEqual(permission, model.Permission{ID: 4, Code: "read", Name: "Read", Module: "system"}) {
+		t.Fatal(permission)
+	}
+	if permissionDataInputs(nil) == nil {
+		t.Fatal("empty permission inputs must remain an empty slice")
+	}
+	inputs := permissionDataInputs([]model.PermissionInput{{Code: "read", Name: "Read", Module: "system"}})
+	if len(inputs) != 1 || inputs[0].Code != "read" || inputs[0].Name != "Read" || inputs[0].Module != "system" {
+		t.Fatal(inputs)
+	}
+	for _, page := range []model.Page{{Page: 1, PageSize: 20}, {Page: 0, PageSize: 0}, {Page: 7, PageSize: 500}} {
+		actual := pageData(page)
+		if actual.Page != page.Page || actual.PageSize != page.PageSize {
+			t.Fatal("pagination was normalized early")
+		}
+	}
+	input := adminDataInput(model.AdminInput{Username: "op", DisplayName: "Op", Password: "must not cross repository", PasswordHash: "hash", Status: "enabled", GroupIDs: []int{2}})
+	if input.Username != "op" || input.DisplayName != "Op" || input.PasswordHash != "hash" || input.Status != "enabled" || !reflect.DeepEqual(input.GroupIDs, []int{2}) {
+		t.Fatalf("input=%#v", input)
+	}
+	now := time.Date(2026, 9, 21, 0, 0, 0, 0, time.UTC)
+	id := 7
+	operation := operationLogModel(&ent.AdminOperationLog{ID: 4, AdminID: &id, ActorUsername: "op", PermissionCode: "perm", Action: "create", TargetType: "admin", TargetID: "8", RequestID: "req", IP: "127.0.0.1", UserAgent: "test", Result: "failure", ErrorCode: "DENIED", DurationMs: 19, ChangeSummary: "summary", CreatedAt: now})
+	expected := model.OperationLog{ID: 4, AdminID: &id, ActorUsername: "op", PermissionCode: "perm", Action: "create", TargetType: "admin", TargetID: "8", RequestID: "req", IP: "127.0.0.1", UserAgent: "test", Result: "failure", ErrorCode: "DENIED", DurationMS: 19, ChangeSummary: "summary", CreatedAt: now}
+	if !reflect.DeepEqual(operation, expected) {
+		t.Fatalf("operation=%#v", operation)
+	}
+	login := loginLogModel(&ent.AdminLoginLog{ID: 5, AdminID: &id, Username: "op", Event: "login", Result: "failure", Reason: "invalid", RequestID: "req", IP: "127.0.0.1", UserAgent: "test", CreatedAt: now})
+	if !reflect.DeepEqual(login, model.LoginLog{ID: 5, AdminID: &id, Username: "op", Event: "login", Result: "failure", Reason: "invalid", RequestID: "req", IP: "127.0.0.1", UserAgent: "test", CreatedAt: now}) {
+		t.Fatalf("login=%#v", login)
+	}
+}
+
+func TestRepositoryErrors(t *testing.T) {
+	failure := errors.New("storage unavailable")
+	for _, tc := range []struct {
+		name     string
+		err      error
+		mapError func(error) error
+		kind     model.ErrorKind
+		code     string
+	}{
+		{"nil", nil, mapReadError, "", ""},
+		{"not found", &ent.NotFoundError{}, mapReadError, model.ErrorNotFound, "NOT_FOUND"},
+		{"conflict", &ent.ConstraintError{}, mapMutationError, model.ErrorConflict, "CONFLICT"},
+		{"permissions", operate.ErrPermissionCodesMissing, mapGroupWriteError, model.ErrorInvalid, "INVALID_PERMISSION"},
+		{"bootstrap conflict", operate.ErrAdminExists, mapBootstrapWriteError, model.ErrorConflict, "ADMIN_EXISTS"},
+		{"group conflict", &ent.ConstraintError{}, mapGroupWriteError, model.ErrorConflict, "ADMIN_GROUP_EXISTS"},
+		{"unknown", failure, mapReadError, model.ErrorInternal, "INTERNAL_ERROR"},
+		{"domain", model.NewError(model.ErrorForbidden, "ROOT_PROTECTED", "protected"), mapInternalError, model.ErrorForbidden, "ROOT_PROTECTED"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			actual := tc.mapError(tc.err)
+			if tc.err == nil {
+				if actual != nil {
+					t.Fatal(actual)
+				}
+				return
+			}
+			var typed *model.Error
+			if !errors.As(actual, &typed) || typed.Kind != tc.kind || typed.Code != tc.code {
+				t.Fatalf("mapped error=%#v", actual)
+			}
+			if !errors.Is(actual, tc.err) {
+				t.Fatal("cause lost")
+			}
+		})
+	}
+}

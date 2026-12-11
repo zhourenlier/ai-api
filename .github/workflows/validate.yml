@@ -1,0 +1,35 @@
+name: Validate
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24.x'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.x'
+          cache: npm
+          cache-dependency-path: |
+            frontend/apps/admin/package-lock.json
+            frontend/apps/web/package-lock.json
+      - uses: arduino/setup-task@v2
+      - run: npm ci
+        working-directory: frontend/apps/admin
+      - run: npm ci
+        working-directory: frontend/apps/web
+      - run: task wire:generate
+      - run: task ent:generate
+      - run: git diff --exit-code -- server/data/default/ent server/services/api/cmd/server/wire_gen.go server/services/admin/cmd/server/wire_gen.go server/services/admin/cmd/bootstrap/wire_gen.go server/services/admin/cmd/purge-logs/wire_gen.go
+      - run: task validate
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.sha || github.event.before }}

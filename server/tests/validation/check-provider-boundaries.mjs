@@ -1,0 +1,64 @@
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, relative } from 'node:path';
+
+const root = existsSync('server/go.mod') ? '.' : '..';
+const server = join(root, 'server');
+const queryViolations = [];
+const testViolations = [];
+const missingProviders = [];
+const architectureViolations = [];
+
+function walk(directory) {
+  for (const entry of readdirSync(directory)) {
+    const file = join(directory, entry);
+    const source = relative(root, file).replaceAll('\\', '/');
+    if (statSync(file).isDirectory()) {
+      if (source.includes('/ent')) continue;
+      walk(file);
+      continue;
+    }
+    if (!entry.endsWith('.go')) continue;
+    if (entry.endsWith('_test.go') && !source.startsWith('server/tests/')) testViolations.push(source);
+    if (!source.startsWith('server/data/default/') && /(?:\.client|\.db)\..*\.(?:Query|Create|Update|Delete|Tx)\(/.test(readFileSync(file, 'utf8'))) queryViolations.push(source);
+  }
+}
+
+function checkInternal(directory) {
+  for (const entry of readdirSync(directory)) {
+    const file = join(directory, entry);
+    if (!statSync(file).isDirectory()) continue;
+    if (entry === 'internal') { checkInternal(file); continue; }
+    const goFiles = readdirSync(file).filter((name) => name.endsWith('.go') && !name.endsWith('_test.go'));
+    const path = relative(root, file).replaceAll('\\', '/');
+    if (path.includes('/internal/') && goFiles.length && !goFiles.some((name) => readFileSync(join(file, name), 'utf8').includes('ProviderSet'))) missingProviders.push(path);
+    checkInternal(file);
+  }
+}
+
+walk(server);
+checkInternal(join(server, 'services'));
+for (const service of ['api', 'admin']) {
+  const serviceRoot = join(server, 'services', service);
+  for (const forbidden of ['internal/handler', 'internal/service']) {
+    const removed = join(serviceRoot, forbidden);
+    if (existsSync(removed) && readdirSync(removed).length) architectureViolations.push(`${service}/${forbidden} 已移除，禁止恢复`);
+  }
+  const router = join(serviceRoot, 'api', 'router.go');
+  if (!existsSync(router)) architectureViolations.push(`${service}/api/router.go 缺失`);
+  else if (/services\/(?:api|admin)\/internal\/(?:biz|repository)|data\/default\/ent/.test(readFileSync(router, 'utf8'))) architectureViolations.push(`${service}/api/router.go 不得依赖业务或数据层`);
+}
+const common = join(server, 'services', 'common');
+if (!existsSync(join(common, 'provider.go')) || !existsSync(join(common, 'health.go')) || !existsSync(join(common, 'middleware.go'))) architectureViolations.push('services/common 必须提供 health、middleware 与 ProviderSet');
+for (const entry of readdirSync(common)) {
+  if (!entry.endsWith('.go')) continue;
+  const source = readFileSync(join(common, entry), 'utf8');
+  if (/project\.com\/services\/(?:api|admin|worker)|project\.com\/data\/default(?:\/ent)?/.test(source)) architectureViolations.push(`services/common/${entry} 不得依赖服务业务或数据层`);
+}
+if (queryViolations.length || testViolations.length || missingProviders.length || architectureViolations.length) {
+  if (queryViolations.length) console.error(`仅 data/default 可构造 Ent 查询或事务:\n${queryViolations.join('\n')}`);
+  if (testViolations.length) console.error(`业务目录禁止测试文件:\n${testViolations.join('\n')}`);
+  if (missingProviders.length) console.error(`非空 internal 目录缺少 ProviderSet:\n${missingProviders.join('\n')}`);
+  if (architectureViolations.length) console.error(`服务架构边界不符合:\n${architectureViolations.join('\n')}`);
+  process.exit(1);
+}
+console.log('Provider 边界与集中测试结构校验通过。');
