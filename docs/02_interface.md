@@ -35,3 +35,10 @@ ADMIN-001 与 FE-ARCH-001 的唯一 API 契约为 `server/third_party/openapi/op
 ## ARCH-REF-001 渐进式结构优化
 
 唯一 OpenAPI 内容保持不变；URL、HTTP 方法、envelope、权限码、Ent schema 和消息 JSON 均无变化。新增 WithTransactionProviders 是 Data 内部使用接口，回调仅获得事务绑定集合。Worker 新消费包通过 IsProcessed/MarkProcessed 窄接口访问持久化；两个前端客户端的导出名称、类型、错误实例和返回方式兼容。
+
+## MULTI-PRODUCT-001 多产品分库、维护通知与状态码契约
+
+- OpenAPI 升级至 `0.3.0`，新增产品管理（`/admin/v1/products*`）、单产品维护通知（`/admin/v1/maintenance-notices*`）、管理端产品用户（`/admin/v1/product-users*`）及用户端注册/查询（`/api/v1/users*`）共 15 个接口。
+- 产品域与用户端业务接口强制在 Header 中传入 `X-Product-Key`（格式 `^[a-z][a-z0-9_]{1,31}$`）；Admin 新增 `system.product.*`、`system.maintenance.*`、`product.user.*` 权限码。
+- HTTP 状态码统一收敛为 `200/201/202/400/401/403/404/409/500/503`，业务响应码与消息队列错误码完整定义见 `server/docs/02-api-contract.md`。
+- Admin 前端私有 `@project/api-client` 支持 `productScoped` 自动注入当前选中产品的 `X-Product-Key`；Web 前端私有 `@project/api-client` 强制注入 `VITE_PRODUCT_KEY` 并在捕获 `503 SERVICE_MAINTENANCE` 时统一渲染维护公告页。

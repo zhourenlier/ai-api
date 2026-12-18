@@ -1,4 +1,4 @@
-// Package conf loads the shared service configuration.
+// Package conf 负责加载和校验全服务共享的配置对象。
 package conf
 
 import (
@@ -6,114 +6,250 @@ import (
 	"fmt"
 	"net"
 	"os"
+	"strings"
 	"sync"
 	"time"
+	_ "time/tzdata"
 
 	"github.com/google/wire"
 	"github.com/spf13/viper"
 )
 
+// Http 描述单个 HTTP 服务的监听地址与运行模式。
 type Http struct {
 	Host string `yaml:"host" mapstructure:"host"`
 	Port uint64 `yaml:"port" mapstructure:"port"`
 	Mode string `yaml:"mode" mapstructure:"mode"`
 }
 
+// Server 描述当前服务进程的基础运行配置。
 type Server struct {
 	Http    Http   `yaml:"http" mapstructure:"http"`
 	Env     string `yaml:"env" mapstructure:"env"`
 	Service string `yaml:"service" mapstructure:"service"`
 }
 
+// Address 组合 HTTP 服务的监听主机与端口字符串。
 func (s Server) Address() string {
 	return net.JoinHostPort(s.Http.Host, fmt.Sprintf("%d", s.Http.Port))
 }
 
+// Admin 描述管理端 HTTP 服务的监听配置。
 type Admin struct {
 	Http Http `yaml:"http" mapstructure:"http"`
 }
+
+// Other 描述跨域白名单等扩展配置项。
 type Other struct {
-	TemplatePath string   `yaml:"template_path" mapstructure:"template_path"`
 	AllowOrigins []string `yaml:"allow_origins" mapstructure:"allow_origins"`
 }
+
+// Redis 描述缓存与分布式锁使用的 Redis 连接与超时配置。
 type Redis struct {
 	Addr         string        `yaml:"addr" mapstructure:"addr"`
 	Password     string        `yaml:"password" mapstructure:"password"`
 	Prefix       string        `yaml:"prefix" mapstructure:"prefix"`
-	Db           int           `yaml:"db" mapstructure:"db"`
+	DB           int           `yaml:"db" mapstructure:"db"`
 	ReadTimeout  time.Duration `yaml:"read_timeout" mapstructure:"read_timeout"`
 	WriteTimeout time.Duration `yaml:"write_timeout" mapstructure:"write_timeout"`
 }
+
+// Database 描述单个 PostgreSQL 数据源驱动与连接串。
 type Database struct {
 	Driver string `yaml:"driver" mapstructure:"driver"`
 	Source string `yaml:"source" mapstructure:"source"`
 }
+
+// Data 聚合统一数据库前缀、主库、多产品子库及 Redis 的数据源配置。
 type Data struct {
-	Redis     Redis               `yaml:"redis" mapstructure:"redis"`
+	DBPrefix  string              `yaml:"db_prefix" mapstructure:"db_prefix"`
 	Database  Database            `yaml:"database" mapstructure:"database"`
 	Databases map[string]Database `yaml:"databases" mapstructure:"databases"`
+	Product   ProductData         `yaml:"product" mapstructure:"product"`
+	Redis     Redis               `yaml:"redis" mapstructure:"redis"`
 }
 
-func (d Data) DefaultDatabase() Database {
-	if db, ok := d.Databases["default"]; ok && db.Driver != "" && db.Source != "" {
-		return db
+// EffectiveDBPrefix 返回生效的统一数据库前缀，未配置时默认为 project_。
+func (d Data) EffectiveDBPrefix() string {
+	if d.DBPrefix != "" {
+		return d.DBPrefix
 	}
-	return d.Database
+	return "project_"
 }
 
-type Smtp struct {
-	From     string `yaml:"from"`
-	Host     string `yaml:"host"`
-	Port     int32  `yaml:"port"`
-	Identity string `yaml:"identity"`
-	Username string `yaml:"username"`
-	Password string `yaml:"password"`
-	Tls      bool   `yaml:"tls"`
+// MasterDBName 按统一数据库前缀派生主库数据库名（如 project_master）。
+func (d Data) MasterDBName() string {
+	return d.EffectiveDBPrefix() + "master"
 }
+
+// DefaultDatabase 返回主库连接配置，优先读取 databases.default，缺省回退到 database；若连接串含 {db} 则自动替换为主库名。
+func (d Data) DefaultDatabase() Database {
+	db := d.Database
+	if candidate, ok := d.Databases["default"]; ok && candidate.Driver != "" && candidate.Source != "" {
+		db = candidate
+	}
+	if strings.Contains(db.Source, "{db}") {
+		db.Source = strings.ReplaceAll(db.Source, "{db}", d.MasterDBName())
+	}
+	return db
+}
+
+// QueueConfig 描述单个工作队列的消费并发与重试参数。
+type QueueConfig struct {
+	QoS         int           `yaml:"qos" mapstructure:"qos"`
+	Consumers   int           `yaml:"consumers" mapstructure:"consumers"`
+	RetryTTL    time.Duration `yaml:"retry_ttl" mapstructure:"retry_ttl"`
+	MaxAttempts int           `yaml:"max_attempts" mapstructure:"max_attempts"`
+}
+
+// RabbitMQQueues 聚合平台队列与产品共用队列的独立参数。
+type RabbitMQQueues struct {
+	Platform QueueConfig `yaml:"platform" mapstructure:"platform"`
+	Product  QueueConfig `yaml:"product" mapstructure:"product"`
+}
+
+// RabbitMQ 描述 RabbitMQ 连接地址、前缀、延迟交换机开关与队列参数。
 type RabbitMQ struct {
-	Source string `yaml:"source" mapstructure:"source"`
-	Prefix string `yaml:"prefix" mapstructure:"prefix"`
+	Source                 string         `yaml:"source" mapstructure:"source"`
+	Prefix                 string         `yaml:"prefix" mapstructure:"prefix"`
+	DelayedExchangeEnabled bool           `yaml:"delayed_exchange_enabled" mapstructure:"delayed_exchange_enabled"`
+	Queues                 RabbitMQQueues `yaml:"queues" mapstructure:"queues"`
 }
+
+// OutboxPurge 描述主库 Outbox 每周定时清理配置。
+type OutboxPurge struct {
+	Enabled       bool   `yaml:"enabled" mapstructure:"enabled"`
+	Weekday       int    `yaml:"weekday" mapstructure:"weekday"`
+	Time          string `yaml:"time" mapstructure:"time"`
+	RetentionDays int    `yaml:"retention_days" mapstructure:"retention_days"`
+	BatchSize     int    `yaml:"batch_size" mapstructure:"batch_size"`
+}
+
+// Outbox 描述主库失败兜底 Outbox 的补发与清理配置。
+type Outbox struct {
+	RelayEnabled bool          `yaml:"relay_enabled" mapstructure:"relay_enabled"`
+	PollInterval time.Duration `yaml:"poll_interval" mapstructure:"poll_interval"`
+	BatchSize    int           `yaml:"batch_size" mapstructure:"batch_size"`
+	MaxAttempts  int           `yaml:"max_attempts" mapstructure:"max_attempts"`
+	Purge        OutboxPurge   `yaml:"purge" mapstructure:"purge"`
+}
+
+// JwtAuth 描述管理员 JWT 签发密钥与有效期。
 type JwtAuth struct {
 	Key           string        `yaml:"key" mapstructure:"key"`
 	ExpireTimeout time.Duration `yaml:"expire_timeout" mapstructure:"expire_timeout"`
 }
-type Upload struct {
-	LocalDir string `yaml:"local_dir" mapstructure:"local_dir"`
-	BaseURL  string `yaml:"base_url" mapstructure:"base_url"`
-	MaxMB    int64  `yaml:"max_mb" mapstructure:"max_mb"`
-}
-type WechatMiniProgram struct {
-	AppID     string `yaml:"app_id" mapstructure:"app_id"`
-	AppSecret string `yaml:"app_secret" mapstructure:"app_secret"`
+
+// HousekeepingTaskToggle 描述单个清理任务的独立开关与保留天数配置。
+type HousekeepingTaskToggle struct {
+	Enabled       *bool `yaml:"enabled" mapstructure:"enabled"`
+	RetentionDays int   `yaml:"retention_days" mapstructure:"retention_days"`
 }
 
-// Worker is the only project-specific extension to the reference configuration.
-type Worker struct {
-	Enabled     bool `yaml:"enabled" mapstructure:"enabled"`
-	MaxAttempts int  `yaml:"max_attempts" mapstructure:"max_attempts"`
+// IsEnabled 返回清理任务是否开启，未显式配置时默认为开启。
+func (t HousekeepingTaskToggle) IsEnabled() bool {
+	return t.Enabled == nil || *t.Enabled
 }
+
+// AuditLogPurgeTask 描述管理端操作日志与登录日志的独立保留期清理配置。
+type AuditLogPurgeTask struct {
+	Enabled       *bool `yaml:"enabled" mapstructure:"enabled"`
+	OperationDays int   `yaml:"operation_days" mapstructure:"operation_days"`
+	LoginDays     int   `yaml:"login_days" mapstructure:"login_days"`
+}
+
+// IsEnabled 返回审计日志清理任务是否开启，未显式配置时默认为开启。
+func (t AuditLogPurgeTask) IsEnabled() bool {
+	return t.Enabled == nil || *t.Enabled
+}
+
+// HousekeepingTasks 聚合公共清理服务下全部可独立启停的清理任务配置。
+type HousekeepingTasks struct {
+	OutboxSent      HousekeepingTaskToggle `yaml:"outbox_sent" mapstructure:"outbox_sent"`
+	SourceAnalytics HousekeepingTaskToggle `yaml:"source_analytics" mapstructure:"source_analytics"`
+	AdminAuditLogs  AuditLogPurgeTask      `yaml:"admin_audit_logs" mapstructure:"admin_audit_logs"`
+}
+
+// Housekeeping 描述 Worker 公共串行定时清理服务的调度周期与任务配置。
+type Housekeeping struct {
+	Enabled   *bool             `yaml:"enabled" mapstructure:"enabled"`
+	Daily     bool              `yaml:"daily" mapstructure:"daily"`
+	Weekday   int               `yaml:"weekday" mapstructure:"weekday"`
+	Time      string            `yaml:"time" mapstructure:"time"`
+	BatchSize int               `yaml:"batch_size" mapstructure:"batch_size"`
+	Tasks     HousekeepingTasks `yaml:"tasks" mapstructure:"tasks"`
+}
+
+// IsEnabled 返回公共清理服务总开关是否开启。
+func (h Housekeeping) IsEnabled() bool {
+	return h.Enabled != nil && *h.Enabled
+}
+
+// Worker 描述异步消费进程启停、默认重试上限与公共定时清理配置。
+type Worker struct {
+	Enabled      bool         `yaml:"enabled" mapstructure:"enabled"`
+	MaxAttempts  int          `yaml:"max_attempts" mapstructure:"max_attempts"`
+	Housekeeping Housekeeping `yaml:"housekeeping" mapstructure:"housekeeping"`
+}
+
+// Analytics 描述推广渠道与事件统计使用的时区及可选事件延迟投递配置。
+type Analytics struct {
+	Timezone    string                   `yaml:"timezone" mapstructure:"timezone"`
+	EventDelays map[string]time.Duration `yaml:"event_delays" mapstructure:"event_delays"`
+}
+
+// EventDelayByKey 按事件语义名（如 online）或整数枚举值查询配置的延迟投递时长，未配置或非正值返回 0。
+func (a Analytics) EventDelayByKey(eventName string, eventType int) time.Duration {
+	if len(a.EventDelays) == 0 {
+		return 0
+	}
+	if name := strings.ToLower(strings.TrimSpace(eventName)); name != "" {
+		if d, ok := a.EventDelays[name]; ok && d > 0 {
+			return d
+		}
+	}
+	if eventType > 0 {
+		if d, ok := a.EventDelays[fmt.Sprintf("%d", eventType)]; ok && d > 0 {
+			return d
+		}
+	}
+	return 0
+}
+
+// Location 解析并返回统计业务使用的时区对象，缺省或无效时回退至 Asia/Shanghai。
+func (a Analytics) Location() *time.Location {
+	tz := strings.TrimSpace(a.Timezone)
+	if tz == "" {
+		tz = "Asia/Shanghai"
+	}
+	if loc, err := time.LoadLocation(tz); err == nil && loc != nil {
+		return loc
+	}
+	return time.FixedZone("Asia/Shanghai", 8*3600)
+}
+
+// Configs 为全服务统一配置根对象。
 type Configs struct {
-	Server            Server            `yaml:"server" mapstructure:"server"`
-	Admin             Admin             `yaml:"admin" mapstructure:"admin"`
-	Data              Data              `yaml:"data" mapstructure:"data"`
-	Smtp              Smtp              `yaml:"smtp" mapstructure:"smtp"`
-	RabbitMQ          RabbitMQ          `yaml:"rabbitmq" mapstructure:"rabbitmq"`
-	Other             Other             `yaml:"other" mapstructure:"other"`
-	JwtAuth           JwtAuth           `yaml:"jwt_auth" mapstructure:"jwt_auth"`
-	Upload            Upload            `yaml:"upload" mapstructure:"upload"`
-	WechatMiniProgram WechatMiniProgram `yaml:"wechat_miniprogram" mapstructure:"wechat_miniprogram"`
-	Worker            Worker            `yaml:"worker" mapstructure:"worker"`
+	Server    Server    `yaml:"server" mapstructure:"server"`
+	Admin     Admin     `yaml:"admin" mapstructure:"admin"`
+	Data      Data      `yaml:"data" mapstructure:"data"`
+	RabbitMQ  RabbitMQ  `yaml:"rabbitmq" mapstructure:"rabbitmq"`
+	Outbox    Outbox    `yaml:"outbox" mapstructure:"outbox"`
+	Other     Other     `yaml:"other" mapstructure:"other"`
+	JwtAuth   JwtAuth   `yaml:"jwt_auth" mapstructure:"jwt_auth"`
+	Worker    Worker    `yaml:"worker" mapstructure:"worker"`
+	Analytics Analytics `yaml:"analytics" mapstructure:"analytics"`
 }
 
 var configPath string
 var flagOnce sync.Once
 
+// initFlag 注册一次命令行配置文件路径参数，避免重复注册冲突。
 func initFlag() {
 	flagOnce.Do(func() { flag.StringVar(&configPath, "config", "", "配置文件路径") })
 }
 
-// NewConfig preserves the reference project's flag-driven configuration contract.
+// NewConfig 按 -config 参数、CONFIG_FILE 环境变量或默认路径加载配置并填充安全默认值。
 func NewConfig() *Configs {
 	initFlag()
 	if !flag.Parsed() {
@@ -136,13 +272,126 @@ func NewConfig() *Configs {
 	if err := v.Unmarshal(config); err != nil {
 		panic(fmt.Errorf("unmarshal config: %w", err))
 	}
+	applyDefaults(config)
+	return config
+}
+
+// applyDefaults 为未显式填写的服务、队列、产品库及 Outbox 配置补充安全默认值。
+func applyDefaults(config *Configs) {
 	if config.Server.Http.Host == "" {
 		config.Server.Http.Host = "0.0.0.0"
 	}
 	if config.Worker.MaxAttempts <= 0 {
 		config.Worker.MaxAttempts = 3
 	}
-	return config
+	if config.RabbitMQ.Prefix == "" {
+		config.RabbitMQ.Prefix = "project"
+	}
+	if config.RabbitMQ.Queues.Platform.QoS <= 0 {
+		config.RabbitMQ.Queues.Platform.QoS = 1
+	}
+	if config.RabbitMQ.Queues.Platform.Consumers <= 0 {
+		config.RabbitMQ.Queues.Platform.Consumers = 1
+	}
+	if config.RabbitMQ.Queues.Platform.RetryTTL <= 0 {
+		config.RabbitMQ.Queues.Platform.RetryTTL = 60 * time.Second
+	}
+	if config.RabbitMQ.Queues.Platform.MaxAttempts <= 0 {
+		config.RabbitMQ.Queues.Platform.MaxAttempts = 10
+	}
+	if config.RabbitMQ.Queues.Product.QoS <= 0 {
+		config.RabbitMQ.Queues.Product.QoS = 10
+	}
+	if config.RabbitMQ.Queues.Product.Consumers <= 0 {
+		config.RabbitMQ.Queues.Product.Consumers = 4
+	}
+	if config.RabbitMQ.Queues.Product.RetryTTL <= 0 {
+		config.RabbitMQ.Queues.Product.RetryTTL = 30 * time.Second
+	}
+	if config.RabbitMQ.Queues.Product.MaxAttempts <= 0 {
+		config.RabbitMQ.Queues.Product.MaxAttempts = 5
+	}
+	if config.Outbox.PollInterval <= 0 {
+		config.Outbox.PollInterval = 2 * time.Second
+	}
+	if config.Outbox.BatchSize <= 0 {
+		config.Outbox.BatchSize = 100
+	}
+	if config.Outbox.MaxAttempts <= 0 {
+		config.Outbox.MaxAttempts = 20
+	}
+	if config.Outbox.Purge.Weekday < 0 || config.Outbox.Purge.Weekday > 6 {
+		config.Outbox.Purge.Weekday = 1
+	}
+	if config.Outbox.Purge.Time == "" {
+		config.Outbox.Purge.Time = "03:00"
+	}
+	if config.Outbox.Purge.RetentionDays <= 0 {
+		config.Outbox.Purge.RetentionDays = 7
+	}
+	if config.Outbox.Purge.BatchSize <= 0 {
+		config.Outbox.Purge.BatchSize = 1000
+	}
+	if config.Data.DBPrefix == "" {
+		config.Data.DBPrefix = "project_"
+	}
+	if config.Data.Product.DBPrefix == "" {
+		config.Data.Product.DBPrefix = config.Data.DBPrefix
+	}
+	if config.Data.Redis.Prefix == "" {
+		config.Data.Redis.Prefix = "project"
+	}
+	if config.Data.Redis.ReadTimeout <= 0 {
+		config.Data.Redis.ReadTimeout = 200 * time.Millisecond
+	}
+	if config.Data.Redis.WriteTimeout <= 0 {
+		config.Data.Redis.WriteTimeout = 200 * time.Millisecond
+	}
+	if config.Analytics.Timezone == "" {
+		config.Analytics.Timezone = "Asia/Shanghai"
+	}
+	applyHousekeepingDefaults(config)
+	applyProductDefaults(&config.Data.Product)
 }
 
+// applyHousekeepingDefaults 填充公共清理服务默认值，并向后兼容旧 outbox.purge 配置项。
+func applyHousekeepingDefaults(config *Configs) {
+	hk := &config.Worker.Housekeeping
+	if hk.Enabled == nil {
+		legacyEnabled := config.Outbox.Purge.Enabled
+		hk.Enabled = &legacyEnabled
+	}
+	if hk.Weekday < 0 || hk.Weekday > 6 {
+		hk.Weekday = config.Outbox.Purge.Weekday
+	}
+	if hk.Time == "" {
+		hk.Time = config.Outbox.Purge.Time
+	}
+	if hk.Time == "" {
+		hk.Time = "03:00"
+	}
+	if hk.BatchSize <= 0 {
+		hk.BatchSize = config.Outbox.Purge.BatchSize
+	}
+	if hk.BatchSize <= 0 {
+		hk.BatchSize = 1000
+	}
+	if hk.Tasks.OutboxSent.RetentionDays <= 0 {
+		hk.Tasks.OutboxSent.RetentionDays = config.Outbox.Purge.RetentionDays
+		if hk.Tasks.OutboxSent.RetentionDays <= 0 {
+			hk.Tasks.OutboxSent.RetentionDays = 7
+		}
+	}
+	if hk.Tasks.SourceAnalytics.RetentionDays <= 0 {
+		hk.Tasks.SourceAnalytics.RetentionDays = 90
+	}
+	if hk.Tasks.AdminAuditLogs.OperationDays <= 0 {
+		hk.Tasks.AdminAuditLogs.OperationDays = 365
+	}
+	if hk.Tasks.AdminAuditLogs.LoginDays <= 0 {
+		hk.Tasks.AdminAuditLogs.LoginDays = 180
+	}
+}
+
+// ProviderConfSet 聚合配置加载器供 Wire 注入使用。
 var ProviderConfSet = wire.NewSet(NewConfig)

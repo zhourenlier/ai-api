@@ -9,7 +9,7 @@ import (
 
 type AdminRepository interface {
 	Get(context.Context, int) (*model.Admin, error)
-	List(context.Context, string, string, model.Page) ([]model.Admin, int, error)
+	List(context.Context, string, *int, model.Page) ([]model.Admin, int, error)
 	Create(context.Context, model.AdminInput, bool) (*model.Admin, error)
 	Update(context.Context, int, model.AdminInput) (*model.Admin, error)
 	ResetPassword(context.Context, int, string) error
@@ -33,7 +33,7 @@ func (r *adminRepository) Get(ctx context.Context, id int) (*model.Admin, error)
 }
 
 // List 分页查询管理员并隔离 Ent 类型。
-func (r *adminRepository) List(ctx context.Context, username, status string, page model.Page) ([]model.Admin, int, error) {
+func (r *adminRepository) List(ctx context.Context, username string, status *int, page model.Page) ([]model.Admin, int, error) {
 	items, total, err := r.admins.List(ctx, username, status, pageData(page))
 	if err != nil {
 		return nil, 0, mapInternalError(err)

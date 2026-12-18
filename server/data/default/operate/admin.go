@@ -1,4 +1,4 @@
-// Package operate composes table providers for core multi-table operations.
+// Package operate 组合主库表级 Provider，集中编排跨表原子事务操作。
 package operate
 
 import (
@@ -11,7 +11,7 @@ import (
 	"project.com/data/default/ent"
 )
 
-var ProviderSet = wire.NewSet(NewAdminOperateProvider)
+var ProviderSet = wire.NewSet(NewAdminOperateProvider, NewMaintenanceNoticeOperateProvider)
 
 var (
 	ErrPermissionCodesMissing = errors.New("one or more permission codes do not exist")
@@ -133,6 +133,33 @@ func (p *AdminOperateProvider) BootstrapRoot(ctx context.Context, input data.Adm
 		_, err = admins.Create(ctx, input, true)
 		return err
 	})
+}
+
+// EnsureDefaultAdminAndPermissions 幂等同步全量权限目录、刷新 root 超级管理员组权限，并在默认管理员缺失时创建（已存在时绝不覆盖密码）。
+func (p *AdminOperateProvider) EnsureDefaultAdminAndPermissions(ctx context.Context, input data.AdminInput, catalog []data.PermissionInput) (bool, error) {
+	createdAdmin := false
+	err := p.data.WithTransactionProviders(ctx, func(providers *data.TransactionProviders) error {
+		admins, groups, permissions := providers.Admins, providers.Groups, providers.Permissions
+		if err := permissions.Upsert(ctx, catalog); err != nil {
+			return err
+		}
+		group, err := ensureRootGroup(ctx, groups, permissions)
+		if err != nil {
+			return err
+		}
+		if _, err := admins.FindByUsername(ctx, input.Username); err == nil {
+			return nil
+		} else if !ent.IsNotFound(err) {
+			return err
+		}
+		input.GroupIDs = []int{group.ID}
+		if _, err := admins.Create(ctx, input, true); err != nil {
+			return err
+		}
+		createdAdmin = true
+		return nil
+	})
+	return createdAdmin, err
 }
 
 // PurgeLogs 在事务中清理超过各自保留期的审计与登录日志。

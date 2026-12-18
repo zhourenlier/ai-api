@@ -1,3 +1,6 @@
+/**
+ * 模块说明：管理端私有 API Client 类型定义，全部实体与分页类型均由 OpenAPI 生成产物推导。
+ */
 import type { ApiError } from './errors';
 import type { components, operations } from './generated';
 
@@ -10,6 +13,34 @@ export type OperationLog = components['schemas']['OperationLog'];
 export type LoginLog = components['schemas']['LoginLog'];
 export type AdminStatus = components['schemas']['AdminStatus'];
 export type HealthData = components['schemas']['HealthData'];
+export type Product = components['schemas']['Product'];
+export type ProductOption = components['schemas']['ProductOption'];
+export type ProductStatus = components['schemas']['ProductStatus'];
+export type ProductPage = components['schemas']['ProductPage'];
+export type ProductCreateInput = components['schemas']['ProductCreateRequest'];
+export type ProductUpdateInput = components['schemas']['ProductUpdateRequest'];
+export type MaintenanceNotice = components['schemas']['MaintenanceNotice'];
+export type MaintenanceStatus = components['schemas']['MaintenanceStatus'];
+export type MaintenanceNoticePage = components['schemas']['MaintenanceNoticePage'];
+export type MaintenanceNoticeCreateInput = components['schemas']['MaintenanceNoticeCreateRequest'];
+export type MaintenanceNoticeUpdateInput = components['schemas']['MaintenanceNoticeUpdateRequest'];
+export type ProductUser = components['schemas']['ProductUser'];
+export type ProductUserStatus = components['schemas']['ProductUserStatus'];
+export type ProductUserPage = components['schemas']['ProductUserPage'];
+export type ProductUserUpdateInput = components['schemas']['ProductUserUpdateRequest'];
+export type BatchSubRequest = components['schemas']['BatchSubRequest'];
+export type BatchQueryInput = components['schemas']['BatchQueryRequest'];
+export type BatchSubResult = components['schemas']['BatchSubResult'];
+export type BatchQueryData = components['schemas']['BatchQueryData'];
+export type SourceEventType = components['schemas']['SourceEventType'];
+export type DeviceOsType = components['schemas']['DeviceOsType'];
+export type Source = components['schemas']['Source'];
+export type SourceCreateInput = components['schemas']['SourceCreateRequest'];
+export type SourcePage = components['schemas']['SourcePage'];
+export type SourceDailyStatItem = components['schemas']['SourceDailyStatItem'];
+export type SourceEventLogItem = components['schemas']['SourceEventLogItem'];
+export type SourceEventLogPage = components['schemas']['SourceEventLogPage'];
+
 export type LoginInput = operations['loginAdmin']['requestBody']['content']['application/json'];
 export type LoginResult = components['schemas']['LoginResponse']['data'];
 export type AdminCreateInput = components['schemas']['AdminCreateRequest'];
@@ -26,6 +57,20 @@ export type ListOperationLogsQuery = NonNullable<
 export type ListLoginLogsQuery = NonNullable<
   operations['listAdminLoginLogs']['parameters']['query']
 >;
+export type ListProductsQuery = NonNullable<operations['listAdminProducts']['parameters']['query']>;
+export type ListMaintenanceNoticesQuery = NonNullable<
+  operations['listAdminMaintenanceNotices']['parameters']['query']
+>;
+export type ListProductUsersQuery = NonNullable<
+  operations['listAdminProductUsers']['parameters']['query']
+>;
+export type ListSourcesQuery = NonNullable<operations['listAdminSources']['parameters']['query']>;
+export type ListSourceDailyStatsQuery = NonNullable<
+  operations['listAdminSourceDailyStats']['parameters']['query']
+>;
+export type ListSourceEventLogsQuery = NonNullable<
+  operations['listAdminSourceEventLogs']['parameters']['query']
+>;
 
 export type Envelope<T> = components['schemas']['BaseEnvelope'] & { data: T };
 
@@ -35,6 +80,7 @@ export interface RequestOptions {
 
 export interface ClientRequestOptions extends RequestOptions {
   authenticated?: boolean;
+  productScoped?: boolean;
   body?: unknown;
   method?: 'DELETE' | 'GET' | 'PATCH' | 'POST';
 }
@@ -42,6 +88,7 @@ export interface ClientRequestOptions extends RequestOptions {
 export interface CreateAdminClientOptions {
   baseUrl: string;
   getAccessToken?: () => string | undefined;
+  getProductKey?: () => string | undefined;
   onUnauthorized?: (error: ApiError) => void;
   createRequestId?: () => string;
   fetch?: typeof globalThis.fetch;
@@ -76,4 +123,46 @@ export interface AdminClient {
   ): Promise<OperationLogPage>;
   getOperationLog(id: number, options?: RequestOptions): Promise<OperationLog>;
   listLoginLogs(query?: ListLoginLogsQuery, options?: RequestOptions): Promise<LoginLogPage>;
+  listProducts(query?: ListProductsQuery, options?: RequestOptions): Promise<ProductPage>;
+  listProductOptions(options?: RequestOptions): Promise<ProductOption[]>;
+  getProduct(id: number, options?: RequestOptions): Promise<Product>;
+  createProduct(input: ProductCreateInput, options?: RequestOptions): Promise<Product>;
+  updateProduct(id: number, input: ProductUpdateInput, options?: RequestOptions): Promise<Product>;
+  provisionProduct(id: number, options?: RequestOptions): Promise<Product>;
+  listMaintenanceNotices(
+    query?: ListMaintenanceNoticesQuery,
+    options?: RequestOptions,
+  ): Promise<MaintenanceNoticePage>;
+  createMaintenanceNotice(
+    input: MaintenanceNoticeCreateInput,
+    options?: RequestOptions,
+  ): Promise<MaintenanceNotice>;
+  updateMaintenanceNotice(
+    id: number,
+    input: MaintenanceNoticeUpdateInput,
+    options?: RequestOptions,
+  ): Promise<MaintenanceNotice>;
+  deleteMaintenanceNotice(id: number, options?: RequestOptions): Promise<Record<string, never>>;
+  listProductUsers(
+    query?: ListProductUsersQuery,
+    options?: RequestOptions,
+  ): Promise<ProductUserPage>;
+  getProductUser(id: number, options?: RequestOptions): Promise<ProductUser>;
+  updateProductUser(
+    id: number,
+    input: ProductUserUpdateInput,
+    options?: RequestOptions,
+  ): Promise<ProductUser>;
+  listSources(query?: ListSourcesQuery, options?: RequestOptions): Promise<SourcePage>;
+  createSource(input: SourceCreateInput, options?: RequestOptions): Promise<Source>;
+  deleteSource(id: number, options?: RequestOptions): Promise<Record<string, never>>;
+  listSourceDailyStats(
+    query?: ListSourceDailyStatsQuery,
+    options?: RequestOptions,
+  ): Promise<SourceDailyStatItem[]>;
+  listSourceEventLogs(
+    query?: ListSourceEventLogsQuery,
+    options?: RequestOptions,
+  ): Promise<SourceEventLogPage>;
+  batchQuery(input: BatchQueryInput, options?: RequestOptions): Promise<BatchQueryData>;
 }

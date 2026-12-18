@@ -14,6 +14,7 @@ type EventProcessor struct {
 	registry   *Registry
 }
 
+// NewEventProcessor 创建事件校验、分发与幂等标记处理器。
 func NewEventProcessor(repository ProcessedMessageRepository, registry *Registry) *EventProcessor {
 	return &EventProcessor{repository: repository, registry: registry}
 }
@@ -27,7 +28,7 @@ type processResult struct {
 	duplicate bool
 }
 
-// Process validates, dispatches, and records a message only after its handler succeeds.
+// Process 依次校验事件信封、按事件域自动路由主库幂等或产品子库同事务幂等，并分发对应 Handler。
 func (processor *EventProcessor) Process(ctx context.Context, body []byte) processResult {
 	var event messaging.Event
 	if err := json.Unmarshal(body, &event); err != nil {
@@ -36,26 +37,32 @@ func (processor *EventProcessor) Process(ctx context.Context, body []byte) proce
 	if err := event.Validate(); err != nil {
 		return processResult{event: event, err: err, permanent: true, code: "INVALID_EVENT"}
 	}
-	processed, err := processor.repository.IsProcessed(ctx, consumerName, event.ID)
-	if err != nil {
-		return processResult{event: event, err: fmt.Errorf("check message idempotency: %w", err), code: "IDEMPOTENCY_CHECK_FAILED"}
+	// 产品域事件（ProductID > 0）由对应产品 Handler 在目标产品子库同事务内完成 processed_messages 幂等校验。
+	useMasterIdempotency := event.ProductID == 0 && processor.repository != nil
+	if useMasterIdempotency {
+		processed, err := processor.repository.IsProcessed(ctx, consumerName, event.ID)
+		if err != nil {
+			return processResult{event: event, err: fmt.Errorf("check message idempotency: %w", err), code: "IDEMPOTENCY_CHECK_FAILED"}
+		}
+		if processed {
+			return processResult{event: event, message: "duplicate message ignored", duplicate: true}
+		}
 	}
-	if processed {
-		return processResult{event: event, message: "duplicate message ignored", duplicate: true}
-	}
-	if err = processor.registry.Handle(ctx, event); err != nil {
+	if err := processor.registry.Handle(ctx, event); err != nil {
 		code := "HANDLER_FAILED"
 		if errors.Is(err, ErrUnknownEvent) {
 			code = "UNKNOWN_EVENT"
 		}
 		return processResult{event: event, err: err, permanent: IsPermanent(err), code: code}
 	}
-	first, err := processor.repository.MarkProcessed(ctx, consumerName, event.ID)
-	if err != nil {
-		return processResult{event: event, err: fmt.Errorf("mark message processed: %w", err), code: "IDEMPOTENCY_WRITE_FAILED"}
-	}
-	if !first {
-		return processResult{event: event, message: "concurrent duplicate message completed", duplicate: true}
+	if useMasterIdempotency {
+		first, err := processor.repository.MarkProcessed(ctx, consumerName, event.ID)
+		if err != nil {
+			return processResult{event: event, err: fmt.Errorf("mark message processed: %w", err), code: "IDEMPOTENCY_WRITE_FAILED"}
+		}
+		if !first {
+			return processResult{event: event, message: "concurrent duplicate message completed", duplicate: true}
+		}
 	}
 	return processResult{event: event, message: "message processed"}
 }

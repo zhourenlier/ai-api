@@ -1,10 +1,26 @@
 import type { Component } from 'vue';
 import type { RouteMeta, RouteComponent } from 'vue-router';
-import { Document, Grid, Setting, Tickets, User } from '@element-plus/icons-vue';
+import {
+  Bell,
+  Box,
+  DataAnalysis,
+  Document,
+  Grid,
+  Promotion,
+  Setting,
+  Tickets,
+  User,
+  Avatar,
+} from '@element-plus/icons-vue';
 
 export type AdminRouteKey =
   | 'login'
   | 'dashboard'
+  | 'products'
+  | 'maintenanceNotices'
+  | 'productUsers'
+  | 'sources'
+  | 'sourceAnalytics'
   | 'admins'
   | 'groups'
   | 'operationLogs'
@@ -18,7 +34,7 @@ export interface AdminRouteManifestEntry {
   path: string;
   title: string;
   component: () => Promise<{ default: RouteComponent }>;
-  menu?: { group: '审计' | '系统'; icon: Component };
+  menu?: { group: '产品' | '审计' | '系统'; icon: Component };
   meta?: Pick<RouteMeta, 'public' | 'requiresAuth' | 'requiredPermissions'>;
 }
 
@@ -39,6 +55,51 @@ export const ADMIN_ROUTE_MANIFEST: Record<AdminRouteKey, AdminRouteManifestEntry
     path: '/dashboard',
     title: '工作台',
     meta: { requiresAuth: true, requiredPermissions: [] },
+  },
+  products: {
+    key: 'products',
+    component: () => import('../modules/product/ProductsPage.vue'),
+    menu: { group: '产品', icon: Box },
+    name: 'products',
+    path: '/products',
+    title: '产品管理',
+    meta: { requiresAuth: true, requiredPermissions: ['system.product.read'] },
+  },
+  maintenanceNotices: {
+    key: 'maintenanceNotices',
+    component: () => import('../modules/maintenance/MaintenanceNoticesPage.vue'),
+    menu: { group: '产品', icon: Bell },
+    name: 'maintenanceNotices',
+    path: '/maintenance-notices',
+    title: '维护通知',
+    meta: { requiresAuth: true, requiredPermissions: ['system.maintenance.read'] },
+  },
+  productUsers: {
+    key: 'productUsers',
+    component: () => import('../modules/product-user/ProductUsersPage.vue'),
+    menu: { group: '产品', icon: Avatar },
+    name: 'productUsers',
+    path: '/product-users',
+    title: '产品用户',
+    meta: { requiresAuth: true, requiredPermissions: ['product.user.read'] },
+  },
+  sources: {
+    key: 'sources',
+    component: () => import('../modules/source/SourcesPage.vue'),
+    menu: { group: '产品', icon: Promotion },
+    name: 'sources',
+    path: '/sources',
+    title: '推广渠道',
+    meta: { requiresAuth: true, requiredPermissions: ['product.source.read'] },
+  },
+  sourceAnalytics: {
+    key: 'sourceAnalytics',
+    component: () => import('../modules/source/SourceAnalyticsPage.vue'),
+    menu: { group: '产品', icon: DataAnalysis },
+    name: 'sourceAnalytics',
+    path: '/source-analytics',
+    title: '事件统计',
+    meta: { requiresAuth: true, requiredPermissions: ['product.analytics.read'] },
   },
   admins: {
     key: 'admins',

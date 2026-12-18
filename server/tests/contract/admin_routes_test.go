@@ -16,19 +16,27 @@ func TestAdminRoutesPreserveHealthAndProtectionBoundary(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	router := gin.New()
 	servers := &v1.Servers{
-		Auth:       &v1.AuthServer{},
-		Admin:      &v1.AdminServer{},
-		AdminGroup: &v1.AdminGroupServer{},
-		Permission: &v1.PermissionServer{},
-		AuditLog:   &v1.AuditLogServer{},
+		Auth:              &v1.AuthServer{},
+		Admin:             &v1.AdminServer{},
+		AdminGroup:        &v1.AdminGroupServer{},
+		Permission:        &v1.PermissionServer{},
+		AuditLog:          &v1.AuditLogServer{},
+		Product:           &v1.ProductServer{},
+		MaintenanceNotice: &v1.MaintenanceNoticeServer{},
+		ProductUser:       &v1.ProductUserServer{},
 	}
-	adminapi.RegisterRoutes(router, common.NewHealth(&conf.Configs{Server: conf.Server{Service: "admin"}}), servers, func(ctx *gin.Context) {
-		ctx.Status(http.StatusUnauthorized)
-		ctx.Abort()
-	}, func(string) gin.HandlerFunc {
-		return func(ctx *gin.Context) { ctx.Status(http.StatusUnauthorized); ctx.Abort() }
-	}, func(string, string, string) gin.HandlerFunc {
-		return func(ctx *gin.Context) { ctx.Next() }
+	adminapi.RegisterRoutes(router, common.NewHealth(&conf.Configs{Server: conf.Server{Service: "admin"}}), servers, adminapi.RouteMiddlewares{
+		Authenticate: func(ctx *gin.Context) {
+			ctx.Status(http.StatusUnauthorized)
+			ctx.Abort()
+		},
+		Authorize: func(string) gin.HandlerFunc {
+			return func(ctx *gin.Context) { ctx.Status(http.StatusUnauthorized); ctx.Abort() }
+		},
+		Audit: func(string, string, string) gin.HandlerFunc {
+			return func(ctx *gin.Context) { ctx.Next() }
+		},
+		ResolveProduct: func(ctx *gin.Context) { ctx.Next() },
 	})
 
 	health := httptest.NewRecorder()
@@ -47,17 +55,31 @@ func TestAdminRoutesPreserveHealthAndProtectionBoundary(t *testing.T) {
 func TestAdminWriteAuditWrapsPermissionRejection(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	router := gin.New()
-	servers := &v1.Servers{Auth: &v1.AuthServer{}, Admin: &v1.AdminServer{}, AdminGroup: &v1.AdminGroupServer{}, Permission: &v1.PermissionServer{}, AuditLog: &v1.AuditLogServer{}}
+	servers := &v1.Servers{
+		Auth:              &v1.AuthServer{},
+		Admin:             &v1.AdminServer{},
+		AdminGroup:        &v1.AdminGroupServer{},
+		Permission:        &v1.PermissionServer{},
+		AuditLog:          &v1.AuditLogServer{},
+		Product:           &v1.ProductServer{},
+		MaintenanceNotice: &v1.MaintenanceNoticeServer{},
+		ProductUser:       &v1.ProductUserServer{},
+	}
 	audited := false
-	adminapi.RegisterRoutes(router, common.NewHealth(&conf.Configs{Server: conf.Server{Service: "admin"}}), servers, func(ctx *gin.Context) {
-		ctx.Next()
-	}, func(string) gin.HandlerFunc {
-		return func(ctx *gin.Context) { ctx.Status(http.StatusForbidden); ctx.Abort() }
-	}, func(string, string, string) gin.HandlerFunc {
-		return func(ctx *gin.Context) {
+	adminapi.RegisterRoutes(router, common.NewHealth(&conf.Configs{Server: conf.Server{Service: "admin"}}), servers, adminapi.RouteMiddlewares{
+		Authenticate: func(ctx *gin.Context) {
 			ctx.Next()
-			audited = true
-		}
+		},
+		Authorize: func(string) gin.HandlerFunc {
+			return func(ctx *gin.Context) { ctx.Status(http.StatusForbidden); ctx.Abort() }
+		},
+		Audit: func(string, string, string) gin.HandlerFunc {
+			return func(ctx *gin.Context) {
+				ctx.Next()
+				audited = true
+			}
+		},
+		ResolveProduct: func(ctx *gin.Context) { ctx.Next() },
 	})
 
 	response := httptest.NewRecorder()

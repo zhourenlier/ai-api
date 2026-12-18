@@ -18,3 +18,10 @@ PLATFORM-004 将组关联合法性从逐组查询改为单次 `IN` 查询，将�
 ## ARCH-REF-001 渐进式结构优化
 
 本次未新增 SQL、外部调用或重试轮次；事务集合仍为同一事务创建五个轻量 Provider。Consumer 单循环处理方式、QoS 与发布串行确认保持原样。不以结构调整宣称吞吐收益；外部依赖环境的 P50/P95、并发与错误率尚待测量。
+
+## ARCH-HARDEN-001 连接池、Outbox 与本地缓存并发加固
+
+- **连接池延迟关闭**：`ProductDBManager` 淘汰与驱逐旧连接池改为默认 30 秒宽限期后关闭，避免在途事务被中途切断；运维配置应保证 `max_cached_pools` 大于活跃产品总数，主要依靠 `conn_max_idle_time` 回收空闲连接。
+- **命中连接池状态校验**：`ProductDBManager.Get` 命中本地连接池时复用既有 `getMeta`（Redis 60s / 本地 30s 缓存），常规路径不增加数据库查询。
+- **Outbox 补发租约与 CAS 回写**：单批动态租约（60s~5m）+ 剩余不足 15s 提前中止 + 回写 `WHERE status = 'pending' AND next_retry_at = $leaseUntil` 校验，不增加额外 SQL 往返，消除高延迟场景下多 Worker 抢占与状态回退。
+- **产品解析本地有界 LRU**：未启用 Redis 时本地缓存容量上限锁定为 1024 条，恒定内存上界，单次查找仍为 $O(1)$。

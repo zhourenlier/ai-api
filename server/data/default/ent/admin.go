@@ -24,7 +24,7 @@ type Admin struct {
 	// PasswordHash holds the value of the "password_hash" field.
 	PasswordHash string `json:"-"`
 	// Status holds the value of the "status" field.
-	Status string `json:"status,omitempty"`
+	Status int `json:"status,omitempty"`
 	// IsRoot holds the value of the "is_root" field.
 	IsRoot bool `json:"is_root,omitempty"`
 	// TokenVersion holds the value of the "token_version" field.
@@ -77,9 +77,9 @@ func (*Admin) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case admin.FieldIsRoot:
 			values[i] = new(sql.NullBool)
-		case admin.FieldID, admin.FieldTokenVersion:
+		case admin.FieldID, admin.FieldStatus, admin.FieldTokenVersion:
 			values[i] = new(sql.NullInt64)
-		case admin.FieldUsername, admin.FieldDisplayName, admin.FieldPasswordHash, admin.FieldStatus:
+		case admin.FieldUsername, admin.FieldDisplayName, admin.FieldPasswordHash:
 			values[i] = new(sql.NullString)
 		case admin.FieldDeletedAt, admin.FieldCreatedAt, admin.FieldUpdatedAt:
 			values[i] = new(sql.NullTime)
@@ -123,10 +123,10 @@ func (_m *Admin) assignValues(columns []string, values []any) error {
 				_m.PasswordHash = value.String
 			}
 		case admin.FieldStatus:
-			if value, ok := values[i].(*sql.NullString); !ok {
+			if value, ok := values[i].(*sql.NullInt64); !ok {
 				return fmt.Errorf("unexpected type %T for field status", values[i])
 			} else if value.Valid {
-				_m.Status = value.String
+				_m.Status = int(value.Int64)
 			}
 		case admin.FieldIsRoot:
 			if value, ok := values[i].(*sql.NullBool); !ok {
@@ -214,7 +214,7 @@ func (_m *Admin) String() string {
 	builder.WriteString("password_hash=<sensitive>")
 	builder.WriteString(", ")
 	builder.WriteString("status=")
-	builder.WriteString(_m.Status)
+	builder.WriteString(fmt.Sprintf("%v", _m.Status))
 	builder.WriteString(", ")
 	builder.WriteString("is_root=")
 	builder.WriteString(fmt.Sprintf("%v", _m.IsRoot))

@@ -1,20 +1,32 @@
+// Package observability 提供进程内并发安全的运行指标计数器与快照导出能力。
 package observability
 
 import "sync/atomic"
 
+// Counter 表示已注册的指标名称常量。
 type Counter string
 
 const (
-	MessagesPublished        Counter = "messages_published_total"
-	MessagePublishFailures   Counter = "message_publish_failures_total"
-	MessagesRetried          Counter = "messages_retried_total"
-	MessageRetryFailures     Counter = "message_retry_failures_total"
-	MessagesProcessed        Counter = "messages_processed_total"
-	MessageProcessingFailure Counter = "message_processing_failures_total"
-	MessagesDuplicate        Counter = "messages_duplicate_total"
-	MessagesDeadLettered     Counter = "messages_dead_lettered_total"
+	MessagesPublished         Counter = "messages_published_total"
+	MessagePublishFailures    Counter = "message_publish_failures_total"
+	MessagesRetried           Counter = "messages_retried_total"
+	MessageRetryFailures      Counter = "message_retry_failures_total"
+	MessagesProcessed         Counter = "messages_processed_total"
+	MessageProcessingFailure  Counter = "message_processing_failures_total"
+	MessagesDuplicate         Counter = "messages_duplicate_total"
+	MessagesDeadLettered      Counter = "messages_dead_lettered_total"
+	OutboxWritten             Counter = "outbox_written_total"
+	OutboxWriteFailures       Counter = "outbox_write_failures_total"
+	OutboxRelayed             Counter = "outbox_relayed_total"
+	OutboxRelayFailures       Counter = "outbox_relay_failures_total"
+	OutboxDead                Counter = "outbox_dead_total"
+	OutboxPurged              Counter = "outbox_purged_total"
+	ProductDBPoolEvictions    Counter = "product_db_pool_evictions_total"
+	ProductDBLocationMismatch Counter = "product_db_location_mismatch_total"
+	ClientTokenInvalid        Counter = "client_token_invalid_total"
 )
 
+// Metrics 维护固定集合的无锁原子计数器。
 type Metrics struct {
 	values map[Counter]*atomic.Uint64
 }
@@ -22,7 +34,12 @@ type Metrics struct {
 // NewMetrics 创建固定名称的并发安全进程计数器。
 func NewMetrics() *Metrics {
 	values := make(map[Counter]*atomic.Uint64)
-	for _, name := range []Counter{MessagesPublished, MessagePublishFailures, MessagesRetried, MessageRetryFailures, MessagesProcessed, MessageProcessingFailure, MessagesDuplicate, MessagesDeadLettered} {
+	for _, name := range []Counter{
+		MessagesPublished, MessagePublishFailures, MessagesRetried, MessageRetryFailures,
+		MessagesProcessed, MessageProcessingFailure, MessagesDuplicate, MessagesDeadLettered,
+		OutboxWritten, OutboxWriteFailures, OutboxRelayed, OutboxRelayFailures,
+		OutboxDead, OutboxPurged, ProductDBPoolEvictions, ProductDBLocationMismatch, ClientTokenInvalid,
+	} {
 		values[name] = &atomic.Uint64{}
 	}
 	return &Metrics{values: values}
@@ -35,6 +52,16 @@ func (m *Metrics) Increment(name Counter) {
 	}
 	if value, ok := m.values[name]; ok {
 		value.Add(1)
+	}
+}
+
+// Add 将指定增量累加到已注册指标中，用于批量清理等计数场景。
+func (m *Metrics) Add(name Counter, delta uint64) {
+	if m == nil || delta == 0 {
+		return
+	}
+	if value, ok := m.values[name]; ok {
+		value.Add(delta)
 	}
 }
 

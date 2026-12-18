@@ -106,6 +106,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/admin/v1/batch/query': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** 管理端只读聚合查询（单次最多 10 个子接口，按子路由权限独立校验） */
+    post: operations['adminBatchQuery'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/admin/v1/permissions': {
     parameters: {
       query?: never;
@@ -272,12 +289,352 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/admin/v1/products': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** 产品分页列表 */
+    get: operations['listAdminProducts'];
+    put?: never;
+    /** 创建产品并投递异步建库任务 */
+    post: operations['createAdminProduct'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/v1/products/options': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** 可切换产品下拉列表（仅 ready） */
+    get: operations['listAdminProductOptions'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/v1/products/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components['parameters']['ResourceID'];
+      };
+      cookie?: never;
+    };
+    /** 产品详情（含建库与迁移状态） */
+    get: operations['getAdminProduct'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** 更新产品名称、描述或启停状态 */
+    patch: operations['updateAdminProduct'];
+    trace?: never;
+  };
+  '/admin/v1/products/{id}/provision': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components['parameters']['ResourceID'];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** 手动重新投递建库与迁移任务 */
+    post: operations['provisionAdminProduct'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/v1/maintenance-notices': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** 产品维护通知分页列表 */
+    get: operations['listAdminMaintenanceNotices'];
+    put?: never;
+    /** 创建单产品维护通知 */
+    post: operations['createAdminMaintenanceNotice'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/v1/maintenance-notices/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components['parameters']['ResourceID'];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** 删除已关闭的维护通知 */
+    delete: operations['deleteAdminMaintenanceNotice'];
+    options?: never;
+    head?: never;
+    /** 更新单产品维护通知或切换开关状态 */
+    patch: operations['updateAdminMaintenanceNotice'];
+    trace?: never;
+  };
+  '/admin/v1/product-users': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** 当前所选产品的用户分页列表 */
+    get: operations['listAdminProductUsers'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/v1/product-users/{id}': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path: {
+        id: components['parameters']['ResourceID'];
+      };
+      cookie?: never;
+    };
+    /** 当前所选产品的用户详情 */
+    get: operations['getAdminProductUser'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** 修改当前所选产品的用户昵称或状态 */
+    patch: operations['updateAdminProductUser'];
+    trace?: never;
+  };
+  '/admin/v1/sources': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** 当前所选产品的推广渠道分页列表 */
+    get: operations['listAdminSources'];
+    put?: never;
+    /** 在当前所选产品中新增推广渠道 */
+    post: operations['createAdminSource'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/v1/sources/{id}': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path: {
+        id: components['parameters']['ResourceID'];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** 删除当前所选产品中未被引用且非 default 的推广渠道 */
+    delete: operations['deleteAdminSource'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/v1/source-stats/daily': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** 按天、按渠道、按事件类型查询推广闭环每日汇总（PV/UV） */
+    get: operations['listAdminSourceDailyStats'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/v1/source-events': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** 按设备码、渠道、事件类型、操作系统平台与时间区间游标分页查询单条事件明细日志 */
+    get: operations['listAdminSourceEventLogs'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/users': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** 在指定产品子库注册用户 */
+    post: operations['registerUser'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/users/login': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** 客户端用户登录并签发绑定当前设备码的访问令牌 */
+    post: operations['loginUser'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/users/me': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** 查询当前已登录客户端用户的公开资料 */
+    get: operations['getCurrentUser'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/users/{id}': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+        /** @description 客户端设备唯一标识（1~120 字符；若携带有效客户端登录 Bearer Token，则优先使用 Token 内的 deviceCode 覆盖本值） */
+        'X-Device-Code': components['parameters']['DeviceCodeHeader'];
+        /** @description 客户端操作系统平台（支持名称 android/ios/harmony/windows/macos/web 或整数 0~6；缺失或非法时不拦截，统一归为 0=unknown） */
+        'X-Device-Os'?: components['parameters']['DeviceOsHeader'];
+      };
+      path: {
+        id: components['parameters']['ResourceID'];
+      };
+      cookie?: never;
+    };
+    /** 查询当前产品子库中本人的用户公开信息（需登录且仅允许访问本人） */
+    get: operations['getUser'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/events/report': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** 客户端上报推广渠道闭环事件（异步入队消费，未知渠道归入 default；deviceCode 从请求头或登录 Token 获取） */
+    post: operations['reportSourceEvent'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/batch/query': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** 用户端只读聚合查询（单次最多 10 个子接口，受产品上下文、维护状态与设备码上下文保护） */
+    post: operations['apiBatchQuery'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
-    /** @enum {string} */
-    AdminStatus: 'enabled' | 'disabled';
+    /**
+     * @description 管理员状态（0=已停用, 1=启用中）
+     * @enum {integer}
+     */
+    AdminStatus: 0 | 1;
     LoginRequest: {
       username: string;
       /** Format: password */
@@ -332,8 +689,11 @@ export interface components {
       id: number;
       username: string;
       displayName: string;
-      /** @enum {string} */
-      status: 'enabled' | 'disabled' | 'deleted';
+      /**
+       * @description 管理员状态（0=已停用, 1=启用中, 2=已删除）
+       * @enum {integer}
+       */
+      status: 0 | 1 | 2;
       isRoot: boolean;
       groupIds: number[];
       groups: components['schemas']['GroupReference'][];
@@ -447,6 +807,283 @@ export interface components {
     EmptyEnvelope: components['schemas']['BaseEnvelope'] & {
       data: Record<string, never>;
     };
+    /**
+     * @description 产品状态（0=已停用, 1=待建库, 2=建库中, 3=已就绪, 4=建库失败）
+     * @enum {integer}
+     */
+    ProductStatus: 0 | 1 | 2 | 3 | 4;
+    /** @enum {string} */
+    ProductQueueMode: 'shared' | 'dedicated';
+    /** @enum {string} */
+    ProductDBSource: 'default' | 'override';
+    ProductCreateRequest: {
+      productKey: string;
+      name: string;
+      description?: string;
+    };
+    ProductUpdateRequest: {
+      name: string;
+      description?: string;
+      /**
+       * @description 产品启停状态（0=已停用, 3=已就绪）
+       * @enum {integer}
+       */
+      status: 0 | 3;
+    };
+    Product: {
+      id: number;
+      productKey: string;
+      name: string;
+      description: string;
+      dbName: string;
+      dbSource: components['schemas']['ProductDBSource'];
+      queueMode: components['schemas']['ProductQueueMode'];
+      status: components['schemas']['ProductStatus'];
+      schemaVersion: string;
+      provisionAttempts: number;
+      lastError: string;
+      /** Format: date-time */
+      lastRequestedAt?: string | null;
+      /** Format: date-time */
+      lastMigratedAt?: string | null;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      updatedAt: string;
+    };
+    ProductOption: {
+      id: number;
+      productKey: string;
+      name: string;
+    };
+    ProductPage: components['schemas']['PageMeta'] & {
+      items: components['schemas']['Product'][];
+    };
+    ProductEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['Product'];
+    };
+    ProductListEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['ProductPage'];
+    };
+    ProductOptionListEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: {
+        items: components['schemas']['ProductOption'][];
+      };
+    };
+    /**
+     * @description 维护通知状态（0=已关闭, 1=维护开启中）
+     * @enum {integer}
+     */
+    MaintenanceStatus: 0 | 1;
+    MaintenanceNoticeCreateRequest: {
+      productId: number;
+      title: string;
+      content: string;
+      status: components['schemas']['MaintenanceStatus'];
+      /** Format: date-time */
+      startAt?: string | null;
+      /** Format: date-time */
+      endAt?: string | null;
+    };
+    MaintenanceNoticeUpdateRequest: {
+      title: string;
+      content: string;
+      status: components['schemas']['MaintenanceStatus'];
+      /** Format: date-time */
+      startAt?: string | null;
+      /** Format: date-time */
+      endAt?: string | null;
+    };
+    MaintenanceNotice: {
+      id: number;
+      productId: number;
+      title: string;
+      content: string;
+      status: components['schemas']['MaintenanceStatus'];
+      /** Format: date-time */
+      startAt?: string | null;
+      /** Format: date-time */
+      endAt?: string | null;
+      updatedBy?: number | null;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      updatedAt: string;
+    };
+    MaintenanceNoticePage: components['schemas']['PageMeta'] & {
+      items: components['schemas']['MaintenanceNotice'][];
+    };
+    MaintenanceNoticeEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['MaintenanceNotice'];
+    };
+    MaintenanceNoticeListEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['MaintenanceNoticePage'];
+    };
+    /**
+     * @description 产品用户状态（0=已停用, 1=正常）
+     * @enum {integer}
+     */
+    ProductUserStatus: 0 | 1;
+    ProductUser: {
+      id: number;
+      username: string;
+      nickname: string;
+      phone?: string | null;
+      status: components['schemas']['ProductUserStatus'];
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      updatedAt: string;
+    };
+    ProductUserUpdateRequest: {
+      nickname: string;
+      status: components['schemas']['ProductUserStatus'];
+    };
+    ProductUserPage: components['schemas']['PageMeta'] & {
+      items: components['schemas']['ProductUser'][];
+    };
+    ProductUserEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['ProductUser'];
+    };
+    ProductUserListEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['ProductUserPage'];
+    };
+    UserRegisterRequest: {
+      username: string;
+      /** Format: password */
+      password: string;
+      nickname: string;
+      phone?: string | null;
+    };
+    PublicUser: {
+      id: number;
+      username: string;
+      nickname: string;
+      status: components['schemas']['ProductUserStatus'];
+      /** Format: date-time */
+      createdAt: string;
+    };
+    PublicUserEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['PublicUser'];
+    };
+    BatchSubRequest: {
+      key: string;
+      path: string;
+      query?: {
+        [key: string]: string;
+      };
+      headers?: {
+        [key: string]: string;
+      };
+    };
+    BatchQueryRequest: {
+      requests: components['schemas']['BatchSubRequest'][];
+    };
+    BatchSubResult: {
+      status: number;
+      code: string;
+      message: string;
+      data: unknown;
+    };
+    BatchQueryData: {
+      results: {
+        [key: string]: components['schemas']['BatchSubResult'];
+      };
+    };
+    BatchQueryEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['BatchQueryData'];
+    };
+    /**
+     * @description 事件类型整数枚举（1访问、2下载、3安装启动、4安装、5安装失败、6上线、7登录、8订单、9购买、10卸载）
+     * @enum {integer}
+     */
+    SourceEventType: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
+    Source: {
+      id: number;
+      name: string;
+      /** Format: date-time */
+      createdAt: string;
+    };
+    SourceCreateRequest: {
+      name: string;
+    };
+    SourcePage: components['schemas']['PageMeta'] & {
+      items: components['schemas']['Source'][];
+    };
+    SourceEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['Source'];
+    };
+    SourceListEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['SourcePage'];
+    };
+    SourceEventReportRequest: {
+      /** @description 推广渠道名（为空或不在渠道白名单表内时自动归入 default） */
+      source?: string;
+      eventType: components['schemas']['SourceEventType'];
+    };
+    SourceEventReportData: {
+      messageId: string;
+      eventType: components['schemas']['SourceEventType'];
+      deviceCode: string;
+      accepted: boolean;
+    };
+    SourceEventReportEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['SourceEventReportData'];
+    };
+    SourceDailyStatItem: {
+      statDate: string;
+      sourceId: number;
+      sourceName: string;
+      eventType: components['schemas']['SourceEventType'];
+      /** Format: int64 */
+      totalCount: number;
+      /** Format: int64 */
+      uniqueDeviceCount: number;
+      /** Format: date-time */
+      updatedAt: string;
+    };
+    SourceDailyStatListData: {
+      items: components['schemas']['SourceDailyStatItem'][];
+    };
+    SourceDailyStatListEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['SourceDailyStatListData'];
+    };
+    /**
+     * @description 客户端操作系统平台整数枚举（0=unknown, 1=android, 2=ios, 3=harmony, 4=windows, 5=macos, 6=web）
+     * @enum {integer}
+     */
+    DeviceOsType: 0 | 1 | 2 | 3 | 4 | 5 | 6;
+    UserLoginRequest: {
+      username: string;
+      password: string;
+    };
+    UserLoginData: {
+      token: string;
+      user: components['schemas']['PublicUser'];
+    };
+    UserLoginEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['UserLoginData'];
+    };
+    SourceEventLogItem: {
+      id: number;
+      sourceId: number;
+      sourceName: string;
+      eventType: components['schemas']['SourceEventType'];
+      os: components['schemas']['DeviceOsType'];
+      deviceCode: string;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      updatedAt: string;
+    };
+    SourceEventLogPage: {
+      items: components['schemas']['SourceEventLogItem'][];
+      nextCursor: number;
+      hasMore: boolean;
+    };
+    SourceEventLogListEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['SourceEventLogPage'];
+    };
   };
   responses: {
     /** @description 服务正常 */
@@ -465,6 +1102,15 @@ export interface components {
       };
       content: {
         'application/json': components['schemas']['LoginResponse'];
+      };
+    };
+    /** @description 客户端用户登录成功 */
+    UserLogin: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['UserLoginEnvelope'];
       };
     };
     /** @description 当前管理员 */
@@ -557,7 +1203,133 @@ export interface components {
         'application/json': components['schemas']['EmptyEnvelope'];
       };
     };
-    /** @description 请求参数错误 */
+    /** @description 产品信息 */
+    Product: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['ProductEnvelope'];
+      };
+    };
+    /** @description 产品分页列表 */
+    ProductList: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['ProductListEnvelope'];
+      };
+    };
+    /** @description 推广渠道详情 */
+    Source: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['SourceEnvelope'];
+      };
+    };
+    /** @description 推广渠道分页列表 */
+    SourceList: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['SourceListEnvelope'];
+      };
+    };
+    /** @description 每日渠道事件汇总列表 */
+    SourceDailyStatList: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['SourceDailyStatListEnvelope'];
+      };
+    };
+    /** @description 设备事件明细日志分页列表 */
+    SourceEventLogList: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['SourceEventLogListEnvelope'];
+      };
+    };
+    /** @description 事件已受理入队 */
+    SourceEventReportAccepted: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['SourceEventReportEnvelope'];
+      };
+    };
+    /** @description 可切换产品列表 */
+    ProductOptionList: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['ProductOptionListEnvelope'];
+      };
+    };
+    /** @description 单产品维护通知 */
+    MaintenanceNotice: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['MaintenanceNoticeEnvelope'];
+      };
+    };
+    /** @description 单产品维护通知分页列表 */
+    MaintenanceNoticeList: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['MaintenanceNoticeListEnvelope'];
+      };
+    };
+    /** @description 管理端产品用户 */
+    ProductUser: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['ProductUserEnvelope'];
+      };
+    };
+    /** @description 管理端产品用户分页列表 */
+    ProductUserList: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['ProductUserListEnvelope'];
+      };
+    };
+    /** @description 用户端公开用户信息 */
+    PublicUser: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['PublicUserEnvelope'];
+      };
+    };
+    /** @description 聚合查询结果集合 */
+    BatchQuery: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['BatchQueryEnvelope'];
+      };
+    };
+    /** @description 请求参数错误或缺少必传产品标识 */
     BadRequest: {
       headers: {
         [name: string]: unknown;
@@ -575,7 +1347,7 @@ export interface components {
         'application/json': components['schemas']['ErrorResponse'];
       };
     };
-    /** @description 权限不足或 root 保护 */
+    /** @description 权限不足、root 保护或产品不可用 */
     Forbidden: {
       headers: {
         [name: string]: unknown;
@@ -584,7 +1356,7 @@ export interface components {
         'application/json': components['schemas']['ErrorResponse'];
       };
     };
-    /** @description 资源不存在 */
+    /** @description 资源或产品不存在 */
     NotFound: {
       headers: {
         [name: string]: unknown;
@@ -593,7 +1365,7 @@ export interface components {
         'application/json': components['schemas']['ErrorResponse'];
       };
     };
-    /** @description 唯一键或资源状态冲突 */
+    /** @description 唯一键或状态机冲突 */
     Conflict: {
       headers: {
         [name: string]: unknown;
@@ -611,11 +1383,26 @@ export interface components {
         'application/json': components['schemas']['ErrorResponse'];
       };
     };
+    /** @description 产品维护中（SERVICE_MAINTENANCE）或产品数据库不可用（PRODUCT_DB_UNAVAILABLE） */
+    ServiceUnavailable: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['ErrorResponse'];
+      };
+    };
   };
   parameters: {
     ResourceID: number;
     Page: number;
     PageSize: number;
+    /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+    ProductKeyHeader: string;
+    /** @description 客户端设备唯一标识（1~120 字符；若携带有效客户端登录 Bearer Token，则优先使用 Token 内的 deviceCode 覆盖本值） */
+    DeviceCodeHeader: string;
+    /** @description 客户端操作系统平台（支持名称 android/ios/harmony/windows/macos/web 或整数 0~6；缺失或非法时不拦截，统一归为 0=unknown） */
+    DeviceOsHeader: string;
   };
   requestBodies: never;
   headers: never;
@@ -705,6 +1492,25 @@ export interface operations {
     requestBody?: never;
     responses: {
       200: components['responses']['Principal'];
+      401: components['responses']['Unauthorized'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  adminBatchQuery: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['BatchQueryRequest'];
+      };
+    };
+    responses: {
+      200: components['responses']['BatchQuery'];
+      400: components['responses']['BadRequest'];
       401: components['responses']['Unauthorized'];
       500: components['responses']['InternalError'];
     };
@@ -982,6 +1788,582 @@ export interface operations {
       401: components['responses']['Unauthorized'];
       403: components['responses']['Forbidden'];
       500: components['responses']['InternalError'];
+    };
+  };
+  listAdminProducts: {
+    parameters: {
+      query?: {
+        page?: components['parameters']['Page'];
+        pageSize?: components['parameters']['PageSize'];
+        status?: components['schemas']['ProductStatus'];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components['responses']['ProductList'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  createAdminProduct: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ProductCreateRequest'];
+      };
+    };
+    responses: {
+      201: components['responses']['Product'];
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      409: components['responses']['Conflict'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  listAdminProductOptions: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components['responses']['ProductOptionList'];
+      401: components['responses']['Unauthorized'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  getAdminProduct: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components['parameters']['ResourceID'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components['responses']['Product'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  updateAdminProduct: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components['parameters']['ResourceID'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ProductUpdateRequest'];
+      };
+    };
+    responses: {
+      200: components['responses']['Product'];
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  provisionAdminProduct: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components['parameters']['ResourceID'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      202: components['responses']['Product'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  listAdminMaintenanceNotices: {
+    parameters: {
+      query?: {
+        page?: components['parameters']['Page'];
+        pageSize?: components['parameters']['PageSize'];
+        productId?: number;
+        status?: components['schemas']['MaintenanceStatus'];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components['responses']['MaintenanceNoticeList'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  createAdminMaintenanceNotice: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['MaintenanceNoticeCreateRequest'];
+      };
+    };
+    responses: {
+      201: components['responses']['MaintenanceNotice'];
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  deleteAdminMaintenanceNotice: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components['parameters']['ResourceID'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components['responses']['Empty'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  updateAdminMaintenanceNotice: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components['parameters']['ResourceID'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['MaintenanceNoticeUpdateRequest'];
+      };
+    };
+    responses: {
+      200: components['responses']['MaintenanceNotice'];
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  listAdminProductUsers: {
+    parameters: {
+      query?: {
+        page?: components['parameters']['Page'];
+        pageSize?: components['parameters']['PageSize'];
+        username?: string;
+        status?: components['schemas']['ProductUserStatus'];
+      };
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components['responses']['ProductUserList'];
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  getAdminProductUser: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path: {
+        id: components['parameters']['ResourceID'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components['responses']['ProductUser'];
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  updateAdminProductUser: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path: {
+        id: components['parameters']['ResourceID'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ProductUserUpdateRequest'];
+      };
+    };
+    responses: {
+      200: components['responses']['ProductUser'];
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  listAdminSources: {
+    parameters: {
+      query?: {
+        page?: components['parameters']['Page'];
+        pageSize?: components['parameters']['PageSize'];
+        keyword?: string;
+      };
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components['responses']['SourceList'];
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  createAdminSource: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SourceCreateRequest'];
+      };
+    };
+    responses: {
+      201: components['responses']['Source'];
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  deleteAdminSource: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path: {
+        id: components['parameters']['ResourceID'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components['responses']['Empty'];
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  listAdminSourceDailyStats: {
+    parameters: {
+      query?: {
+        startDate?: string;
+        endDate?: string;
+        sourceId?: number;
+        eventType?: components['schemas']['SourceEventType'];
+      };
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components['responses']['SourceDailyStatList'];
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  listAdminSourceEventLogs: {
+    parameters: {
+      query?: {
+        cursor?: number;
+        limit?: number;
+        deviceCode?: string;
+        sourceId?: number;
+        eventType?: components['schemas']['SourceEventType'];
+        os?: components['schemas']['DeviceOsType'];
+        startAt?: string;
+        endAt?: string;
+      };
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components['responses']['SourceEventLogList'];
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  registerUser: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+        /** @description 客户端设备唯一标识（1~120 字符；若携带有效客户端登录 Bearer Token，则优先使用 Token 内的 deviceCode 覆盖本值） */
+        'X-Device-Code': components['parameters']['DeviceCodeHeader'];
+        /** @description 客户端操作系统平台（支持名称 android/ios/harmony/windows/macos/web 或整数 0~6；缺失或非法时不拦截，统一归为 0=unknown） */
+        'X-Device-Os'?: components['parameters']['DeviceOsHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UserRegisterRequest'];
+      };
+    };
+    responses: {
+      201: components['responses']['PublicUser'];
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  loginUser: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+        /** @description 客户端设备唯一标识（1~120 字符；若携带有效客户端登录 Bearer Token，则优先使用 Token 内的 deviceCode 覆盖本值） */
+        'X-Device-Code': components['parameters']['DeviceCodeHeader'];
+        /** @description 客户端操作系统平台（支持名称 android/ios/harmony/windows/macos/web 或整数 0~6；缺失或非法时不拦截，统一归为 0=unknown） */
+        'X-Device-Os'?: components['parameters']['DeviceOsHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UserLoginRequest'];
+      };
+    };
+    responses: {
+      200: components['responses']['UserLogin'];
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  getCurrentUser: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+        /** @description 客户端设备唯一标识（1~120 字符；若携带有效客户端登录 Bearer Token，则优先使用 Token 内的 deviceCode 覆盖本值） */
+        'X-Device-Code': components['parameters']['DeviceCodeHeader'];
+        /** @description 客户端操作系统平台（支持名称 android/ios/harmony/windows/macos/web 或整数 0~6；缺失或非法时不拦截，统一归为 0=unknown） */
+        'X-Device-Os'?: components['parameters']['DeviceOsHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components['responses']['PublicUser'];
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  getUser: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+        /** @description 客户端设备唯一标识（1~120 字符；若携带有效客户端登录 Bearer Token，则优先使用 Token 内的 deviceCode 覆盖本值） */
+        'X-Device-Code': components['parameters']['DeviceCodeHeader'];
+        /** @description 客户端操作系统平台（支持名称 android/ios/harmony/windows/macos/web 或整数 0~6；缺失或非法时不拦截，统一归为 0=unknown） */
+        'X-Device-Os'?: components['parameters']['DeviceOsHeader'];
+      };
+      path: {
+        id: components['parameters']['ResourceID'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components['responses']['PublicUser'];
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  reportSourceEvent: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+        /** @description 客户端设备唯一标识（1~120 字符；若携带有效客户端登录 Bearer Token，则优先使用 Token 内的 deviceCode 覆盖本值） */
+        'X-Device-Code': components['parameters']['DeviceCodeHeader'];
+        /** @description 客户端操作系统平台（支持名称 android/ios/harmony/windows/macos/web 或整数 0~6；缺失或非法时不拦截，统一归为 0=unknown） */
+        'X-Device-Os'?: components['parameters']['DeviceOsHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SourceEventReportRequest'];
+      };
+    };
+    responses: {
+      202: components['responses']['SourceEventReportAccepted'];
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  apiBatchQuery: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+        /** @description 客户端设备唯一标识（1~120 字符；若携带有效客户端登录 Bearer Token，则优先使用 Token 内的 deviceCode 覆盖本值） */
+        'X-Device-Code': components['parameters']['DeviceCodeHeader'];
+        /** @description 客户端操作系统平台（支持名称 android/ios/harmony/windows/macos/web 或整数 0~6；缺失或非法时不拦截，统一归为 0=unknown） */
+        'X-Device-Os'?: components['parameters']['DeviceOsHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['BatchQueryRequest'];
+      };
+    };
+    responses: {
+      200: components['responses']['BatchQuery'];
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
     };
   };
 }

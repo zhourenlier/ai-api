@@ -62,16 +62,23 @@ func checkImports() []string {
 }
 
 func forbiddenImport(pkg, imported string) bool {
+	if strings.HasPrefix(imported, "github.com/redis/go-redis") && pkg != "project.com/pkg/redisx" {
+		return true
+	}
 	switch {
-	case strings.HasPrefix(pkg, "project.com/services/worker/consumer"):
+	case pkg == "project.com/model":
+		return strings.HasPrefix(imported, "project.com/") || strings.Contains(imported, ".")
+	case strings.HasPrefix(pkg, "project.com/services/worker/consumer/handlers"):
+		return strings.HasPrefix(imported, "project.com/data/") || strings.Contains(imported, "/ent") || (strings.HasPrefix(imported, "project.com/services/") && imported != "project.com/services/worker/consumer") || imported == "net/http" || imported == "github.com/gin-gonic/gin"
+	case strings.HasPrefix(pkg, "project.com/services/worker/consumer"), strings.HasPrefix(pkg, "project.com/services/worker/relay"), strings.HasPrefix(pkg, "project.com/services/worker/purge"):
 		return strings.HasPrefix(imported, "project.com/data/") || strings.Contains(imported, "/ent") || strings.HasPrefix(imported, "project.com/services/") || imported == "net/http" || imported == "github.com/gin-gonic/gin"
 	case strings.HasPrefix(pkg, "project.com/services/worker/"):
 		return strings.Contains(imported, "/ent") || strings.HasPrefix(imported, "project.com/services/admin") || strings.HasPrefix(imported, "project.com/services/api") || strings.HasPrefix(imported, "project.com/services/common") || imported == "net/http" || imported == "github.com/gin-gonic/gin"
-	case strings.HasPrefix(pkg, "project.com/services/admin/api/v1"):
+	case strings.HasPrefix(pkg, "project.com/services/admin/api/v1"), strings.HasPrefix(pkg, "project.com/services/api/api/v1"):
 		return strings.HasPrefix(imported, "project.com/data/") || strings.Contains(imported, "/ent") || strings.Contains(imported, "/internal/repository")
-	case strings.HasPrefix(pkg, "project.com/services/admin/internal/biz"):
+	case strings.HasPrefix(pkg, "project.com/services/admin/internal/biz"), strings.HasPrefix(pkg, "project.com/services/api/internal/biz"):
 		return strings.HasPrefix(imported, "project.com/data/") || strings.Contains(imported, "/ent") || imported == "github.com/gin-gonic/gin" || imported == "net/http"
-	case strings.HasPrefix(pkg, "project.com/services/admin/internal/server"):
+	case strings.HasPrefix(pkg, "project.com/services/admin/internal/server"), strings.HasPrefix(pkg, "project.com/services/api/internal/server"):
 		return strings.HasPrefix(imported, "project.com/data/") || strings.Contains(imported, "/ent") || strings.Contains(imported, "/internal/repository")
 	case strings.HasPrefix(pkg, "project.com/services/common"):
 		return strings.HasPrefix(imported, "project.com/data/") || strings.Contains(imported, "/ent") || strings.HasPrefix(imported, "project.com/services/admin") || strings.HasPrefix(imported, "project.com/services/api") || strings.HasPrefix(imported, "project.com/services/worker")

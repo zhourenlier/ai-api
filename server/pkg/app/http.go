@@ -1,3 +1,4 @@
+// Package app 负责封装 HTTP 服务进程的监听启动与优雅关闭生命周期。
 package app
 
 import (
@@ -14,11 +15,13 @@ import (
 
 const shutdownTimeout = 10 * time.Second
 
+// HTTPApplication 包装标准 http.Server 与日志器，统一控制 HTTP 服务启停。
 type HTTPApplication struct {
 	server *http.Server
 	logger *slog.Logger
 }
 
+// NewHTTPApplication 校验监听端口并构建带读头超时保护的 HTTP 应用实例。
 func NewHTTPApplication(config *conf.Configs, engine *gin.Engine, logger *slog.Logger) (*HTTPApplication, func(), error) {
 	if config.Server.Http.Port == 0 {
 		return nil, nil, fmt.Errorf("http server port must be positive")
@@ -30,6 +33,7 @@ func NewHTTPApplication(config *conf.Configs, engine *gin.Engine, logger *slog.L
 	return application, func() {}, nil
 }
 
+// Run 启动 HTTP 监听并在上下文取消时执行带超时上限的优雅关闭。
 func (application *HTTPApplication) Run(ctx context.Context) error {
 	errorsChannel := make(chan error, 1)
 	go func() {

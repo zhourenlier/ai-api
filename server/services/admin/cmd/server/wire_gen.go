@@ -8,11 +8,16 @@ package main
 
 import (
 	"project.com/conf"
+	"project.com/data/bridge"
+	"project.com/data/bridge/httpbridge"
 	"project.com/data/default"
 	"project.com/data/default/operate"
+	"project.com/data/product"
 	"project.com/pkg/app"
 	"project.com/pkg/auth"
 	"project.com/pkg/logging"
+	"project.com/pkg/observability"
+	"project.com/pkg/redisx"
 	"project.com/services/admin/api/v1"
 	"project.com/services/admin/internal/biz"
 	"project.com/services/admin/internal/repository"
@@ -22,6 +27,7 @@ import (
 
 // Injectors from wire.go:
 
+// wireApp 使用 Google Wire 装配管理端 HTTP 服务的全部依赖与退出清理链。
 func wireApp() (*app.HTTPApplication, func(), error) {
 	configs := provideAdminConfig()
 	health := common.NewHealth(configs)
@@ -54,15 +60,47 @@ func wireApp() (*app.HTTPApplication, func(), error) {
 	permissionServer := v1.NewPermissionServer(permissionUsecase)
 	auditLogUsecase := biz.NewAuditLogUsecase(auditLogRepository, logger)
 	auditLogServer := v1.NewAuditLogServer(auditLogUsecase)
-	servers := v1.NewServers(authServer, adminServer, adminGroupServer, permissionServer, auditLogServer)
-	authMiddleware := server.NewAuthMiddleware(authUsecase, auditLogUsecase)
-	engine := server.New(configs, health, middleware, servers, authMiddleware)
-	httpApplication, cleanup2, err := app.NewHTTPApplication(configs, engine, logger)
+	productProvider := data.NewProductProvider(dataData)
+	productRepository := repository.NewProductRepository(productProvider, configs)
+	outboxEventProvider := data.NewOutboxEventProvider(dataData)
+	failedMessageStore := bridge.NewOutboxStoreAdapter(outboxEventProvider)
+	metrics := observability.NewMetrics()
+	publisher, cleanup2 := bridge.NewFallbackPublisher(configs, failedMessageStore, logger, metrics)
+	maintenanceNoticeProvider := data.NewMaintenanceNoticeProvider(dataData)
+	masterLookupAdapter := httpbridge.NewMasterLookupAdapter(productProvider, maintenanceNoticeProvider)
+	client, cleanup3 := redisx.NewClient(configs, logger)
+	cache := redisx.NewCache(client)
+	productDBManager, cleanup4 := provideProductDBManager(configs, masterLookupAdapter, cache, metrics)
+	productResolverMiddleware := common.NewCachedProductResolver(masterLookupAdapter, cache)
+	productCacheInvalidator := provideCacheInvalidator(productDBManager, productResolverMiddleware)
+	locker := redisx.NewLocker(client)
+	productUsecase := biz.NewProductUsecase(productRepository, configs, publisher, productCacheInvalidator, locker)
+	productServer := v1.NewProductServer(productUsecase)
+	maintenanceNoticeOperateProvider := operate.NewMaintenanceNoticeOperateProvider(dataData)
+	maintenanceNoticeRepository := repository.NewMaintenanceNoticeRepository(maintenanceNoticeProvider, maintenanceNoticeOperateProvider)
+	maintenanceNoticeUsecase := biz.NewMaintenanceNoticeUsecase(maintenanceNoticeRepository, cache, locker)
+	maintenanceNoticeServer := v1.NewMaintenanceNoticeServer(maintenanceNoticeUsecase)
+	productUserRepository := repository.NewProductUserRepository(productDBManager)
+	productUserUsecase := biz.NewProductUserUsecase(productUserRepository, cache)
+	productUserServer := v1.NewProductUserServer(productUserUsecase)
+	sourceRepository := repository.NewSourceRepository(productDBManager)
+	sourceUsecase := biz.NewSourceUsecase(sourceRepository, cache, locker)
+	sourceServer := v1.NewSourceServer(sourceUsecase)
+	servers := v1.NewServers(authServer, adminServer, adminGroupServer, permissionServer, auditLogServer, productServer, maintenanceNoticeServer, productUserServer, sourceServer)
+	authMiddleware := server.NewAuthMiddleware(authUsecase, auditLogUsecase, logger)
+	engine := server.New(configs, health, middleware, servers, authMiddleware, productResolverMiddleware)
+	httpApplication, cleanup5, err := app.NewHTTPApplication(configs, engine, logger)
 	if err != nil {
+		cleanup4()
+		cleanup3()
+		cleanup2()
 		cleanup()
 		return nil, nil, err
 	}
 	return httpApplication, func() {
+		cleanup5()
+		cleanup4()
+		cleanup3()
 		cleanup2()
 		cleanup()
 	}, nil
@@ -70,6 +108,7 @@ func wireApp() (*app.HTTPApplication, func(), error) {
 
 // wire.go:
 
+// provideAdminConfig 加载配置并将服务标识与监听端口切换为管理端配置。
 func provideAdminConfig() *conf.Configs {
 	config := conf.NewConfig()
 	config.Server.Service = "admin"
@@ -77,4 +116,30 @@ func provideAdminConfig() *conf.Configs {
 		config.Server.Http = config.Admin.Http
 	}
 	return config
+}
+
+// provideProductDBManager 创建管理端多产品连接池管理器、挂载 Redis 共享缓存并注册进程退出清理回调。
+func provideProductDBManager(config *conf.Configs, lookup *httpbridge.MasterLookupAdapter, cache *redisx.Cache, metrics *observability.Metrics) (*product.ProductDBManager, func()) {
+	manager := product.NewProductDBManager(config.Data.Product, lookup, metrics).SetCache(cache)
+	return manager, func() { _ = manager.Close() }
+}
+
+type adminCacheInvalidator struct {
+	manager  *product.ProductDBManager
+	resolver *common.ProductResolverMiddleware
+}
+
+// EvictProduct 在产品停用或状态变更时同时驱逐连接池缓存与 X-Product-Key 解析缓存。
+func (a *adminCacheInvalidator) EvictProduct(productID int, productKey string) {
+	if a.manager != nil {
+		a.manager.Evict(productID)
+	}
+	if a.resolver != nil {
+		a.resolver.Invalidate(productKey)
+	}
+}
+
+// provideCacheInvalidator 组合连接池驱逐器与元数据缓存失效器供产品用例使用。
+func provideCacheInvalidator(manager *product.ProductDBManager, resolver *common.ProductResolverMiddleware) biz.ProductCacheInvalidator {
+	return &adminCacheInvalidator{manager: manager, resolver: resolver}
 }

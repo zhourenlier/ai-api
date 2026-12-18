@@ -11,7 +11,7 @@ export interface AdminNavigationItem {
   key: AdminRouteKey;
   title: string;
   path: string;
-  group: '审计' | '系统';
+  group: '产品' | '审计' | '系统';
   icon: Component;
   requiredPermissions: readonly string[];
 }
@@ -31,7 +31,7 @@ export const ADMIN_NAVIGATION: readonly AdminNavigationItem[] = menuRoutes.map((
   requiredPermissions: route.meta?.requiredPermissions ?? [],
 }));
 
-export const ADMIN_NAVIGATION_GROUPS = ['系统', '审计'] as const;
+export const ADMIN_NAVIGATION_GROUPS = ['产品', '系统', '审计'] as const;
 
 export function hasRequiredPermissions(
   availablePermissions: readonly string[],

@@ -10,8 +10,11 @@ import (
 	"project.com/data/default/ent/adminloginlog"
 	"project.com/data/default/ent/adminoperationlog"
 	"project.com/data/default/ent/adminsession"
+	"project.com/data/default/ent/maintenancenotice"
+	"project.com/data/default/ent/outboxevent"
 	"project.com/data/default/ent/permission"
 	"project.com/data/default/ent/processedmessage"
+	"project.com/data/default/ent/product"
 	"project.com/data/default/ent/schema"
 )
 
@@ -36,7 +39,7 @@ func init() {
 	// adminDescStatus is the schema descriptor for status field.
 	adminDescStatus := adminFields[3].Descriptor()
 	// admin.DefaultStatus holds the default value on creation for the status field.
-	admin.DefaultStatus = adminDescStatus.Default.(string)
+	admin.DefaultStatus = adminDescStatus.Default.(int)
 	// adminDescIsRoot is the schema descriptor for is_root field.
 	adminDescIsRoot := adminFields[4].Descriptor()
 	// admin.DefaultIsRoot holds the default value on creation for the is_root field.
@@ -185,6 +188,84 @@ func init() {
 	adminsessionDescCreatedAt := adminsessionFields[5].Descriptor()
 	// adminsession.DefaultCreatedAt holds the default value on creation for the created_at field.
 	adminsession.DefaultCreatedAt = adminsessionDescCreatedAt.Default.(func() time.Time)
+	maintenancenoticeFields := schema.MaintenanceNotice{}.Fields()
+	_ = maintenancenoticeFields
+	// maintenancenoticeDescProductID is the schema descriptor for product_id field.
+	maintenancenoticeDescProductID := maintenancenoticeFields[0].Descriptor()
+	// maintenancenotice.ProductIDValidator is a validator for the "product_id" field. It is called by the builders before save.
+	maintenancenotice.ProductIDValidator = maintenancenoticeDescProductID.Validators[0].(func(int) error)
+	// maintenancenoticeDescTitle is the schema descriptor for title field.
+	maintenancenoticeDescTitle := maintenancenoticeFields[1].Descriptor()
+	// maintenancenotice.TitleValidator is a validator for the "title" field. It is called by the builders before save.
+	maintenancenotice.TitleValidator = maintenancenoticeDescTitle.Validators[0].(func(string) error)
+	// maintenancenoticeDescContent is the schema descriptor for content field.
+	maintenancenoticeDescContent := maintenancenoticeFields[2].Descriptor()
+	// maintenancenotice.ContentValidator is a validator for the "content" field. It is called by the builders before save.
+	maintenancenotice.ContentValidator = maintenancenoticeDescContent.Validators[0].(func(string) error)
+	// maintenancenoticeDescStatus is the schema descriptor for status field.
+	maintenancenoticeDescStatus := maintenancenoticeFields[3].Descriptor()
+	// maintenancenotice.DefaultStatus holds the default value on creation for the status field.
+	maintenancenotice.DefaultStatus = maintenancenoticeDescStatus.Default.(int)
+	// maintenancenoticeDescCreatedAt is the schema descriptor for created_at field.
+	maintenancenoticeDescCreatedAt := maintenancenoticeFields[7].Descriptor()
+	// maintenancenotice.DefaultCreatedAt holds the default value on creation for the created_at field.
+	maintenancenotice.DefaultCreatedAt = maintenancenoticeDescCreatedAt.Default.(func() time.Time)
+	// maintenancenoticeDescUpdatedAt is the schema descriptor for updated_at field.
+	maintenancenoticeDescUpdatedAt := maintenancenoticeFields[8].Descriptor()
+	// maintenancenotice.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	maintenancenotice.DefaultUpdatedAt = maintenancenoticeDescUpdatedAt.Default.(func() time.Time)
+	// maintenancenotice.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	maintenancenotice.UpdateDefaultUpdatedAt = maintenancenoticeDescUpdatedAt.UpdateDefault.(func() time.Time)
+	outboxeventFields := schema.OutboxEvent{}.Fields()
+	_ = outboxeventFields
+	// outboxeventDescMessageID is the schema descriptor for message_id field.
+	outboxeventDescMessageID := outboxeventFields[0].Descriptor()
+	// outboxevent.MessageIDValidator is a validator for the "message_id" field. It is called by the builders before save.
+	outboxevent.MessageIDValidator = outboxeventDescMessageID.Validators[0].(func(string) error)
+	// outboxeventDescEventType is the schema descriptor for event_type field.
+	outboxeventDescEventType := outboxeventFields[1].Descriptor()
+	// outboxevent.EventTypeValidator is a validator for the "event_type" field. It is called by the builders before save.
+	outboxevent.EventTypeValidator = outboxeventDescEventType.Validators[0].(func(string) error)
+	// outboxeventDescExchange is the schema descriptor for exchange field.
+	outboxeventDescExchange := outboxeventFields[3].Descriptor()
+	// outboxevent.DefaultExchange holds the default value on creation for the exchange field.
+	outboxevent.DefaultExchange = outboxeventDescExchange.Default.(string)
+	// outboxeventDescRoutingKey is the schema descriptor for routing_key field.
+	outboxeventDescRoutingKey := outboxeventFields[4].Descriptor()
+	// outboxevent.RoutingKeyValidator is a validator for the "routing_key" field. It is called by the builders before save.
+	outboxevent.RoutingKeyValidator = outboxeventDescRoutingKey.Validators[0].(func(string) error)
+	// outboxeventDescHeaders is the schema descriptor for headers field.
+	outboxeventDescHeaders := outboxeventFields[5].Descriptor()
+	// outboxevent.DefaultHeaders holds the default value on creation for the headers field.
+	outboxevent.DefaultHeaders = outboxeventDescHeaders.Default.(string)
+	// outboxeventDescBody is the schema descriptor for body field.
+	outboxeventDescBody := outboxeventFields[6].Descriptor()
+	// outboxevent.BodyValidator is a validator for the "body" field. It is called by the builders before save.
+	outboxevent.BodyValidator = outboxeventDescBody.Validators[0].(func(string) error)
+	// outboxeventDescSource is the schema descriptor for source field.
+	outboxeventDescSource := outboxeventFields[7].Descriptor()
+	// outboxevent.SourceValidator is a validator for the "source" field. It is called by the builders before save.
+	outboxevent.SourceValidator = outboxeventDescSource.Validators[0].(func(string) error)
+	// outboxeventDescStatus is the schema descriptor for status field.
+	outboxeventDescStatus := outboxeventFields[8].Descriptor()
+	// outboxevent.DefaultStatus holds the default value on creation for the status field.
+	outboxevent.DefaultStatus = outboxeventDescStatus.Default.(int)
+	// outboxeventDescAttempts is the schema descriptor for attempts field.
+	outboxeventDescAttempts := outboxeventFields[9].Descriptor()
+	// outboxevent.DefaultAttempts holds the default value on creation for the attempts field.
+	outboxevent.DefaultAttempts = outboxeventDescAttempts.Default.(int)
+	// outboxeventDescNextRetryAt is the schema descriptor for next_retry_at field.
+	outboxeventDescNextRetryAt := outboxeventFields[10].Descriptor()
+	// outboxevent.DefaultNextRetryAt holds the default value on creation for the next_retry_at field.
+	outboxevent.DefaultNextRetryAt = outboxeventDescNextRetryAt.Default.(func() time.Time)
+	// outboxeventDescLastError is the schema descriptor for last_error field.
+	outboxeventDescLastError := outboxeventFields[11].Descriptor()
+	// outboxevent.DefaultLastError holds the default value on creation for the last_error field.
+	outboxevent.DefaultLastError = outboxeventDescLastError.Default.(string)
+	// outboxeventDescCreatedAt is the schema descriptor for created_at field.
+	outboxeventDescCreatedAt := outboxeventFields[12].Descriptor()
+	// outboxevent.DefaultCreatedAt holds the default value on creation for the created_at field.
+	outboxevent.DefaultCreatedAt = outboxeventDescCreatedAt.Default.(func() time.Time)
 	permissionFields := schema.Permission{}.Fields()
 	_ = permissionFields
 	// permissionDescCode is the schema descriptor for code field.
@@ -205,4 +286,52 @@ func init() {
 	processedmessageDescProcessedAt := processedmessageFields[2].Descriptor()
 	// processedmessage.DefaultProcessedAt holds the default value on creation for the processed_at field.
 	processedmessage.DefaultProcessedAt = processedmessageDescProcessedAt.Default.(func() time.Time)
+	productFields := schema.Product{}.Fields()
+	_ = productFields
+	// productDescProductKey is the schema descriptor for product_key field.
+	productDescProductKey := productFields[0].Descriptor()
+	// product.ProductKeyValidator is a validator for the "product_key" field. It is called by the builders before save.
+	product.ProductKeyValidator = productDescProductKey.Validators[0].(func(string) error)
+	// productDescName is the schema descriptor for name field.
+	productDescName := productFields[1].Descriptor()
+	// product.NameValidator is a validator for the "name" field. It is called by the builders before save.
+	product.NameValidator = productDescName.Validators[0].(func(string) error)
+	// productDescDescription is the schema descriptor for description field.
+	productDescDescription := productFields[2].Descriptor()
+	// product.DefaultDescription holds the default value on creation for the description field.
+	product.DefaultDescription = productDescDescription.Default.(string)
+	// productDescDbName is the schema descriptor for db_name field.
+	productDescDbName := productFields[3].Descriptor()
+	// product.DbNameValidator is a validator for the "db_name" field. It is called by the builders before save.
+	product.DbNameValidator = productDescDbName.Validators[0].(func(string) error)
+	// productDescQueueMode is the schema descriptor for queue_mode field.
+	productDescQueueMode := productFields[4].Descriptor()
+	// product.DefaultQueueMode holds the default value on creation for the queue_mode field.
+	product.DefaultQueueMode = productDescQueueMode.Default.(string)
+	// productDescStatus is the schema descriptor for status field.
+	productDescStatus := productFields[5].Descriptor()
+	// product.DefaultStatus holds the default value on creation for the status field.
+	product.DefaultStatus = productDescStatus.Default.(int)
+	// productDescSchemaVersion is the schema descriptor for schema_version field.
+	productDescSchemaVersion := productFields[6].Descriptor()
+	// product.DefaultSchemaVersion holds the default value on creation for the schema_version field.
+	product.DefaultSchemaVersion = productDescSchemaVersion.Default.(string)
+	// productDescProvisionAttempts is the schema descriptor for provision_attempts field.
+	productDescProvisionAttempts := productFields[7].Descriptor()
+	// product.DefaultProvisionAttempts holds the default value on creation for the provision_attempts field.
+	product.DefaultProvisionAttempts = productDescProvisionAttempts.Default.(int)
+	// productDescLastError is the schema descriptor for last_error field.
+	productDescLastError := productFields[8].Descriptor()
+	// product.DefaultLastError holds the default value on creation for the last_error field.
+	product.DefaultLastError = productDescLastError.Default.(string)
+	// productDescCreatedAt is the schema descriptor for created_at field.
+	productDescCreatedAt := productFields[11].Descriptor()
+	// product.DefaultCreatedAt holds the default value on creation for the created_at field.
+	product.DefaultCreatedAt = productDescCreatedAt.Default.(func() time.Time)
+	// productDescUpdatedAt is the schema descriptor for updated_at field.
+	productDescUpdatedAt := productFields[12].Descriptor()
+	// product.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	product.DefaultUpdatedAt = productDescUpdatedAt.Default.(func() time.Time)
+	// product.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	product.UpdateDefaultUpdatedAt = productDescUpdatedAt.UpdateDefault.(func() time.Time)
 }

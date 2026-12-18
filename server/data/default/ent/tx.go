@@ -22,10 +22,16 @@ type Tx struct {
 	AdminOperationLog *AdminOperationLogClient
 	// AdminSession is the client for interacting with the AdminSession builders.
 	AdminSession *AdminSessionClient
+	// MaintenanceNotice is the client for interacting with the MaintenanceNotice builders.
+	MaintenanceNotice *MaintenanceNoticeClient
+	// OutboxEvent is the client for interacting with the OutboxEvent builders.
+	OutboxEvent *OutboxEventClient
 	// Permission is the client for interacting with the Permission builders.
 	Permission *PermissionClient
 	// ProcessedMessage is the client for interacting with the ProcessedMessage builders.
 	ProcessedMessage *ProcessedMessageClient
+	// Product is the client for interacting with the Product builders.
+	Product *ProductClient
 
 	// lazily loaded.
 	client     *Client
@@ -162,8 +168,11 @@ func (tx *Tx) init() {
 	tx.AdminLoginLog = NewAdminLoginLogClient(tx.config)
 	tx.AdminOperationLog = NewAdminOperationLogClient(tx.config)
 	tx.AdminSession = NewAdminSessionClient(tx.config)
+	tx.MaintenanceNotice = NewMaintenanceNoticeClient(tx.config)
+	tx.OutboxEvent = NewOutboxEventClient(tx.config)
 	tx.Permission = NewPermissionClient(tx.config)
 	tx.ProcessedMessage = NewProcessedMessageClient(tx.config)
+	tx.Product = NewProductClient(tx.config)
 }
 
 // txDriver wraps the given dialect.Tx with a nop dialect.Driver implementation.

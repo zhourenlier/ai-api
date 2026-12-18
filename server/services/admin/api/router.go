@@ -1,3 +1,4 @@
+// Package api 负责按 OpenAPI 契约组织管理端路由分组与中间件挂载顺序。
 package api
 
 import (
@@ -7,8 +8,25 @@ import (
 	"project.com/services/common"
 )
 
-// RegisterRoutes 按 OpenAPI 注册管理端路由，并分离认证与权限校验中间件。
-func RegisterRoutes(router *gin.Engine, health *common.Health, servers *v1.Servers, authenticate gin.HandlerFunc, authorize func(string) gin.HandlerFunc, audit func(string, string, string) gin.HandlerFunc) {
+// RouteMiddlewares 聚合管理端路由所需的认证、授权、审计与产品上下文解析中间件。
+type RouteMiddlewares struct {
+	Authenticate   gin.HandlerFunc
+	Authorize      func(string) gin.HandlerFunc
+	Audit          func(string, string, string) gin.HandlerFunc
+	ResolveProduct gin.HandlerFunc
+}
+
+// RegisterRoutes 按 OpenAPI 注册管理端路由，严格分离认证、产品上下文解析与权限授权中间件。
+func RegisterRoutes(
+	router *gin.Engine,
+	health *common.Health,
+	servers *v1.Servers,
+	middlewares RouteMiddlewares,
+) {
+	authenticate := middlewares.Authenticate
+	authorize := middlewares.Authorize
+	audit := middlewares.Audit
+	resolveProduct := middlewares.ResolveProduct
 	healthHandler := func(ctx *gin.Context) {
 		httpx.Success(ctx, struct {
 			Service string `json:"service"`
@@ -19,10 +37,12 @@ func RegisterRoutes(router *gin.Engine, health *common.Health, servers *v1.Serve
 
 	base := router.Group("/admin/v1")
 	base.POST("/auth/login", servers.Auth.Login)
+
 	authenticated := base.Group("")
 	authenticated.Use(authenticate)
 	authenticated.POST("/auth/logout", servers.Auth.Logout)
 	authenticated.GET("/auth/me", servers.Auth.Me)
+	authenticated.POST("/batch/query", v1.NewBatchQueryHandler(router))
 	authenticated.GET("/permissions", authorize("system.permission.read"), servers.Permission.List)
 	authenticated.GET("/admins", authorize("system.admin.read"), servers.Admin.List)
 	authenticated.POST("/admins", audit("system.admin.create", "admin.create", "admin"), authorize("system.admin.create"), servers.Admin.Create)
@@ -37,4 +57,34 @@ func RegisterRoutes(router *gin.Engine, health *common.Health, servers *v1.Serve
 	authenticated.GET("/operation-logs", authorize("system.audit-log.read"), servers.AuditLog.ListOperations)
 	authenticated.GET("/operation-logs/:id", authorize("system.audit-log.read"), servers.AuditLog.GetOperation)
 	authenticated.GET("/login-logs", authorize("system.audit-log.read"), servers.AuditLog.ListLogins)
+
+	// 平台级主库接口：产品管理与单产品维护通知（不受产品子库状态或维护模式拦截）
+	authenticated.GET("/products", authorize("system.product.read"), servers.Product.List)
+	authenticated.POST("/products", audit("system.product.create", "product.create", "product"), authorize("system.product.create"), servers.Product.Create)
+	authenticated.GET("/products/options", servers.Product.Options)
+	authenticated.GET("/products/:id", authorize("system.product.read"), servers.Product.Get)
+	authenticated.PATCH("/products/:id", audit("system.product.update", "product.update", "product"), authorize("system.product.update"), servers.Product.Update)
+	authenticated.POST("/products/:id/provision", audit("system.product.provision", "product.provision", "product"), authorize("system.product.provision"), servers.Product.Provision)
+
+	authenticated.GET("/maintenance-notices", authorize("system.maintenance.read"), servers.MaintenanceNotice.List)
+	authenticated.POST("/maintenance-notices", audit("system.maintenance.create", "maintenance-notice.create", "maintenance_notice"), authorize("system.maintenance.create"), servers.MaintenanceNotice.Create)
+	authenticated.PATCH("/maintenance-notices/:id", audit("system.maintenance.update", "maintenance-notice.update", "maintenance_notice"), authorize("system.maintenance.update"), servers.MaintenanceNotice.Update)
+	authenticated.DELETE("/maintenance-notices/:id", audit("system.maintenance.delete", "maintenance-notice.delete", "maintenance_notice"), authorize("system.maintenance.delete"), servers.MaintenanceNotice.Delete)
+
+	// 产品域子库接口：严格按 Authenticate -> ResolveProduct -> Authorize 顺序挂载
+	productScoped := authenticated.Group("")
+	if resolveProduct != nil {
+		productScoped.Use(resolveProduct)
+	}
+	productScoped.GET("/product-users", authorize("product.user.read"), servers.ProductUser.List)
+	productScoped.GET("/product-users/:id", authorize("product.user.read"), servers.ProductUser.Get)
+	productScoped.PATCH("/product-users/:id", audit("product.user.update", "product-user.update", "product_user"), authorize("product.user.update"), servers.ProductUser.Update)
+
+	if servers.Source != nil {
+		productScoped.GET("/sources", authorize("product.source.read"), servers.Source.ListSources)
+		productScoped.POST("/sources", audit("product.source.create", "source.create", "source"), authorize("product.source.create"), servers.Source.CreateSource)
+		productScoped.DELETE("/sources/:id", audit("product.source.delete", "source.delete", "source"), authorize("product.source.delete"), servers.Source.DeleteSource)
+		productScoped.GET("/source-stats/daily", authorize("product.analytics.read"), servers.Source.ListDailyStats)
+		productScoped.GET("/source-events", authorize("product.analytics.read"), servers.Source.ListEventLogs)
+	}
 }

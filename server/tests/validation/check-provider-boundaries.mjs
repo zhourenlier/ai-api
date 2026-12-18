@@ -19,7 +19,7 @@ function walk(directory) {
     }
     if (!entry.endsWith('.go')) continue;
     if (entry.endsWith('_test.go') && !source.startsWith('server/tests/')) testViolations.push(source);
-    if (!source.startsWith('server/data/default/') && /(?:\.client|\.db)\..*\.(?:Query|Create|Update|Delete|Tx)\(/.test(readFileSync(file, 'utf8'))) queryViolations.push(source);
+    if (!source.startsWith('server/data/default/') && !source.startsWith('server/data/product/') && /(?:\.client|\.db)\..*\.(?:Query|Create|Update|Delete|Tx)\(/.test(readFileSync(file, 'utf8'))) queryViolations.push(source);
   }
 }
 
@@ -30,7 +30,7 @@ function checkInternal(directory) {
     if (entry === 'internal') { checkInternal(file); continue; }
     const goFiles = readdirSync(file).filter((name) => name.endsWith('.go') && !name.endsWith('_test.go'));
     const path = relative(root, file).replaceAll('\\', '/');
-    if (path.includes('/internal/') && goFiles.length && !goFiles.some((name) => readFileSync(join(file, name), 'utf8').includes('ProviderSet'))) missingProviders.push(path);
+    if (path.includes('/internal/') && !path.startsWith('server/services/worker/internal/') && goFiles.length && !goFiles.some((name) => readFileSync(join(file, name), 'utf8').includes('ProviderSet'))) missingProviders.push(path);
     checkInternal(file);
   }
 }
@@ -52,10 +52,10 @@ if (!existsSync(join(common, 'provider.go')) || !existsSync(join(common, 'health
 for (const entry of readdirSync(common)) {
   if (!entry.endsWith('.go')) continue;
   const source = readFileSync(join(common, entry), 'utf8');
-  if (/project\.com\/services\/(?:api|admin|worker)|project\.com\/data\/default(?:\/ent)?/.test(source)) architectureViolations.push(`services/common/${entry} 不得依赖服务业务或数据层`);
+  if (/project\.com\/services\/(?:api|admin|worker)|project\.com\/data\/(?:default|product)(?:\/ent)?/.test(source)) architectureViolations.push(`services/common/${entry} 不得依赖服务业务或数据层`);
 }
 if (queryViolations.length || testViolations.length || missingProviders.length || architectureViolations.length) {
-  if (queryViolations.length) console.error(`仅 data/default 可构造 Ent 查询或事务:\n${queryViolations.join('\n')}`);
+  if (queryViolations.length) console.error(`仅 data/default 与 data/product 可构造 Ent 查询或事务:\n${queryViolations.join('\n')}`);
   if (testViolations.length) console.error(`业务目录禁止测试文件:\n${testViolations.join('\n')}`);
   if (missingProviders.length) console.error(`非空 internal 目录缺少 ProviderSet:\n${missingProviders.join('\n')}`);
   if (architectureViolations.length) console.error(`服务架构边界不符合:\n${architectureViolations.join('\n')}`);

@@ -90,7 +90,7 @@ var (
 	// PasswordHashValidator is a validator for the "password_hash" field. It is called by the builders before save.
 	PasswordHashValidator func(string) error
 	// DefaultStatus holds the default value on creation for the "status" field.
-	DefaultStatus string
+	DefaultStatus int
 	// DefaultIsRoot holds the default value on creation for the "is_root" field.
 	DefaultIsRoot bool
 	// DefaultTokenVersion holds the default value on creation for the "token_version" field.

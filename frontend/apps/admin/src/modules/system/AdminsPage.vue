@@ -3,6 +3,7 @@ import type { GroupReference } from '@project/api-client';
 import { onMounted } from 'vue';
 import RequestErrorAlert from '../../shared/RequestErrorAlert.vue';
 import { formatDateTime } from '../../shared/format';
+import { ADMIN_STATUS_OPTIONS, adminStatusTagType, formatAdminStatus } from '../../shared/status';
 import { useAdminsPage } from './useAdminsPage';
 const {
   admins,
@@ -53,8 +54,12 @@ onMounted(load);
           @keyup.enter="search"
         />
         <el-select v-model="statusFilter" clearable placeholder="状态">
-          <el-option label="启用" value="enabled" />
-          <el-option label="停用" value="disabled" />
+          <el-option
+            v-for="option in ADMIN_STATUS_OPTIONS"
+            :key="option.value"
+            :label="option.label"
+            :value="option.value"
+          />
         </el-select>
         <el-button @click="search">查询</el-button>
       </div>
@@ -67,8 +72,8 @@ onMounted(load);
           <el-table-column prop="displayName" label="显示名称" min-width="140" />
           <el-table-column label="状态" width="100">
             <template #default="{ row }">
-              <el-tag :type="row.status === 'enabled' ? 'success' : 'info'">
-                {{ row.status === 'enabled' ? '启用' : '停用' }}
+              <el-tag :type="adminStatusTagType(row.status)">
+                {{ formatAdminStatus(row.status) }}
               </el-tag>
             </template>
           </el-table-column>
@@ -135,9 +140,14 @@ onMounted(load);
           />
         </el-form-item>
         <el-form-item label="状态">
-          <el-select v-model="form.status"
-            ><el-option label="启用" value="enabled" /><el-option label="停用" value="disabled"
-          /></el-select>
+          <el-select v-model="form.status">
+            <el-option
+              v-for="option in ADMIN_STATUS_OPTIONS"
+              :key="option.value"
+              :label="option.label"
+              :value="option.value"
+            />
+          </el-select>
         </el-form-item>
         <el-form-item label="管理员组">
           <el-checkbox-group v-model="form.groupIds">

@@ -19,7 +19,7 @@ type fakeAdminService struct {
 	create func(context.Context, model.AdminInput) (*model.Admin, error)
 }
 
-func (fakeAdminService) List(context.Context, string, string, model.Page) ([]model.Admin, int, error) {
+func (fakeAdminService) List(context.Context, string, *int, model.Page) ([]model.Admin, int, error) {
 	return nil, 0, nil
 }
 func (fakeAdminService) Get(context.Context, int) (*model.Admin, error) { return nil, nil }
@@ -40,7 +40,7 @@ func TestAdminCreateMapsConflictAndPreservesEnvelope(t *testing.T) {
 	router := requestIDRouter()
 	router.POST("/admins", server.Create)
 	response := httptest.NewRecorder()
-	request := httptest.NewRequest(http.MethodPost, "/admins", bytes.NewBufferString(`{"username":"admin","displayName":"Admin","password":"123456789012","status":"enabled","groupIds":[]}`))
+	request := httptest.NewRequest(http.MethodPost, "/admins", bytes.NewBufferString(`{"username":"admin","displayName":"Admin","password":"123456789012","status":1,"groupIds":[]}`))
 	request.Header.Set("Content-Type", "application/json")
 	router.ServeHTTP(response, request)
 	if response.Code != http.StatusConflict {
@@ -63,7 +63,7 @@ func TestAdminCreateResponseNeverExposesPasswordHash(t *testing.T) {
 	router := requestIDRouter()
 	router.POST("/admins", server.Create)
 	response := httptest.NewRecorder()
-	request := httptest.NewRequest(http.MethodPost, "/admins", bytes.NewBufferString(`{"username":"admin","displayName":"Admin","password":"123456789012","status":"enabled","groupIds":[]}`))
+	request := httptest.NewRequest(http.MethodPost, "/admins", bytes.NewBufferString(`{"username":"admin","displayName":"Admin","password":"123456789012","status":1,"groupIds":[]}`))
 	request.Header.Set("Content-Type", "application/json")
 	router.ServeHTTP(response, request)
 	if response.Code != http.StatusOK {

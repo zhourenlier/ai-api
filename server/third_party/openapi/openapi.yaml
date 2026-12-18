@@ -1,8 +1,8 @@
 openapi: 3.0.3
 info:
   title: Project API
-  version: 0.2.0
-  description: 用户端与管理端唯一 HTTP API 契约。
+  version: 0.3.0
+  description: 用户端与管理端唯一 HTTP API 契约（含多产品分库、单产品维护通知与统一状态码/错误码规范）。
 servers:
   - url: http://localhost:8000
     description: 用户 API
@@ -15,6 +15,14 @@ tags:
   - name: AdminGroups
   - name: Permissions
   - name: AuditLogs
+  - name: Products
+  - name: MaintenanceNotices
+  - name: ProductUsers
+  - name: Sources
+  - name: SourceAnalytics
+  - name: Users
+  - name: Events
+  - name: BatchQuery
 paths:
   /health:
     get:
@@ -73,6 +81,22 @@ paths:
       security: [{ bearerAuth: [] }]
       responses:
         '200': { $ref: '#/components/responses/Principal' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /admin/v1/batch/query:
+    post:
+      tags: [BatchQuery]
+      operationId: adminBatchQuery
+      summary: 管理端只读聚合查询（单次最多 10 个子接口，按子路由权限独立校验）
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BatchQueryRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/BatchQuery' }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '500': { $ref: '#/components/responses/InternalError' }
   /admin/v1/permissions:
@@ -302,6 +326,462 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '500': { $ref: '#/components/responses/InternalError' }
+  /admin/v1/products:
+    get:
+      tags: [Products]
+      operationId: listAdminProducts
+      summary: 产品分页列表
+      x-permission: system.product.read
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/ProductStatus' } }
+      responses:
+        '200': { $ref: '#/components/responses/ProductList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    post:
+      tags: [Products]
+      operationId: createAdminProduct
+      summary: 创建产品并投递异步建库任务
+      x-permission: system.product.create
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProductCreateRequest' }
+      responses:
+        '201': { $ref: '#/components/responses/Product' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /admin/v1/products/options:
+    get:
+      tags: [Products]
+      operationId: listAdminProductOptions
+      summary: 可切换产品下拉列表（仅 ready）
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/ProductOptionList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /admin/v1/products/{id}:
+    parameters:
+      - { $ref: '#/components/parameters/ResourceID' }
+    get:
+      tags: [Products]
+      operationId: getAdminProduct
+      summary: 产品详情（含建库与迁移状态）
+      x-permission: system.product.read
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/Product' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    patch:
+      tags: [Products]
+      operationId: updateAdminProduct
+      summary: 更新产品名称、描述或启停状态
+      x-permission: system.product.update
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProductUpdateRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/Product' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /admin/v1/products/{id}/provision:
+    parameters:
+      - { $ref: '#/components/parameters/ResourceID' }
+    post:
+      tags: [Products]
+      operationId: provisionAdminProduct
+      summary: 手动重新投递建库与迁移任务
+      x-permission: system.product.provision
+      security: [{ bearerAuth: [] }]
+      responses:
+        '202': { $ref: '#/components/responses/Product' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /admin/v1/maintenance-notices:
+    get:
+      tags: [MaintenanceNotices]
+      operationId: listAdminMaintenanceNotices
+      summary: 产品维护通知分页列表
+      x-permission: system.maintenance.read
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - { name: productId, in: query, schema: { type: integer, minimum: 1 } }
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/MaintenanceStatus' } }
+      responses:
+        '200': { $ref: '#/components/responses/MaintenanceNoticeList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    post:
+      tags: [MaintenanceNotices]
+      operationId: createAdminMaintenanceNotice
+      summary: 创建单产品维护通知
+      x-permission: system.maintenance.create
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MaintenanceNoticeCreateRequest' }
+      responses:
+        '201': { $ref: '#/components/responses/MaintenanceNotice' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /admin/v1/maintenance-notices/{id}:
+    parameters:
+      - { $ref: '#/components/parameters/ResourceID' }
+    patch:
+      tags: [MaintenanceNotices]
+      operationId: updateAdminMaintenanceNotice
+      summary: 更新单产品维护通知或切换开关状态
+      x-permission: system.maintenance.update
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MaintenanceNoticeUpdateRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/MaintenanceNotice' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    delete:
+      tags: [MaintenanceNotices]
+      operationId: deleteAdminMaintenanceNotice
+      summary: 删除已关闭的维护通知
+      x-permission: system.maintenance.delete
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/Empty' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /admin/v1/product-users:
+    get:
+      tags: [ProductUsers]
+      operationId: listAdminProductUsers
+      summary: 当前所选产品的用户分页列表
+      x-permission: product.user.read
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - { name: username, in: query, schema: { type: string } }
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/ProductUserStatus' } }
+      responses:
+        '200': { $ref: '#/components/responses/ProductUserList' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /admin/v1/product-users/{id}:
+    parameters:
+      - { $ref: '#/components/parameters/ProductKeyHeader' }
+      - { $ref: '#/components/parameters/ResourceID' }
+    get:
+      tags: [ProductUsers]
+      operationId: getAdminProductUser
+      summary: 当前所选产品的用户详情
+      x-permission: product.user.read
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/ProductUser' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+    patch:
+      tags: [ProductUsers]
+      operationId: updateAdminProductUser
+      summary: 修改当前所选产品的用户昵称或状态
+      x-permission: product.user.update
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProductUserUpdateRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/ProductUser' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /admin/v1/sources:
+    get:
+      tags: [Sources]
+      operationId: listAdminSources
+      summary: 当前所选产品的推广渠道分页列表
+      x-permission: product.source.read
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - { name: keyword, in: query, schema: { type: string } }
+      responses:
+        '200': { $ref: '#/components/responses/SourceList' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+    post:
+      tags: [Sources]
+      operationId: createAdminSource
+      summary: 在当前所选产品中新增推广渠道
+      x-permission: product.source.create
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SourceCreateRequest' }
+      responses:
+        '201': { $ref: '#/components/responses/Source' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /admin/v1/sources/{id}:
+    parameters:
+      - { $ref: '#/components/parameters/ProductKeyHeader' }
+      - { $ref: '#/components/parameters/ResourceID' }
+    delete:
+      tags: [Sources]
+      operationId: deleteAdminSource
+      summary: 删除当前所选产品中未被引用且非 default 的推广渠道
+      x-permission: product.source.delete
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/Empty' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /admin/v1/source-stats/daily:
+    get:
+      tags: [SourceAnalytics]
+      operationId: listAdminSourceDailyStats
+      summary: 按天、按渠道、按事件类型查询推广闭环每日汇总（PV/UV）
+      x-permission: product.analytics.read
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+        - { name: startDate, in: query, schema: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' } }
+        - { name: endDate, in: query, schema: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' } }
+        - { name: sourceId, in: query, schema: { type: integer, minimum: 1 } }
+        - { name: eventType, in: query, schema: { $ref: '#/components/schemas/SourceEventType' } }
+      responses:
+        '200': { $ref: '#/components/responses/SourceDailyStatList' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /admin/v1/source-events:
+    get:
+      tags: [SourceAnalytics]
+      operationId: listAdminSourceEventLogs
+      summary: 按设备码、渠道、事件类型、操作系统平台与时间区间游标分页查询单条事件明细日志
+      x-permission: product.analytics.read
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+        - { name: cursor, in: query, schema: { type: integer, minimum: 1 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+        - { name: deviceCode, in: query, schema: { type: string, maxLength: 120 } }
+        - { name: sourceId, in: query, schema: { type: integer, minimum: 1 } }
+        - { name: eventType, in: query, schema: { $ref: '#/components/schemas/SourceEventType' } }
+        - { name: os, in: query, schema: { $ref: '#/components/schemas/DeviceOsType' } }
+        - { name: startAt, in: query, schema: { type: string, format: date-time } }
+        - { name: endAt, in: query, schema: { type: string, format: date-time } }
+      responses:
+        '200': { $ref: '#/components/responses/SourceEventLogList' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /api/v1/users:
+    post:
+      tags: [Users]
+      operationId: registerUser
+      summary: 在指定产品子库注册用户
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+        - { $ref: '#/components/parameters/DeviceCodeHeader' }
+        - { $ref: '#/components/parameters/DeviceOsHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UserRegisterRequest' }
+      responses:
+        '201': { $ref: '#/components/responses/PublicUser' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /api/v1/users/login:
+    post:
+      tags: [Users]
+      operationId: loginUser
+      summary: 客户端用户登录并签发绑定当前设备码的访问令牌
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+        - { $ref: '#/components/parameters/DeviceCodeHeader' }
+        - { $ref: '#/components/parameters/DeviceOsHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UserLoginRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/UserLogin' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /api/v1/users/me:
+    get:
+      tags: [Users]
+      operationId: getCurrentUser
+      summary: 查询当前已登录客户端用户的公开资料
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+        - { $ref: '#/components/parameters/DeviceCodeHeader' }
+        - { $ref: '#/components/parameters/DeviceOsHeader' }
+      responses:
+        '200': { $ref: '#/components/responses/PublicUser' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /api/v1/users/{id}:
+    parameters:
+      - { $ref: '#/components/parameters/ProductKeyHeader' }
+      - { $ref: '#/components/parameters/DeviceCodeHeader' }
+      - { $ref: '#/components/parameters/DeviceOsHeader' }
+      - { $ref: '#/components/parameters/ResourceID' }
+    get:
+      tags: [Users]
+      operationId: getUser
+      summary: 查询当前产品子库中本人的用户公开信息（需登录且仅允许访问本人）
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/PublicUser' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /api/v1/events/report:
+    post:
+      tags: [Events]
+      operationId: reportSourceEvent
+      summary: 客户端上报推广渠道闭环事件（异步入队消费，未知渠道归入 default；deviceCode 从请求头或登录 Token 获取）
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+        - { $ref: '#/components/parameters/DeviceCodeHeader' }
+        - { $ref: '#/components/parameters/DeviceOsHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SourceEventReportRequest' }
+      responses:
+        '202': { $ref: '#/components/responses/SourceEventReportAccepted' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /api/v1/batch/query:
+    post:
+      tags: [BatchQuery]
+      operationId: apiBatchQuery
+      summary: 用户端只读聚合查询（单次最多 10 个子接口，受产品上下文、维护状态与设备码上下文保护）
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+        - { $ref: '#/components/parameters/DeviceCodeHeader' }
+        - { $ref: '#/components/parameters/DeviceOsHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BatchQueryRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/BatchQuery' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
 components:
   securitySchemes:
     bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
@@ -319,9 +799,28 @@ components:
       name: pageSize
       in: query
       schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+    ProductKeyHeader:
+      name: X-Product-Key
+      in: header
+      required: true
+      description: 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线）
+      schema: { type: string, pattern: '^[a-z][a-z0-9_]{1,31}$' }
+    DeviceCodeHeader:
+      name: X-Device-Code
+      in: header
+      required: true
+      description: 客户端设备唯一标识（1~120 字符；若携带有效客户端登录 Bearer Token，则优先使用 Token 内的 deviceCode 覆盖本值）
+      schema: { type: string, minLength: 1, maxLength: 120 }
+    DeviceOsHeader:
+      name: X-Device-Os
+      in: header
+      required: false
+      description: 客户端操作系统平台（支持名称 android/ios/harmony/windows/macos/web 或整数 0~6；缺失或非法时不拦截，统一归为 0=unknown）
+      schema: { type: string }
   responses:
     Health: { description: 服务正常, content: { application/json: { schema: { $ref: '#/components/schemas/HealthResponse' } } } }
     Login: { description: 登录成功, content: { application/json: { schema: { $ref: '#/components/schemas/LoginResponse' } } } }
+    UserLogin: { description: 客户端用户登录成功, content: { application/json: { schema: { $ref: '#/components/schemas/UserLoginEnvelope' } } } }
     Principal: { description: 当前管理员, content: { application/json: { schema: { $ref: '#/components/schemas/PrincipalEnvelope' } } } }
     Admin: { description: 管理员, content: { application/json: { schema: { $ref: '#/components/schemas/AdminEnvelope' } } } }
     AdminList: { description: 管理员列表, content: { application/json: { schema: { $ref: '#/components/schemas/AdminListEnvelope' } } } }
@@ -332,14 +831,29 @@ components:
     OperationLogList: { description: 操作日志列表, content: { application/json: { schema: { $ref: '#/components/schemas/OperationLogListEnvelope' } } } }
     LoginLogList: { description: 登录日志列表, content: { application/json: { schema: { $ref: '#/components/schemas/LoginLogListEnvelope' } } } }
     Empty: { description: 操作成功, content: { application/json: { schema: { $ref: '#/components/schemas/EmptyEnvelope' } } } }
-    BadRequest: { description: 请求参数错误, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+    Product: { description: 产品信息, content: { application/json: { schema: { $ref: '#/components/schemas/ProductEnvelope' } } } }
+    ProductList: { description: 产品分页列表, content: { application/json: { schema: { $ref: '#/components/schemas/ProductListEnvelope' } } } }
+    Source: { description: 推广渠道详情, content: { application/json: { schema: { $ref: '#/components/schemas/SourceEnvelope' } } } }
+    SourceList: { description: 推广渠道分页列表, content: { application/json: { schema: { $ref: '#/components/schemas/SourceListEnvelope' } } } }
+    SourceDailyStatList: { description: 每日渠道事件汇总列表, content: { application/json: { schema: { $ref: '#/components/schemas/SourceDailyStatListEnvelope' } } } }
+    SourceEventLogList: { description: 设备事件明细日志分页列表, content: { application/json: { schema: { $ref: '#/components/schemas/SourceEventLogListEnvelope' } } } }
+    SourceEventReportAccepted: { description: 事件已受理入队, content: { application/json: { schema: { $ref: '#/components/schemas/SourceEventReportEnvelope' } } } }
+    ProductOptionList: { description: 可切换产品列表, content: { application/json: { schema: { $ref: '#/components/schemas/ProductOptionListEnvelope' } } } }
+    MaintenanceNotice: { description: 单产品维护通知, content: { application/json: { schema: { $ref: '#/components/schemas/MaintenanceNoticeEnvelope' } } } }
+    MaintenanceNoticeList: { description: 单产品维护通知分页列表, content: { application/json: { schema: { $ref: '#/components/schemas/MaintenanceNoticeListEnvelope' } } } }
+    ProductUser: { description: 管理端产品用户, content: { application/json: { schema: { $ref: '#/components/schemas/ProductUserEnvelope' } } } }
+    ProductUserList: { description: 管理端产品用户分页列表, content: { application/json: { schema: { $ref: '#/components/schemas/ProductUserListEnvelope' } } } }
+    PublicUser: { description: 用户端公开用户信息, content: { application/json: { schema: { $ref: '#/components/schemas/PublicUserEnvelope' } } } }
+    BatchQuery: { description: 聚合查询结果集合, content: { application/json: { schema: { $ref: '#/components/schemas/BatchQueryEnvelope' } } } }
+    BadRequest: { description: 请求参数错误或缺少必传产品标识, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
     Unauthorized: { description: 未认证或登录失效, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
-    Forbidden: { description: 权限不足或 root 保护, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
-    NotFound: { description: 资源不存在, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
-    Conflict: { description: 唯一键或资源状态冲突, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+    Forbidden: { description: 权限不足、root 保护或产品不可用, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+    NotFound: { description: 资源或产品不存在, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+    Conflict: { description: 唯一键或状态机冲突, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
     InternalError: { description: 内部依赖失败, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+    ServiceUnavailable: { description: 产品维护中（SERVICE_MAINTENANCE）或产品数据库不可用（PRODUCT_DB_UNAVAILABLE）, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
   schemas:
-    AdminStatus: { type: string, enum: [enabled, disabled] }
+    AdminStatus: { type: integer, enum: [0, 1], description: '管理员状态（0=已停用, 1=启用中）' }
     LoginRequest:
       type: object
       additionalProperties: false
@@ -420,7 +934,7 @@ components:
         id: { type: integer }
         username: { type: string }
         displayName: { type: string }
-        status: { type: string, enum: [enabled, disabled, deleted] }
+        status: { type: integer, enum: [0, 1, 2], description: '管理员状态（0=已停用, 1=启用中, 2=已删除）' }
         isRoot: { type: boolean }
         groupIds: { type: array, items: { type: integer } }
         groups: { type: array, items: { $ref: '#/components/schemas/GroupReference' } }
@@ -588,3 +1102,360 @@ components:
         - type: object
           required: [data]
           properties: { data: { type: object, additionalProperties: false } }
+    ProductStatus: { type: integer, enum: [0, 1, 2, 3, 4], description: '产品状态（0=已停用, 1=待建库, 2=建库中, 3=已就绪, 4=建库失败）' }
+    ProductQueueMode: { type: string, enum: [shared, dedicated] }
+    ProductDBSource: { type: string, enum: [default, override] }
+    ProductCreateRequest:
+      type: object
+      additionalProperties: false
+      required: [productKey, name]
+      properties:
+        productKey: { type: string, pattern: '^[a-z][a-z0-9_]{1,31}$' }
+        name: { type: string, minLength: 1, maxLength: 100 }
+        description: { type: string, maxLength: 500 }
+    ProductUpdateRequest:
+      type: object
+      additionalProperties: false
+      required: [name, status]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        description: { type: string, maxLength: 500 }
+        status: { type: integer, enum: [0, 3], description: '产品启停状态（0=已停用, 3=已就绪）' }
+    Product:
+      type: object
+      required: [id, productKey, name, description, dbName, dbSource, queueMode, status, schemaVersion, provisionAttempts, lastError, createdAt, updatedAt]
+      properties:
+        id: { type: integer }
+        productKey: { type: string }
+        name: { type: string }
+        description: { type: string }
+        dbName: { type: string }
+        dbSource: { $ref: '#/components/schemas/ProductDBSource' }
+        queueMode: { $ref: '#/components/schemas/ProductQueueMode' }
+        status: { $ref: '#/components/schemas/ProductStatus' }
+        schemaVersion: { type: string }
+        provisionAttempts: { type: integer, minimum: 0 }
+        lastError: { type: string }
+        lastRequestedAt: { type: string, format: date-time, nullable: true }
+        lastMigratedAt: { type: string, format: date-time, nullable: true }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    ProductOption:
+      type: object
+      required: [id, productKey, name]
+      properties:
+        id: { type: integer }
+        productKey: { type: string }
+        name: { type: string }
+    ProductPage:
+      allOf:
+        - { $ref: '#/components/schemas/PageMeta' }
+        - type: object
+          required: [items]
+          properties: { items: { type: array, items: { $ref: '#/components/schemas/Product' } } }
+    ProductEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/Product' } }
+    ProductListEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/ProductPage' } }
+    ProductOptionListEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties:
+            data:
+              type: object
+              required: [items]
+              properties: { items: { type: array, items: { $ref: '#/components/schemas/ProductOption' } } }
+    MaintenanceStatus: { type: integer, enum: [0, 1], description: '维护通知状态（0=已关闭, 1=维护开启中）' }
+    MaintenanceNoticeCreateRequest:
+      type: object
+      additionalProperties: false
+      required: [productId, title, content, status]
+      properties:
+        productId: { type: integer, minimum: 1 }
+        title: { type: string, minLength: 1, maxLength: 120 }
+        content: { type: string, minLength: 1, maxLength: 2000 }
+        status: { $ref: '#/components/schemas/MaintenanceStatus' }
+        startAt: { type: string, format: date-time, nullable: true }
+        endAt: { type: string, format: date-time, nullable: true }
+    MaintenanceNoticeUpdateRequest:
+      type: object
+      additionalProperties: false
+      required: [title, content, status]
+      properties:
+        title: { type: string, minLength: 1, maxLength: 120 }
+        content: { type: string, minLength: 1, maxLength: 2000 }
+        status: { $ref: '#/components/schemas/MaintenanceStatus' }
+        startAt: { type: string, format: date-time, nullable: true }
+        endAt: { type: string, format: date-time, nullable: true }
+    MaintenanceNotice:
+      type: object
+      required: [id, productId, title, content, status, createdAt, updatedAt]
+      properties:
+        id: { type: integer }
+        productId: { type: integer }
+        title: { type: string }
+        content: { type: string }
+        status: { $ref: '#/components/schemas/MaintenanceStatus' }
+        startAt: { type: string, format: date-time, nullable: true }
+        endAt: { type: string, format: date-time, nullable: true }
+        updatedBy: { type: integer, nullable: true }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    MaintenanceNoticePage:
+      allOf:
+        - { $ref: '#/components/schemas/PageMeta' }
+        - type: object
+          required: [items]
+          properties: { items: { type: array, items: { $ref: '#/components/schemas/MaintenanceNotice' } } }
+    MaintenanceNoticeEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/MaintenanceNotice' } }
+    MaintenanceNoticeListEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/MaintenanceNoticePage' } }
+    ProductUserStatus: { type: integer, enum: [0, 1], description: '产品用户状态（0=已停用, 1=正常）' }
+    ProductUser:
+      type: object
+      required: [id, username, nickname, status, createdAt, updatedAt]
+      properties:
+        id: { type: integer }
+        username: { type: string }
+        nickname: { type: string }
+        phone: { type: string, nullable: true }
+        status: { $ref: '#/components/schemas/ProductUserStatus' }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    ProductUserUpdateRequest:
+      type: object
+      additionalProperties: false
+      required: [nickname, status]
+      properties:
+        nickname: { type: string, minLength: 1, maxLength: 64 }
+        status: { $ref: '#/components/schemas/ProductUserStatus' }
+    ProductUserPage:
+      allOf:
+        - { $ref: '#/components/schemas/PageMeta' }
+        - type: object
+          required: [items]
+          properties: { items: { type: array, items: { $ref: '#/components/schemas/ProductUser' } } }
+    ProductUserEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/ProductUser' } }
+    ProductUserListEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/ProductUserPage' } }
+    UserRegisterRequest:
+      type: object
+      additionalProperties: false
+      required: [username, password, nickname]
+      properties:
+        username: { type: string, minLength: 3, maxLength: 64 }
+        password: { type: string, format: password, minLength: 8, maxLength: 128 }
+        nickname: { type: string, minLength: 1, maxLength: 64 }
+        phone: { type: string, nullable: true, maxLength: 32 }
+    PublicUser:
+      type: object
+      required: [id, username, nickname, status, createdAt]
+      properties:
+        id: { type: integer }
+        username: { type: string }
+        nickname: { type: string }
+        status: { $ref: '#/components/schemas/ProductUserStatus' }
+        createdAt: { type: string, format: date-time }
+    PublicUserEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/PublicUser' } }
+    BatchSubRequest:
+      type: object
+      additionalProperties: false
+      required: [key, path]
+      properties:
+        key: { type: string, minLength: 1, maxLength: 64, pattern: '^[A-Za-z0-9_.-]{1,64}$' }
+        path: { type: string, minLength: 1 }
+        query:
+          type: object
+          additionalProperties: { type: string }
+        headers:
+          type: object
+          additionalProperties: { type: string }
+    BatchQueryRequest:
+      type: object
+      additionalProperties: false
+      required: [requests]
+      properties:
+        requests:
+          type: array
+          minItems: 1
+          maxItems: 10
+          items: { $ref: '#/components/schemas/BatchSubRequest' }
+    BatchSubResult:
+      type: object
+      required: [status, code, message, data]
+      properties:
+        status: { type: integer }
+        code: { type: string }
+        message: { type: string }
+        data: { nullable: true }
+    BatchQueryData:
+      type: object
+      required: [results]
+      properties:
+        results:
+          type: object
+          additionalProperties: { $ref: '#/components/schemas/BatchSubResult' }
+    BatchQueryEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/BatchQueryData' } }
+    SourceEventType:
+      type: integer
+      enum: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+      description: 事件类型整数枚举（1访问、2下载、3安装启动、4安装、5安装失败、6上线、7登录、8订单、9购买、10卸载）
+    Source:
+      type: object
+      required: [id, name, createdAt]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        createdAt: { type: string, format: date-time }
+    SourceCreateRequest:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 40, pattern: '^[a-zA-Z0-9_-]{1,40}$' }
+    SourcePage:
+      allOf:
+        - { $ref: '#/components/schemas/PageMeta' }
+        - type: object
+          required: [items]
+          properties: { items: { type: array, items: { $ref: '#/components/schemas/Source' } } }
+    SourceEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/Source' } }
+    SourceListEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/SourcePage' } }
+    SourceEventReportRequest:
+      type: object
+      additionalProperties: false
+      required: [eventType]
+      properties:
+        source: { type: string, maxLength: 120, description: 推广渠道名（为空或不在渠道白名单表内时自动归入 default） }
+        eventType: { $ref: '#/components/schemas/SourceEventType' }
+    SourceEventReportData:
+      type: object
+      required: [messageId, eventType, deviceCode, accepted]
+      properties:
+        messageId: { type: string }
+        eventType: { $ref: '#/components/schemas/SourceEventType' }
+        deviceCode: { type: string }
+        accepted: { type: boolean }
+    SourceEventReportEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/SourceEventReportData' } }
+    SourceDailyStatItem:
+      type: object
+      required: [statDate, sourceId, sourceName, eventType, totalCount, uniqueDeviceCount, updatedAt]
+      properties:
+        statDate: { type: string }
+        sourceId: { type: integer }
+        sourceName: { type: string }
+        eventType: { $ref: '#/components/schemas/SourceEventType' }
+        totalCount: { type: integer, format: int64 }
+        uniqueDeviceCount: { type: integer, format: int64 }
+        updatedAt: { type: string, format: date-time }
+    SourceDailyStatListData:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/SourceDailyStatItem' } }
+    SourceDailyStatListEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/SourceDailyStatListData' } }
+    DeviceOsType:
+      type: integer
+      description: 客户端操作系统平台整数枚举（0=unknown, 1=android, 2=ios, 3=harmony, 4=windows, 5=macos, 6=web）
+      enum: [0, 1, 2, 3, 4, 5, 6]
+    UserLoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username: { type: string, minLength: 3, maxLength: 64 }
+        password: { type: string, minLength: 1, maxLength: 128 }
+    UserLoginData:
+      type: object
+      required: [token, user]
+      properties:
+        token: { type: string }
+        user: { $ref: '#/components/schemas/PublicUser' }
+    UserLoginEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/UserLoginData' } }
+    SourceEventLogItem:
+      type: object
+      required: [id, sourceId, sourceName, eventType, os, deviceCode, createdAt, updatedAt]
+      properties:
+        id: { type: integer }
+        sourceId: { type: integer }
+        sourceName: { type: string }
+        eventType: { $ref: '#/components/schemas/SourceEventType' }
+        os: { $ref: '#/components/schemas/DeviceOsType' }
+        deviceCode: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    SourceEventLogPage:
+      type: object
+      required: [items, nextCursor, hasMore]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/SourceEventLogItem' } }
+        nextCursor: { type: integer }
+        hasMore: { type: boolean }
+    SourceEventLogListEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/SourceEventLogPage' } }

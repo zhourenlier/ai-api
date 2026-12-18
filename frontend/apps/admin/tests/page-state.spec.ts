@@ -25,6 +25,27 @@ function client(overrides: Partial<AdminClient> = {}): AdminClient {
     listOperationLogs: vi.fn().mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 20 }),
     listLoginLogs: vi.fn().mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 20 }),
     getOperationLog: vi.fn(),
+    listProducts: vi.fn().mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 20 }),
+    listProductOptions: vi.fn().mockResolvedValue([]),
+    getProduct: vi.fn(),
+    createProduct: vi.fn(),
+    updateProduct: vi.fn(),
+    provisionProduct: vi.fn(),
+    listMaintenanceNotices: vi
+      .fn()
+      .mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 20 }),
+    createMaintenanceNotice: vi.fn(),
+    updateMaintenanceNotice: vi.fn(),
+    deleteMaintenanceNotice: vi.fn(),
+    listProductUsers: vi.fn().mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 20 }),
+    getProductUser: vi.fn(),
+    updateProductUser: vi.fn(),
+    listSources: vi.fn().mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 20 }),
+    createSource: vi.fn(),
+    deleteSource: vi.fn(),
+    listSourceDailyStats: vi.fn().mockResolvedValue([]),
+    listSourceEventLogs: vi.fn().mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 20 }),
+    batchQuery: vi.fn().mockResolvedValue({ results: {} }),
     ...overrides,
   };
 }
@@ -52,7 +73,7 @@ describe('Admin page state', () => {
       username: ' new-user ',
       displayName: ' Operator ',
       password: 'long-password-123',
-      status: 'enabled',
+      status: 1,
       groupIds: [2],
     };
     await state.save();
@@ -60,7 +81,7 @@ describe('Admin page state', () => {
       username: 'new-user',
       displayName: 'Operator',
       password: 'long-password-123',
-      status: 'enabled',
+      status: 1,
       groupIds: [2],
     });
     expect(api.listAdmins).toHaveBeenCalledOnce();

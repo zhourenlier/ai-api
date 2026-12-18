@@ -1,3 +1,4 @@
+// Command server 提供面向客户端的多产品业务 API 服务启动与优雅停机入口。
 package main
 
 import (
@@ -8,6 +9,7 @@ import (
 	"syscall"
 )
 
+// main 装配用户端 HTTP 应用并监听系统信号实现优雅退出。
 func main() {
 	application, cleanup, err := wireApp()
 	if err != nil {

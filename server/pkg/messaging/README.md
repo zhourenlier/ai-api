@@ -1,12 +1,21 @@
-# RabbitMQ 消息基础设施
+# 消息队列基础设施 (`server/pkg/messaging`)
 
-提供 topic exchange、deferred publisher confirm、确认式重试、持久化 dead 队列和消费 QoS。发布与重试保留消息 ID、事件类型、关联 ID、时间戳和原始 headers，并通过可替换 Transport 与可注入计数指标测试失败路径。消息业务语义属于服务 Biz；本包只处理传输和连接生命周期。
+## 职责
 
-业务事务提交后才能调用发布器。发布确认失败由本包记录结构化错误、指标和消息上下文，调用方仍负责业务级处置；不得回滚已提交事务或伪造客户端失败。若需要可靠投递，先通过 ADR 批准方案。
+封装 RabbitMQ 连接生命周期、双共用队列直达拓扑声明、路由键生成、统一发布入口（含失败自动转主库 Outbox）与按队列消费能力。
 
-禁止放置：业务 Handler、数据库 Repository 和基础设施启动脚本。消息契约变更同步更新 OpenAPI（如适用）、测试及 `docs/CHANGELOG.md`。
+## 文件划分
 
+- `event.go`：统一事件信封 `Event`、平台/产品事件类型常量与载荷结构。
+- `routing.go`：交换机、队列、专属重试/死信队列命名规范与 `shared`/`dedicated` 路由键生成。
+- `topology.go`：`platform` / `product` 双共用队列及默认交换机直达 `.retry`/`.dead` 拓扑声明。
+- `headers.go`：AMQP Header 拷贝、重试计数读取与 JSON 编解码。
+- `transport.go`：RabbitMQ 底层通道管理与确认发布实现。
+- `client.go`：面向底层发送、重试与消费的客户端封装。
+- `publisher.go`：业务与消费侧唯一发布入口 `Publisher`，发送或重试失败时通过窄接口 `FailedMessageStore` 写入主库 Outbox。
+- `provider.go`：Wire ProviderSet 聚合。
 
-## ARCH-REF-001 维护说明
+## 依赖边界与禁止事项
 
-event.go 维护稳定事件 envelope；client.go 负责发布/重试的确认、日志与指标；headers.go 负责重试头；transport.go 管理连接、拓扑与消费通道；provider.go 仅聚合 Wire。维护时运行集中消息与 Worker 时序测试，不能修改确认后 ACK 的约束。
+- 仅依赖 `conf`、`pkg/observability` 与 `amqp091-go`，严禁依赖业务服务、数据层或 Ent。
+- 业务代码必须统一经 `Publisher` 发布消息，禁止绕过直连底层 `Transport`。

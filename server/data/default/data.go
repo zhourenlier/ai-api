@@ -1,18 +1,20 @@
-// Package data is the only business layer allowed to build Ent queries.
+// Package data 是主库唯一允许构建 Ent 查询与事务编排的数据访问层。
 package data
 
 import (
 	"context"
+	stdsql "database/sql"
 	"fmt"
 
 	"entgo.io/ent/dialect"
 	"entgo.io/ent/dialect/sql"
-	_ "github.com/go-sql-driver/mysql"
 	"github.com/google/wire"
+	_ "github.com/jackc/pgx/v5/stdlib"
 	"project.com/conf"
 	"project.com/data/default/ent"
 )
 
+// ProviderSet 聚合主库客户端与全部表级 Provider，供 Wire 依赖注入使用。
 var ProviderSet = wire.NewSet(
 	NewData,
 	NewAdminProvider,
@@ -22,25 +24,48 @@ var ProviderSet = wire.NewSet(
 	NewAdminSessionProvider,
 	NewPermissionProvider,
 	NewProcessedMessageProvider,
+	NewProductProvider,
+	NewMaintenanceNoticeProvider,
+	NewOutboxEventProvider,
 )
 
+// Data 封装主库 Ent 客户端与底层 SQL 驱动，供表级 Provider 与事务编排共享。
 type Data struct {
 	client *ent.Client
 	driver dialect.Driver
+	sqlDB  *stdsql.DB
 }
 
-// NewData 打开默认 MySQL Ent 客户端，并返回关闭资源的清理函数。
+// NewData 打开主库 PostgreSQL Ent 客户端，并返回进程退出时关闭资源的清理函数。
 func NewData(config *conf.Configs) (*Data, func(), error) {
 	database := config.Data.DefaultDatabase()
 	if database.Driver == "" || database.Source == "" {
 		return nil, nil, fmt.Errorf("data.database.driver and data.database.source are required")
 	}
-	driver, err := sql.Open(database.Driver, database.Source)
-	if err != nil {
-		return nil, nil, fmt.Errorf("open mysql: %w", err)
+	var (
+		driver *sql.Driver
+		err    error
+	)
+	switch database.Driver {
+	case dialect.Postgres, "pgx", "postgresql":
+		rawDB, openErr := stdsql.Open("pgx", database.Source)
+		if openErr != nil {
+			return nil, nil, fmt.Errorf("open postgres: %w", openErr)
+		}
+		driver = sql.OpenDB(dialect.Postgres, rawDB)
+	default:
+		driver, err = sql.Open(database.Driver, database.Source)
+		if err != nil {
+			return nil, nil, fmt.Errorf("open database: %w", err)
+		}
 	}
 	client := ent.NewClient(ent.Driver(driver))
-	return &Data{client: client, driver: driver}, func() { _ = client.Close() }, nil
+	return &Data{client: client, driver: driver, sqlDB: driver.DB()}, func() { _ = client.Close() }, nil
+}
+
+// SQLDB 返回主库底层 *sql.DB，供 FOR UPDATE SKIP LOCKED、命名锁与分批删除使用。
+func (d *Data) SQLDB() *stdsql.DB {
+	return d.sqlDB
 }
 
 // WithTx 在事务绑定的 Data 上执行跨表操作；回调失败必须回滚，提交失败不得被吞没。
@@ -77,6 +102,13 @@ func (d *Data) AdminGroupCounts(ctx context.Context) (map[int]int, error) {
 	return result, rows.Err()
 }
 
-// Migrate is called only by the explicit migration command.
-// Migrate 显式执行 Ent schema 迁移，服务启动流程不得调用。
-func (d *Data) Migrate(ctx context.Context) error { return d.client.Schema.Create(ctx) }
+// Migrate 显式执行主库幂等预迁移与 Ent schema 迁移，仅允许 cmd/migrate 调用，服务启动流程不得调用。
+func (d *Data) Migrate(ctx context.Context) error {
+	if err := preMigrateMasterSchema(ctx, d.sqlDB); err != nil {
+		return err
+	}
+	return d.client.Schema.Create(ctx)
+}
+
+// IsNotFound 判断底层持久化错误是否为主库记录不存在，供上层解耦 Ent 导入。
+func IsNotFound(err error) bool { return ent.IsNotFound(err) }

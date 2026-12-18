@@ -6,6 +6,7 @@ import (
 
 	"project.com/data/default/ent"
 	"project.com/data/default/ent/admin"
+	sharedmodel "project.com/model"
 )
 
 type AdminProvider struct{ data *Data }
@@ -14,8 +15,9 @@ type AdminProvider struct{ data *Data }
 func NewAdminProvider(data *Data) *AdminProvider { return &AdminProvider{data: data} }
 
 type AdminInput struct {
-	Username, DisplayName, PasswordHash, Status string
-	GroupIDs                                    []int
+	Username, DisplayName, PasswordHash string
+	Status                              int
+	GroupIDs                            []int
 }
 type Page struct{ Page, PageSize int }
 
@@ -47,14 +49,14 @@ func (p *AdminProvider) Get(ctx context.Context, id int) (*ent.Admin, error) {
 }
 
 // List 按筛选条件分页列出未删除管理员。
-func (p *AdminProvider) List(ctx context.Context, username, status string, page Page) ([]*ent.Admin, int, error) {
+func (p *AdminProvider) List(ctx context.Context, username string, status *int, page Page) ([]*ent.Admin, int, error) {
 	page = page.normalized()
 	q := p.data.client.Admin.Query().Where(admin.DeletedAtIsNil())
 	if username != "" {
 		q.Where(admin.UsernameContainsFold(username))
 	}
-	if status != "" {
-		q.Where(admin.StatusEQ(status))
+	if status != nil {
+		q.Where(admin.StatusEQ(*status))
 	}
 	total, err := q.Count(ctx)
 	if err != nil {
@@ -97,5 +99,5 @@ func (p *AdminProvider) ResetPassword(ctx context.Context, id int, hash string) 
 
 // SoftDelete 逻辑删除管理员并提升令牌版本使会话失效。
 func (p *AdminProvider) SoftDelete(ctx context.Context, id int) error {
-	return p.data.client.Admin.UpdateOneID(id).SetStatus("deleted").SetDeletedAt(time.Now()).AddTokenVersion(1).Exec(ctx)
+	return p.data.client.Admin.UpdateOneID(id).SetStatus(sharedmodel.AdminStatusDeleted).SetDeletedAt(time.Now()).AddTokenVersion(1).Exec(ctx)
 }

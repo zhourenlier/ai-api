@@ -59,16 +59,23 @@ func (_u *AdminUpdate) SetNillablePasswordHash(v *string) *AdminUpdate {
 }
 
 // SetStatus sets the "status" field.
-func (_u *AdminUpdate) SetStatus(v string) *AdminUpdate {
+func (_u *AdminUpdate) SetStatus(v int) *AdminUpdate {
+	_u.mutation.ResetStatus()
 	_u.mutation.SetStatus(v)
 	return _u
 }
 
 // SetNillableStatus sets the "status" field if the given value is not nil.
-func (_u *AdminUpdate) SetNillableStatus(v *string) *AdminUpdate {
+func (_u *AdminUpdate) SetNillableStatus(v *int) *AdminUpdate {
 	if v != nil {
 		_u.SetStatus(*v)
 	}
+	return _u
+}
+
+// AddStatus adds value to the "status" field.
+func (_u *AdminUpdate) AddStatus(v int) *AdminUpdate {
+	_u.mutation.AddStatus(v)
 	return _u
 }
 
@@ -280,7 +287,10 @@ func (_u *AdminUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 		_spec.SetField(admin.FieldPasswordHash, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.Status(); ok {
-		_spec.SetField(admin.FieldStatus, field.TypeString, value)
+		_spec.SetField(admin.FieldStatus, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedStatus(); ok {
+		_spec.AddField(admin.FieldStatus, field.TypeInt, value)
 	}
 	if value, ok := _u.mutation.IsRoot(); ok {
 		_spec.SetField(admin.FieldIsRoot, field.TypeBool, value)
@@ -439,16 +449,23 @@ func (_u *AdminUpdateOne) SetNillablePasswordHash(v *string) *AdminUpdateOne {
 }
 
 // SetStatus sets the "status" field.
-func (_u *AdminUpdateOne) SetStatus(v string) *AdminUpdateOne {
+func (_u *AdminUpdateOne) SetStatus(v int) *AdminUpdateOne {
+	_u.mutation.ResetStatus()
 	_u.mutation.SetStatus(v)
 	return _u
 }
 
 // SetNillableStatus sets the "status" field if the given value is not nil.
-func (_u *AdminUpdateOne) SetNillableStatus(v *string) *AdminUpdateOne {
+func (_u *AdminUpdateOne) SetNillableStatus(v *int) *AdminUpdateOne {
 	if v != nil {
 		_u.SetStatus(*v)
 	}
+	return _u
+}
+
+// AddStatus adds value to the "status" field.
+func (_u *AdminUpdateOne) AddStatus(v int) *AdminUpdateOne {
+	_u.mutation.AddStatus(v)
 	return _u
 }
 
@@ -690,7 +707,10 @@ func (_u *AdminUpdateOne) sqlSave(ctx context.Context) (_node *Admin, err error)
 		_spec.SetField(admin.FieldPasswordHash, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.Status(); ok {
-		_spec.SetField(admin.FieldStatus, field.TypeString, value)
+		_spec.SetField(admin.FieldStatus, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedStatus(); ok {
+		_spec.AddField(admin.FieldStatus, field.TypeInt, value)
 	}
 	if value, ok := _u.mutation.IsRoot(); ok {
 		_spec.SetField(admin.FieldIsRoot, field.TypeBool, value)

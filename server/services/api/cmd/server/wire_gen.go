@@ -8,25 +8,85 @@ package main
 
 import (
 	"project.com/conf"
+	"project.com/data/bridge"
+	"project.com/data/bridge/httpbridge"
+	"project.com/data/default"
+	"project.com/data/product"
 	"project.com/pkg/app"
+	"project.com/pkg/auth"
 	"project.com/pkg/logging"
+	"project.com/pkg/observability"
+	"project.com/pkg/redisx"
+	"project.com/services/api/api/v1"
+	"project.com/services/api/internal/biz"
+	"project.com/services/api/internal/repository"
 	"project.com/services/api/internal/server"
 	"project.com/services/common"
 )
 
 // Injectors from wire.go:
 
+// wireApp 使用 Google Wire 装配用户端 HTTP 服务的全部依赖与退出清理链。
 func wireApp() (*app.HTTPApplication, func(), error) {
-	configs := conf.NewConfig()
+	configs := provideAPIConfig()
 	health := common.NewHealth(configs)
 	logger := logging.New(configs)
 	middleware := common.NewMiddleware(configs, logger)
-	engine := server.New(configs, health, middleware)
-	httpApplication, cleanup, err := app.NewHTTPApplication(configs, engine, logger)
+	dataData, cleanup, err := data.NewData(configs)
 	if err != nil {
 		return nil, nil, err
 	}
+	productProvider := data.NewProductProvider(dataData)
+	maintenanceNoticeProvider := data.NewMaintenanceNoticeProvider(dataData)
+	masterLookupAdapter := httpbridge.NewMasterLookupAdapter(productProvider, maintenanceNoticeProvider)
+	client, cleanup2 := redisx.NewClient(configs, logger)
+	cache := redisx.NewCache(client)
+	metrics := observability.NewMetrics()
+	productDBManager, cleanup3 := provideProductDBManager(configs, masterLookupAdapter, cache, metrics)
+	userRepository := repository.NewUserRepository(productDBManager)
+	outboxEventProvider := data.NewOutboxEventProvider(dataData)
+	failedMessageStore := bridge.NewOutboxStoreAdapter(outboxEventProvider)
+	publisher, cleanup4 := bridge.NewFallbackPublisher(configs, failedMessageStore, logger, metrics)
+	verifier := auth.New(configs)
+	locker := redisx.NewLocker(client)
+	userUsecase := biz.NewUserUsecase(userRepository, publisher, verifier, cache, locker)
+	userServer := v1.NewUserServer(userUsecase)
+	eventUsecase := biz.NewEventUsecase(publisher, configs)
+	eventServer := v1.NewEventServer(eventUsecase)
+	servers := v1.NewServers(userServer, eventServer)
+	productResolverMiddleware := common.NewCachedProductResolver(masterLookupAdapter, cache)
+	productMaintenanceMiddleware := common.NewCachedProductMaintenance(masterLookupAdapter, cache)
+	optionalUserAuthMiddleware := common.NewOptionalUserAuthMiddleware(verifier, logger, metrics)
+	deviceResolverMiddleware := common.NewDeviceResolverMiddleware()
+	engine := server.New(configs, health, middleware, servers, productResolverMiddleware, productMaintenanceMiddleware, optionalUserAuthMiddleware, deviceResolverMiddleware)
+	httpApplication, cleanup5, err := app.NewHTTPApplication(configs, engine, logger)
+	if err != nil {
+		cleanup4()
+		cleanup3()
+		cleanup2()
+		cleanup()
+		return nil, nil, err
+	}
 	return httpApplication, func() {
+		cleanup5()
+		cleanup4()
+		cleanup3()
+		cleanup2()
 		cleanup()
 	}, nil
+}
+
+// wire.go:
+
+// provideAPIConfig 加载配置并将服务标识固定为 api。
+func provideAPIConfig() *conf.Configs {
+	config := conf.NewConfig()
+	config.Server.Service = "api"
+	return config
+}
+
+// provideProductDBManager 创建用户端多产品连接池管理器、挂载 Redis 共享缓存并注册进程退出清理回调。
+func provideProductDBManager(config *conf.Configs, lookup *httpbridge.MasterLookupAdapter, cache *redisx.Cache, metrics *observability.Metrics) (*product.ProductDBManager, func()) {
+	manager := product.NewProductDBManager(config.Data.Product, lookup, metrics).SetCache(cache)
+	return manager, func() { _ = manager.Close() }
 }

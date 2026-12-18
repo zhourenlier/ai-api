@@ -1,3 +1,4 @@
+// Package common 承载跨 HTTP 服务复用的追踪、访问日志、CORS、产品解析与单产品维护拦截中间件。
 package common
 
 import (
@@ -12,13 +13,14 @@ import (
 	"project.com/pkg/httpx"
 )
 
-// Middleware owns HTTP capabilities shared by API processes, not business rules.
+// Middleware 封装跨 HTTP 进程共享的无业务语义基础中间件。
 type Middleware struct {
 	allowedOrigins map[string]struct{}
 	logger         *slog.Logger
 	service        string
 }
 
+// NewMiddleware 按配置跨域白名单与日志器创建公共 HTTP 中间件集合。
 func NewMiddleware(config *conf.Configs, logger *slog.Logger) *Middleware {
 	allowedOrigins := make(map[string]struct{}, len(config.Other.AllowOrigins))
 	for _, origin := range config.Other.AllowOrigins {
@@ -27,29 +29,19 @@ func NewMiddleware(config *conf.Configs, logger *slog.Logger) *Middleware {
 	return &Middleware{allowedOrigins: allowedOrigins, logger: logger, service: config.Server.Service}
 }
 
+// Common 返回所有 HTTP 服务默认挂载的恢复、请求追踪日志与跨域中间件链。
 func (m *Middleware) Common() []gin.HandlerFunc {
 	return []gin.HandlerFunc{gin.Recovery(), m.requestLogger(), m.cors()}
 }
 
-// Audit is transport-only audit telemetry. Business audit records remain in admin Usecases.
-func (m *Middleware) Audit() gin.HandlerFunc {
-	return func(ctx *gin.Context) {
-		ctx.Next()
-		if ctx.Request.Method == http.MethodGet || ctx.Request.Method == http.MethodHead || ctx.Request.Method == http.MethodOptions {
-			return
-		}
-		requestID, _ := ctx.Get(httpx.RequestIDKey)
-		m.logger.Info("admin audit event", "request_id", requestID, "action", ctx.FullPath(), "status", ctx.Writer.Status())
-	}
-}
-
+// cors 按配置白名单设置跨域响应头（放行 Authorization、Content-Type、X-Request-ID、X-Product-Key、X-Device-Code 与 X-Device-Os）并处理预检请求。
 func (m *Middleware) cors() gin.HandlerFunc {
 	return func(ctx *gin.Context) {
 		origin := ctx.GetHeader("Origin")
 		if _, ok := m.allowedOrigins[origin]; ok {
 			ctx.Header("Access-Control-Allow-Origin", origin)
 			ctx.Header("Vary", "Origin")
-			ctx.Header("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Request-ID")
+			ctx.Header("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Request-ID, X-Product-Key, X-Device-Code, X-Device-Os")
 			ctx.Header("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
 		}
 		if ctx.Request.Method == http.MethodOptions {
@@ -61,6 +53,7 @@ func (m *Middleware) cors() gin.HandlerFunc {
 	}
 }
 
+// requestLogger 为每次请求注入 X-Request-ID 并在结束后输出含 product_id、响应码与耗时的结构化 JSON 日志。
 func (m *Middleware) requestLogger() gin.HandlerFunc {
 	return func(ctx *gin.Context) {
 		requestID := ctx.GetHeader("X-Request-ID")
@@ -72,14 +65,24 @@ func (m *Middleware) requestLogger() gin.HandlerFunc {
 		started := time.Now()
 		ctx.Next()
 		code, _ := ctx.Get(httpx.ResponseCodeKey)
+		productID, _ := ctx.Get(httpx.ProductIDKey)
 		result := "success"
 		if ctx.Writer.Status() >= http.StatusBadRequest {
 			result = "failure"
 		}
-		m.logger.Info("request completed", "request_id", requestID, "service", m.service, "action", ctx.FullPath(), "result", result, "code", code, "duration_ms", time.Since(started).Milliseconds())
+		m.logger.Info("request completed",
+			"request_id", requestID,
+			"product_id", productID,
+			"action", ctx.FullPath(),
+			"batch_sub", httpx.IsBatchSubRequest(ctx.Request.Context()),
+			"result", result,
+			"code", code,
+			"duration_ms", time.Since(started).Milliseconds(),
+		)
 	}
 }
 
+// newRequestID 生成 24 位随机十六进制请求追踪 ID。
 func newRequestID() string {
 	bytes := make([]byte, 12)
 	if _, err := rand.Read(bytes); err != nil {

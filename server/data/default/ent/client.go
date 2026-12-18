@@ -20,8 +20,11 @@ import (
 	"project.com/data/default/ent/adminloginlog"
 	"project.com/data/default/ent/adminoperationlog"
 	"project.com/data/default/ent/adminsession"
+	"project.com/data/default/ent/maintenancenotice"
+	"project.com/data/default/ent/outboxevent"
 	"project.com/data/default/ent/permission"
 	"project.com/data/default/ent/processedmessage"
+	"project.com/data/default/ent/product"
 )
 
 // Client is the client that holds all ent builders.
@@ -39,10 +42,16 @@ type Client struct {
 	AdminOperationLog *AdminOperationLogClient
 	// AdminSession is the client for interacting with the AdminSession builders.
 	AdminSession *AdminSessionClient
+	// MaintenanceNotice is the client for interacting with the MaintenanceNotice builders.
+	MaintenanceNotice *MaintenanceNoticeClient
+	// OutboxEvent is the client for interacting with the OutboxEvent builders.
+	OutboxEvent *OutboxEventClient
 	// Permission is the client for interacting with the Permission builders.
 	Permission *PermissionClient
 	// ProcessedMessage is the client for interacting with the ProcessedMessage builders.
 	ProcessedMessage *ProcessedMessageClient
+	// Product is the client for interacting with the Product builders.
+	Product *ProductClient
 }
 
 // NewClient creates a new client configured with the given options.
@@ -59,8 +68,11 @@ func (c *Client) init() {
 	c.AdminLoginLog = NewAdminLoginLogClient(c.config)
 	c.AdminOperationLog = NewAdminOperationLogClient(c.config)
 	c.AdminSession = NewAdminSessionClient(c.config)
+	c.MaintenanceNotice = NewMaintenanceNoticeClient(c.config)
+	c.OutboxEvent = NewOutboxEventClient(c.config)
 	c.Permission = NewPermissionClient(c.config)
 	c.ProcessedMessage = NewProcessedMessageClient(c.config)
+	c.Product = NewProductClient(c.config)
 }
 
 type (
@@ -158,8 +170,11 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		AdminLoginLog:     NewAdminLoginLogClient(cfg),
 		AdminOperationLog: NewAdminOperationLogClient(cfg),
 		AdminSession:      NewAdminSessionClient(cfg),
+		MaintenanceNotice: NewMaintenanceNoticeClient(cfg),
+		OutboxEvent:       NewOutboxEventClient(cfg),
 		Permission:        NewPermissionClient(cfg),
 		ProcessedMessage:  NewProcessedMessageClient(cfg),
+		Product:           NewProductClient(cfg),
 	}, nil
 }
 
@@ -184,8 +199,11 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		AdminLoginLog:     NewAdminLoginLogClient(cfg),
 		AdminOperationLog: NewAdminOperationLogClient(cfg),
 		AdminSession:      NewAdminSessionClient(cfg),
+		MaintenanceNotice: NewMaintenanceNoticeClient(cfg),
+		OutboxEvent:       NewOutboxEventClient(cfg),
 		Permission:        NewPermissionClient(cfg),
 		ProcessedMessage:  NewProcessedMessageClient(cfg),
+		Product:           NewProductClient(cfg),
 	}, nil
 }
 
@@ -216,7 +234,8 @@ func (c *Client) Close() error {
 func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
 		c.Admin, c.AdminGroup, c.AdminLoginLog, c.AdminOperationLog, c.AdminSession,
-		c.Permission, c.ProcessedMessage,
+		c.MaintenanceNotice, c.OutboxEvent, c.Permission, c.ProcessedMessage,
+		c.Product,
 	} {
 		n.Use(hooks...)
 	}
@@ -227,7 +246,8 @@ func (c *Client) Use(hooks ...Hook) {
 func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
 		c.Admin, c.AdminGroup, c.AdminLoginLog, c.AdminOperationLog, c.AdminSession,
-		c.Permission, c.ProcessedMessage,
+		c.MaintenanceNotice, c.OutboxEvent, c.Permission, c.ProcessedMessage,
+		c.Product,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -246,10 +266,16 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.AdminOperationLog.mutate(ctx, m)
 	case *AdminSessionMutation:
 		return c.AdminSession.mutate(ctx, m)
+	case *MaintenanceNoticeMutation:
+		return c.MaintenanceNotice.mutate(ctx, m)
+	case *OutboxEventMutation:
+		return c.OutboxEvent.mutate(ctx, m)
 	case *PermissionMutation:
 		return c.Permission.mutate(ctx, m)
 	case *ProcessedMessageMutation:
 		return c.ProcessedMessage.mutate(ctx, m)
+	case *ProductMutation:
+		return c.Product.mutate(ctx, m)
 	default:
 		return nil, fmt.Errorf("ent: unknown mutation type %T", m)
 	}
@@ -1000,6 +1026,272 @@ func (c *AdminSessionClient) mutate(ctx context.Context, m *AdminSessionMutation
 	}
 }
 
+// MaintenanceNoticeClient is a client for the MaintenanceNotice schema.
+type MaintenanceNoticeClient struct {
+	config
+}
+
+// NewMaintenanceNoticeClient returns a client for the MaintenanceNotice from the given config.
+func NewMaintenanceNoticeClient(c config) *MaintenanceNoticeClient {
+	return &MaintenanceNoticeClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `maintenancenotice.Hooks(f(g(h())))`.
+func (c *MaintenanceNoticeClient) Use(hooks ...Hook) {
+	c.hooks.MaintenanceNotice = append(c.hooks.MaintenanceNotice, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `maintenancenotice.Intercept(f(g(h())))`.
+func (c *MaintenanceNoticeClient) Intercept(interceptors ...Interceptor) {
+	c.inters.MaintenanceNotice = append(c.inters.MaintenanceNotice, interceptors...)
+}
+
+// Create returns a builder for creating a MaintenanceNotice entity.
+func (c *MaintenanceNoticeClient) Create() *MaintenanceNoticeCreate {
+	mutation := newMaintenanceNoticeMutation(c.config, OpCreate)
+	return &MaintenanceNoticeCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of MaintenanceNotice entities.
+func (c *MaintenanceNoticeClient) CreateBulk(builders ...*MaintenanceNoticeCreate) *MaintenanceNoticeCreateBulk {
+	return &MaintenanceNoticeCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *MaintenanceNoticeClient) MapCreateBulk(slice any, setFunc func(*MaintenanceNoticeCreate, int)) *MaintenanceNoticeCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &MaintenanceNoticeCreateBulk{err: fmt.Errorf("calling to MaintenanceNoticeClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*MaintenanceNoticeCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &MaintenanceNoticeCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for MaintenanceNotice.
+func (c *MaintenanceNoticeClient) Update() *MaintenanceNoticeUpdate {
+	mutation := newMaintenanceNoticeMutation(c.config, OpUpdate)
+	return &MaintenanceNoticeUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *MaintenanceNoticeClient) UpdateOne(_m *MaintenanceNotice) *MaintenanceNoticeUpdateOne {
+	mutation := newMaintenanceNoticeMutation(c.config, OpUpdateOne, withMaintenanceNotice(_m))
+	return &MaintenanceNoticeUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *MaintenanceNoticeClient) UpdateOneID(id int) *MaintenanceNoticeUpdateOne {
+	mutation := newMaintenanceNoticeMutation(c.config, OpUpdateOne, withMaintenanceNoticeID(id))
+	return &MaintenanceNoticeUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for MaintenanceNotice.
+func (c *MaintenanceNoticeClient) Delete() *MaintenanceNoticeDelete {
+	mutation := newMaintenanceNoticeMutation(c.config, OpDelete)
+	return &MaintenanceNoticeDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *MaintenanceNoticeClient) DeleteOne(_m *MaintenanceNotice) *MaintenanceNoticeDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *MaintenanceNoticeClient) DeleteOneID(id int) *MaintenanceNoticeDeleteOne {
+	builder := c.Delete().Where(maintenancenotice.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &MaintenanceNoticeDeleteOne{builder}
+}
+
+// Query returns a query builder for MaintenanceNotice.
+func (c *MaintenanceNoticeClient) Query() *MaintenanceNoticeQuery {
+	return &MaintenanceNoticeQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeMaintenanceNotice},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a MaintenanceNotice entity by its id.
+func (c *MaintenanceNoticeClient) Get(ctx context.Context, id int) (*MaintenanceNotice, error) {
+	return c.Query().Where(maintenancenotice.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *MaintenanceNoticeClient) GetX(ctx context.Context, id int) *MaintenanceNotice {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *MaintenanceNoticeClient) Hooks() []Hook {
+	return c.hooks.MaintenanceNotice
+}
+
+// Interceptors returns the client interceptors.
+func (c *MaintenanceNoticeClient) Interceptors() []Interceptor {
+	return c.inters.MaintenanceNotice
+}
+
+func (c *MaintenanceNoticeClient) mutate(ctx context.Context, m *MaintenanceNoticeMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&MaintenanceNoticeCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&MaintenanceNoticeUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&MaintenanceNoticeUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&MaintenanceNoticeDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown MaintenanceNotice mutation op: %q", m.Op())
+	}
+}
+
+// OutboxEventClient is a client for the OutboxEvent schema.
+type OutboxEventClient struct {
+	config
+}
+
+// NewOutboxEventClient returns a client for the OutboxEvent from the given config.
+func NewOutboxEventClient(c config) *OutboxEventClient {
+	return &OutboxEventClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `outboxevent.Hooks(f(g(h())))`.
+func (c *OutboxEventClient) Use(hooks ...Hook) {
+	c.hooks.OutboxEvent = append(c.hooks.OutboxEvent, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `outboxevent.Intercept(f(g(h())))`.
+func (c *OutboxEventClient) Intercept(interceptors ...Interceptor) {
+	c.inters.OutboxEvent = append(c.inters.OutboxEvent, interceptors...)
+}
+
+// Create returns a builder for creating a OutboxEvent entity.
+func (c *OutboxEventClient) Create() *OutboxEventCreate {
+	mutation := newOutboxEventMutation(c.config, OpCreate)
+	return &OutboxEventCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of OutboxEvent entities.
+func (c *OutboxEventClient) CreateBulk(builders ...*OutboxEventCreate) *OutboxEventCreateBulk {
+	return &OutboxEventCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *OutboxEventClient) MapCreateBulk(slice any, setFunc func(*OutboxEventCreate, int)) *OutboxEventCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &OutboxEventCreateBulk{err: fmt.Errorf("calling to OutboxEventClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*OutboxEventCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &OutboxEventCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for OutboxEvent.
+func (c *OutboxEventClient) Update() *OutboxEventUpdate {
+	mutation := newOutboxEventMutation(c.config, OpUpdate)
+	return &OutboxEventUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *OutboxEventClient) UpdateOne(_m *OutboxEvent) *OutboxEventUpdateOne {
+	mutation := newOutboxEventMutation(c.config, OpUpdateOne, withOutboxEvent(_m))
+	return &OutboxEventUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *OutboxEventClient) UpdateOneID(id int) *OutboxEventUpdateOne {
+	mutation := newOutboxEventMutation(c.config, OpUpdateOne, withOutboxEventID(id))
+	return &OutboxEventUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for OutboxEvent.
+func (c *OutboxEventClient) Delete() *OutboxEventDelete {
+	mutation := newOutboxEventMutation(c.config, OpDelete)
+	return &OutboxEventDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *OutboxEventClient) DeleteOne(_m *OutboxEvent) *OutboxEventDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *OutboxEventClient) DeleteOneID(id int) *OutboxEventDeleteOne {
+	builder := c.Delete().Where(outboxevent.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &OutboxEventDeleteOne{builder}
+}
+
+// Query returns a query builder for OutboxEvent.
+func (c *OutboxEventClient) Query() *OutboxEventQuery {
+	return &OutboxEventQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeOutboxEvent},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a OutboxEvent entity by its id.
+func (c *OutboxEventClient) Get(ctx context.Context, id int) (*OutboxEvent, error) {
+	return c.Query().Where(outboxevent.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *OutboxEventClient) GetX(ctx context.Context, id int) *OutboxEvent {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *OutboxEventClient) Hooks() []Hook {
+	return c.hooks.OutboxEvent
+}
+
+// Interceptors returns the client interceptors.
+func (c *OutboxEventClient) Interceptors() []Interceptor {
+	return c.inters.OutboxEvent
+}
+
+func (c *OutboxEventClient) mutate(ctx context.Context, m *OutboxEventMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&OutboxEventCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&OutboxEventUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&OutboxEventUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&OutboxEventDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown OutboxEvent mutation op: %q", m.Op())
+	}
+}
+
 // PermissionClient is a client for the Permission schema.
 type PermissionClient struct {
 	config
@@ -1282,14 +1574,149 @@ func (c *ProcessedMessageClient) mutate(ctx context.Context, m *ProcessedMessage
 	}
 }
 
+// ProductClient is a client for the Product schema.
+type ProductClient struct {
+	config
+}
+
+// NewProductClient returns a client for the Product from the given config.
+func NewProductClient(c config) *ProductClient {
+	return &ProductClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `product.Hooks(f(g(h())))`.
+func (c *ProductClient) Use(hooks ...Hook) {
+	c.hooks.Product = append(c.hooks.Product, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `product.Intercept(f(g(h())))`.
+func (c *ProductClient) Intercept(interceptors ...Interceptor) {
+	c.inters.Product = append(c.inters.Product, interceptors...)
+}
+
+// Create returns a builder for creating a Product entity.
+func (c *ProductClient) Create() *ProductCreate {
+	mutation := newProductMutation(c.config, OpCreate)
+	return &ProductCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of Product entities.
+func (c *ProductClient) CreateBulk(builders ...*ProductCreate) *ProductCreateBulk {
+	return &ProductCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *ProductClient) MapCreateBulk(slice any, setFunc func(*ProductCreate, int)) *ProductCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &ProductCreateBulk{err: fmt.Errorf("calling to ProductClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*ProductCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &ProductCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for Product.
+func (c *ProductClient) Update() *ProductUpdate {
+	mutation := newProductMutation(c.config, OpUpdate)
+	return &ProductUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *ProductClient) UpdateOne(_m *Product) *ProductUpdateOne {
+	mutation := newProductMutation(c.config, OpUpdateOne, withProduct(_m))
+	return &ProductUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *ProductClient) UpdateOneID(id int) *ProductUpdateOne {
+	mutation := newProductMutation(c.config, OpUpdateOne, withProductID(id))
+	return &ProductUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for Product.
+func (c *ProductClient) Delete() *ProductDelete {
+	mutation := newProductMutation(c.config, OpDelete)
+	return &ProductDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *ProductClient) DeleteOne(_m *Product) *ProductDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *ProductClient) DeleteOneID(id int) *ProductDeleteOne {
+	builder := c.Delete().Where(product.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &ProductDeleteOne{builder}
+}
+
+// Query returns a query builder for Product.
+func (c *ProductClient) Query() *ProductQuery {
+	return &ProductQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeProduct},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a Product entity by its id.
+func (c *ProductClient) Get(ctx context.Context, id int) (*Product, error) {
+	return c.Query().Where(product.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *ProductClient) GetX(ctx context.Context, id int) *Product {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *ProductClient) Hooks() []Hook {
+	return c.hooks.Product
+}
+
+// Interceptors returns the client interceptors.
+func (c *ProductClient) Interceptors() []Interceptor {
+	return c.inters.Product
+}
+
+func (c *ProductClient) mutate(ctx context.Context, m *ProductMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&ProductCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&ProductUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&ProductUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&ProductDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown Product mutation op: %q", m.Op())
+	}
+}
+
 // hooks and interceptors per client, for fast access.
 type (
 	hooks struct {
-		Admin, AdminGroup, AdminLoginLog, AdminOperationLog, AdminSession, Permission,
-		ProcessedMessage []ent.Hook
+		Admin, AdminGroup, AdminLoginLog, AdminOperationLog, AdminSession,
+		MaintenanceNotice, OutboxEvent, Permission, ProcessedMessage,
+		Product []ent.Hook
 	}
 	inters struct {
-		Admin, AdminGroup, AdminLoginLog, AdminOperationLog, AdminSession, Permission,
-		ProcessedMessage []ent.Interceptor
+		Admin, AdminGroup, AdminLoginLog, AdminOperationLog, AdminSession,
+		MaintenanceNotice, OutboxEvent, Permission, ProcessedMessage,
+		Product []ent.Interceptor
 	}
 )

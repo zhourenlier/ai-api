@@ -31,3 +31,11 @@
 ## ARCH-REF-001 渐进式结构优化
 
 目标为可维护性与完全兼容：统一事务作用域 Provider、集中 Repository 映射、拆分 Worker 消费管线及私有客户端、统一 Admin 路由清单并提取页面状态。现有角色、权限、失败响应、消息处理顺序、PC/Mobile 切换和可见界面均保持原样。不引入运行时依赖、数据库迁移或新业务能力。验收为既有门禁与新增行为矩阵全部通过。
+
+## MULTI-PRODUCT-001 主库与按产品独立分库、失败兜底 Outbox 与单产品维护通知
+
+- **主库与按产品分库**：主库仅保留管理员/RBAC/审计、产品表 `products`、单产品维护通知表 `maintenance_notices`、失败兜底 `outbox_events` 与平台幂等表；每新增一个产品即通过 RabbitMQ 异步创建独立产品数据库 `prod_<product_key>` 并执行公共产品表迁移（首批为 `users` 与 `processed_messages`），支持配置文件 `data.product.overrides` 为特定产品指定独立数据库实例。
+- **后台切换与产品数据隔离**：Admin 顶栏提供产品切换器，切换后通过 `X-Product-Key` 访问对应产品子库的用户数据；API 用户端除健康检查外均强制携带 `X-Product-Key`。
+- **单产品唯一维护通知**：同一 `product_id` 同时最多开启 1 条维护通知；开启后仅拦截该产品的前端 `/api/v1/*` 业务接口并返回 `503 SERVICE_MAINTENANCE`，不影响其他产品与管理后台。
+- **失败兜底 Outbox 与双队列拓扑**：直连发布 RabbitMQ 失败或消费重试投递失败时写入主库 Outbox，由 Worker 自动补发并每周一定时清理超过保留期的已发送记录；队列按 `platform` / `product` 拆分并配备独立直达重试与死信队列。
+- **模块化封装与 AI 规范固化**：全仓库采用高内聚模块化封装，清理历史废弃目录，所有模块具备中文介绍，所有手写函数/方法具备中文职责备注，并固化至 `AGENTS.md` 与 `OPS_DEVELOPMENT_RULES.md`。

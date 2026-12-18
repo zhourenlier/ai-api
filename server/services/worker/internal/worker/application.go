@@ -1,56 +1,276 @@
+// Package worker 负责装配 Worker 进程的全部基础设施资源、双队列消费者、Outbox 补发器与公共串行清理调度器。
 package worker
 
 import (
 	"context"
 	"fmt"
 	"log/slog"
+	"sync"
+	"time"
 
 	"project.com/conf"
 	defaultdata "project.com/data/default"
+	productdata "project.com/data/product"
 	"project.com/pkg/messaging"
 	"project.com/pkg/observability"
+	"project.com/pkg/redisx"
 	"project.com/services/worker/consumer"
+	"project.com/services/worker/consumer/handlers"
+	"project.com/services/worker/purge"
+	"project.com/services/worker/relay"
 )
 
-type Application struct {
-	consumer *consumer.Consumer
-	cleanup  []func()
+// Deps 聚合由 Wire 注入的 Worker 核心依赖，避免手动重复编排资源清理。
+type Deps struct {
+	Config        *conf.Configs
+	Options       Options
+	Logger        *slog.Logger
+	Metrics       *observability.Metrics
+	Products      *defaultdata.ProductProvider
+	Outbox        *defaultdata.OutboxEventProvider
+	Processed     *defaultdata.ProcessedMessageProvider
+	OperationLogs *defaultdata.AdminOperationLogProvider
+	LoginLogs     *defaultdata.AdminLoginLogProvider
+	MessageClient *messaging.Client
+	FailedStore   messaging.FailedMessageStore
+	ProductDBs    *productdata.ProductDBManager
+	RedisCache    *redisx.Cache
+	RedisLocker   *redisx.Locker
 }
 
-func NewApplication(config *conf.Configs, logger *slog.Logger) (*Application, error) {
-	if !config.Worker.Enabled || config.Data.DefaultDatabase().Source == "" || config.RabbitMQ.Source == "" {
+// Application 承载公用队列消费者与可选 Outbox 补发/公共清理任务的统一运行与优雅退出生命周期。
+type Application struct {
+	consumers []*consumer.Consumer
+	relay     *relay.Relay
+	purger    *purge.Scheduler
+	logger    *slog.Logger
+}
+
+// NewApplicationFromDeps 基于 Wire 注入的依赖构建 Worker 应用实例。
+func NewApplicationFromDeps(deps Deps) (*Application, error) {
+	if deps.Config == nil || !deps.Config.Worker.Enabled || deps.Config.Data.DefaultDatabase().Source == "" || deps.Config.RabbitMQ.Source == "" {
 		return nil, fmt.Errorf("worker requires worker.enabled, data.database, and rabbitmq.source")
 	}
-	dataLayer, closeDatabase, err := defaultdata.NewData(config)
+	if err := deps.Config.Data.Product.Validate(true); err != nil {
+		return nil, fmt.Errorf("worker product database config invalid: %w", err)
+	}
+	logger := deps.Logger
+	if logger == nil {
+		logger = slog.Default()
+	}
+	inspectMigratedProducts(deps.Products, deps.Config.Data.Product, logger, deps.Metrics)
+
+	analyticsLoc := deps.Config.Analytics.Location()
+	retryPublisher := messaging.NewPublisher(deps.MessageClient, deps.FailedStore, logger, deps.Metrics).SetPrefix(deps.Config.RabbitMQ.Prefix)
+	registry, err := buildUnifiedRegistry(unifiedRegistryInput{
+		Products:   deps.Products,
+		Manager:    deps.ProductDBs,
+		ProductCfg: deps.Config.Data.Product,
+		Cache:      deps.RedisCache,
+		Locker:     deps.RedisLocker,
+		Location:   analyticsLoc,
+		Logger:     logger,
+	})
 	if err != nil {
 		return nil, err
 	}
-	metrics := observability.NewMetrics()
-	messageClient, closeMessaging, err := messaging.New(config, logger, metrics)
+	queueSpecs, err := ResolveTargetQueues(deps.MessageClient.Topology(), deps.Options.Queue)
 	if err != nil {
-		closeDatabase()
 		return nil, err
 	}
-	repository := defaultdata.NewProcessedMessageProvider(dataLayer)
-	registry, err := consumer.NewRegistry()
-	if err != nil {
-		closeMessaging()
-		closeDatabase()
-		return nil, err
+	consumers := buildQueueConsumers(queueConsumerBuildInput{
+		Specs:               queueSpecs,
+		ConcurrencyOverride: deps.Options.Concurrency,
+		ProcessedRepo:       deps.Processed,
+		MessageClient:       deps.MessageClient,
+		RetryPublisher:      retryPublisher,
+		Registry:            registry,
+		Logger:              logger,
+		Metrics:             deps.Metrics,
+	})
+	runAux := shouldRunAuxiliary(deps.Options)
+	var outboxRelay *relay.Relay
+	var purger *purge.Scheduler
+	if runAux {
+		outboxRelay = relay.NewRelay(deps.Config.Outbox, &outboxRelayStoreAdapter{outbox: deps.Outbox}, deps.MessageClient, logger, deps.Metrics)
+		purger = buildHousekeepingScheduler(deps, analyticsLoc, logger)
 	}
-	logger.Info("worker dependencies ready")
+	logger.Info("worker dependencies ready",
+		"queue_mode", normalizeQueueTarget(deps.Options.Queue),
+		"consumer_count", len(consumers),
+		"auxiliary_enabled", runAux,
+	)
 	return &Application{
-		consumer: consumer.NewConsumer(repository, messageClient, registry, logger, metrics, config.Worker.MaxAttempts),
-		cleanup:  []func(){closeMessaging, closeDatabase},
+		consumers: consumers,
+		relay:     outboxRelay,
+		purger:    purger,
+		logger:    logger,
 	}, nil
 }
 
-func (application *Application) Run(ctx context.Context) error {
-	return application.consumer.Run(ctx)
+// inspectMigratedProducts 在 Worker 启动期自检已建库产品的库位置（仅记录告警，不阻断启动）。
+func inspectMigratedProducts(productProvider *defaultdata.ProductProvider, cfg conf.ProductData, logger *slog.Logger, metrics *observability.Metrics) {
+	migrated, listErr := productProvider.ListMigrated(context.Background())
+	if listErr != nil || len(migrated) == 0 {
+		return
+	}
+	inspectList := make([]productdata.InspectProduct, 0, len(migrated))
+	for _, item := range migrated {
+		inspectList = append(inspectList, productdata.InspectProduct{ID: item.ID, ProductKey: item.ProductKey, DBName: item.DbName})
+	}
+	productdata.InspectDatabaseLocations(context.Background(), cfg, inspectList, logger, metrics)
 }
 
-func (application *Application) Close() {
-	for _, cleanup := range application.cleanup {
-		cleanup()
+// unifiedRegistryInput 封装公用事件注册表构建所需依赖，保持函数参数简洁。
+type unifiedRegistryInput struct {
+	Products   *defaultdata.ProductProvider
+	Manager    *productdata.ProductDBManager
+	ProductCfg conf.ProductData
+	Cache      *redisx.Cache
+	Locker     *redisx.Locker
+	Location   *time.Location
+	Logger     *slog.Logger
+}
+
+// buildUnifiedRegistry 将平台与产品域全部事件处理器注册到单一公用注册表中。
+func buildUnifiedRegistry(input unifiedRegistryInput) (*consumer.Registry, error) {
+	provisioner := productdata.NewProvisioner(input.ProductCfg)
+	platformHandler := handlers.NewProductProvisionHandler(
+		&productStateStoreAdapter{products: input.Products, cache: input.Cache},
+		&provisionerAdapter{inner: provisioner, locker: input.Locker},
+		input.Logger,
+	)
+	userHandler := handlers.NewUserRegisteredHandler(
+		&productUserEventStoreAdapter{products: input.Products, manager: input.Manager},
+		input.Logger,
+	)
+	sourceEventHandler := handlers.NewSourceEventReportedHandler(
+		&productSourceEventStoreAdapter{products: input.Products, manager: input.Manager, cache: input.Cache, logger: input.Logger},
+		input.Location,
+		input.Logger,
+	)
+	return consumer.NewRegistry(platformHandler, userHandler, sourceEventHandler)
+}
+
+// queueConsumerBuildInput 封装公用消费处理器批量构建所需依赖，避免超长参数列表。
+type queueConsumerBuildInput struct {
+	Specs               []messaging.QueueSpec
+	ConcurrencyOverride int
+	ProcessedRepo       consumer.ProcessedMessageRepository
+	MessageClient       *messaging.Client
+	RetryPublisher      consumer.RetryPublisher
+	Registry            *consumer.Registry
+	Logger              *slog.Logger
+	Metrics             *observability.Metrics
+}
+
+// buildQueueConsumers 为解析出的目标队列规格创建公用消费处理器实例集合。
+func buildQueueConsumers(input queueConsumerBuildInput) []*consumer.Consumer {
+	var consumers []*consumer.Consumer
+	for _, spec := range input.Specs {
+		count := spec.Consumers
+		if input.ConcurrencyOverride > 0 {
+			count = input.ConcurrencyOverride
+		}
+		if count <= 0 {
+			count = 1
+		}
+		for i := 0; i < count; i++ {
+			consumers = append(consumers, consumer.NewQueueConsumer(
+				spec,
+				input.ProcessedRepo,
+				input.MessageClient,
+				input.RetryPublisher,
+				input.Registry,
+				input.Logger,
+				input.Metrics,
+			))
+		}
 	}
+	return consumers
+}
+
+// buildHousekeepingScheduler 按 worker.housekeeping 配置装配公共串行清理服务及独立启停的清理任务。
+func buildHousekeepingScheduler(deps Deps, location *time.Location, logger *slog.Logger) *purge.Scheduler {
+	hk := deps.Config.Worker.Housekeeping
+	scheduler := purge.NewHousekeepingScheduler(hk, location, deps.Outbox, logger, deps.Metrics)
+	if hk.Tasks.SourceAnalytics.IsEnabled() {
+		scheduler.AddTask(newProductAnalyticsPurgeTask(
+			deps.Products,
+			deps.ProductDBs,
+			location,
+			hk.Tasks.SourceAnalytics.RetentionDays,
+			hk.BatchSize,
+			logger,
+		))
+	}
+	if hk.Tasks.AdminAuditLogs.IsEnabled() {
+		scheduler.AddTask(newAdminAuditLogPurgeTask(
+			deps.OperationLogs,
+			deps.LoginLogs,
+			location,
+			hk.Tasks.AdminAuditLogs.OperationDays,
+			hk.Tasks.AdminAuditLogs.LoginDays,
+			logger,
+		))
+	}
+	return scheduler
+}
+
+// Run 并发启动目标队列消费者及可选的 Outbox 补发与公共清理调度器，等待全部协程优雅退出。
+func (application *Application) Run(ctx context.Context) error {
+	runCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+
+	errCh := make(chan error, len(application.consumers)+2)
+	var wg sync.WaitGroup
+
+	for _, c := range application.consumers {
+		item := c
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if err := item.Run(runCtx); err != nil && runCtx.Err() == nil {
+				errCh <- err
+				cancel()
+			}
+		}()
+	}
+	if application.relay != nil {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if err := application.relay.Run(runCtx); err != nil && runCtx.Err() == nil {
+				errCh <- err
+				cancel()
+			}
+		}()
+	}
+	if application.purger != nil {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if err := application.purger.Run(runCtx); err != nil && runCtx.Err() == nil {
+				errCh <- err
+				cancel()
+			}
+		}()
+	}
+
+	wg.Wait()
+	close(errCh)
+	for err := range errCh {
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// RunHousekeepingOnce 立即执行一次公共串行清理任务（taskName 为空或 all 表示全部任务），供 -run-once 调用。
+func (application *Application) RunHousekeepingOnce(ctx context.Context, taskName string) (int64, error) {
+	if application.purger == nil {
+		return 0, fmt.Errorf("housekeeping scheduler is not initialized")
+	}
+	return application.purger.PurgeTask(ctx, taskName)
 }

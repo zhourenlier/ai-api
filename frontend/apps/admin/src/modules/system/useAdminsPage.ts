@@ -1,8 +1,12 @@
+/**
+ * 模块说明：管理员管理页组合式状态与增删改查逻辑。
+ */
 import { computed, ref } from 'vue';
 import { ElMessageBox } from 'element-plus';
 import type { AdminClient, Admin, AdminStatus, GroupReference } from '@project/api-client';
 import { ADMIN_ACTION_PERMISSIONS } from '../../navigation/admin-navigation';
 import { useAdminApi } from '../../app/services';
+import { ADMIN_STATUS } from '../../shared/status';
 import { useAdminSessionStore, type AdminSessionStore } from '../auth/session';
 
 interface AdminForm {
@@ -28,7 +32,7 @@ export function useAdminsPage(
   const pageSize = 20;
   const total = ref(0);
   const usernameFilter = ref('');
-  const statusFilter = ref<'' | AdminStatus>('');
+  const statusFilter = ref<AdminStatus | undefined>(undefined);
   const formError = ref('');
   const form = ref<AdminForm>(emptyForm());
 
@@ -41,7 +45,13 @@ export function useAdminsPage(
   const canLoadGroups = computed(() => canCreate.value || canUpdate.value);
 
   function emptyForm(): AdminForm {
-    return { username: '', displayName: '', password: '', status: 'enabled', groupIds: [] };
+    return {
+      username: '',
+      displayName: '',
+      password: '',
+      status: ADMIN_STATUS.ENABLED,
+      groupIds: [],
+    };
   }
 
   async function load() {
@@ -52,7 +62,7 @@ export function useAdminsPage(
         page: page.value,
         pageSize,
         username: usernameFilter.value.trim() || undefined,
-        status: statusFilter.value || undefined,
+        status: statusFilter.value,
       };
       const [adminPage, availableGroups] = await Promise.all([
         api.listAdmins(query),
@@ -83,7 +93,7 @@ export function useAdminsPage(
       username: admin.username,
       displayName: admin.displayName,
       password: '',
-      status: admin.status === 'disabled' ? 'disabled' : 'enabled',
+      status: admin.status === ADMIN_STATUS.DISABLED ? ADMIN_STATUS.DISABLED : ADMIN_STATUS.ENABLED,
       groupIds: [...admin.groupIds],
     };
     formError.value = '';

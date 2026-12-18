@@ -15,8 +15,10 @@ function visit(directory) {
     if (ignored.has(entry)) continue;
     const child = join(directory, entry);
     const childRelative = relative(root, child).replaceAll('\\', '/');
-    const isEntSchema = childRelative === 'server/data/default/ent/schema' || childRelative.startsWith('server/data/default/ent/schema/');
-    if (childRelative.startsWith('server/data/default/ent/') && !isEntSchema) continue;
+    const isDefaultEntSchema = childRelative === 'server/data/default/ent/schema' || childRelative.startsWith('server/data/default/ent/schema/');
+    const isProductEntSchema = childRelative === 'server/data/product/ent/schema' || childRelative.startsWith('server/data/product/ent/schema/');
+    if (childRelative.startsWith('server/data/default/ent/') && !isDefaultEntSchema) continue;
+    if (childRelative.startsWith('server/data/product/ent/') && !isProductEntSchema) continue;
     if (statSync(child).isDirectory()) visit(child);
   }
 }

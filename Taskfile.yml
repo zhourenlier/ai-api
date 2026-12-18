@@ -8,33 +8,45 @@ tasks:
       - node server/tests/validation/check-changelog.mjs
 
   server:check:
-    desc: 校验 Go 格式、静态分析、MySQL Ent 模型
+    desc: 校验 Go 格式、静态分析、PostgreSQL Ent 模型
     dir: server
     cmds:
       - node tests/validation/check-go-format.mjs
       - go vet ./...
       - node tests/validation/check-ent-schema.mjs
-      - node tests/validation/check-mysql-architecture.mjs
+      - node tests/validation/check-postgres-architecture.mjs
       - node tests/validation/check-provider-boundaries.mjs
       - go run ./tests/validation/check-business-comments.go
+      - go run ./tests/validation/check-code-limits.go
       - go run ./tests/validation/check-import-boundaries.go
       - go run ./tests/validation/check-contract.go
       - node tests/validation/check-secrets.mjs
 
   wire:generate:
-    desc: 重新生成 HTTP 服务与管理受控命令的 Wire 注入器
+    desc: 重新生成 API、Admin 与 Worker 服务的 Wire 注入器
     cmds:
-      - go -C server run -mod=mod github.com/google/wire/cmd/wire ./services/api/cmd/server ./services/admin/cmd/server ./services/admin/cmd/bootstrap ./services/admin/cmd/purge-logs
+      - go -C server run -mod=mod github.com/google/wire/cmd/wire ./services/api/cmd/server ./services/admin/cmd/server ./services/worker/cmd/worker
 
   wire:check:
     desc: 校验 Wire 生成文件
     cmds:
       - node server/tests/validation/check-wire.mjs
 
-  ent:generate:
-    desc: 从 Ent schema 重新生成 MySQL 数据访问代码
+  ent:generate:master:
+    desc: 从主库 Ent schema 重新生成 PostgreSQL 数据访问代码
     cmds:
       - go -C server generate ./data/default/ent
+
+  ent:generate:product:
+    desc: 从产品子库 Ent schema 重新生成 PostgreSQL 数据访问代码
+    cmds:
+      - go -C server generate ./data/product/ent
+
+  ent:generate:
+    desc: 同时重新生成主库与产品子库 Ent 数据访问代码
+    cmds:
+      - task: ent:generate:master
+      - task: ent:generate:product
 
   frontend:admin:install:
     desc: 安装 Admin 应用的锁定依赖
@@ -53,6 +65,18 @@ tasks:
     cmds:
       - task: frontend:admin:install
       - task: frontend:web:install
+
+  frontend:admin:dev:
+    desc: 启动 Admin 管理后台本地开发服务
+    dir: frontend/apps/admin
+    cmds:
+      - npm run dev
+
+  frontend:web:dev:
+    desc: 启动 Web 用户端本地开发服务
+    dir: frontend/apps/web
+    cmds:
+      - npm run dev
 
   frontend:admin:check:
     desc: 校验 Admin 应用的格式、Lint、类型、契约、隔离、测试与构建
@@ -81,8 +105,9 @@ tasks:
       - npm run build
 
   frontend:check:
-    desc: 依次汇总两个完全隔离的前端应用检查
+    desc: 依次汇总两个完全隔离的前端应用检查与代码规模门禁
     cmds:
+      - node server/tests/validation/check-frontend-limits.mjs
       - task: frontend:admin:check
       - task: frontend:web:check
 
@@ -97,18 +122,53 @@ tasks:
     cmds:
       - go -C server test ./...
 
-  worker:run:
-    desc: 启动直连 RabbitMQ 消费 Worker（需要外部 MySQL 与 RabbitMQ）
+  api:run:
+    desc: 启动用户端业务 HTTP API（默认 :8000）
     cmds:
-      - go -C server run ./services/worker/cmd/worker
+      - go -C server run ./services/api/cmd/server {{.CLI_ARGS}}
+
+  admin:run:
+    desc: 启动管理后台 HTTP API（默认 :8001）
+    cmds:
+      - go -C server run ./services/admin/cmd/server {{.CLI_ARGS}}
+
+  worker:run:
+    desc: 启动公用 RabbitMQ 消费 Worker（支持 -- -queue=platform|product|all -concurrency=N）
+    cmds:
+      - go -C server run ./services/worker/cmd/worker {{.CLI_ARGS}}
+
+  worker:housekeeping:
+    desc: 手动单次执行公共串行定时清理服务（支持 -- -run-once=housekeeping:outbox_sent 等）
+    cmds:
+      - go -C server run ./services/worker/cmd/worker -run-once=housekeeping {{.CLI_ARGS}}
 
   migration:run:
-    desc: 显式执行 MySQL Ent 迁移
+    desc: 显式执行 PostgreSQL Ent 迁移（支持 -- --scope=master|products|all --product=<key>）
     cmds:
-      - go -C server run ./cmd/migrate
+      - go -C server run ./cmd/migrate {{.CLI_ARGS}}
+
+  seed:run:
+    desc: 幂等同步全量权限目录、默认超级管理员与默认 test 产品（含建库迁移）
+    cmds:
+      - go -C server run ./cmd/seed {{.CLI_ARGS}}
+
+  outbox:stats:
+    desc: 查看主库 Outbox 待发送与死信统计
+    cmds:
+      - go -C server run ./cmd/outbox stats {{.CLI_ARGS}}
+
+  outbox:requeue:
+    desc: 将主库 Outbox 中的 dead 记录重置为 pending 重新补发
+    cmds:
+      - go -C server run ./cmd/outbox requeue {{.CLI_ARGS}}
+
+  outbox:purge:
+    desc: 手动分批清理主库 Outbox 中超过保留期的已发送记录（复用 Worker 公共清理服务）
+    cmds:
+      - go -C server run ./services/worker/cmd/worker -run-once=housekeeping:outbox_sent {{.CLI_ARGS}}
 
   integration:test:
-    desc: 使用显式配置的外部 MySQL、RabbitMQ 与测试管理服务运行集成测试
+    desc: 使用显式配置的外部 PostgreSQL、RabbitMQ 与测试管理服务运行集成测试
     cmds:
       - go -C server test -tags=integration ./tests/integration/...
 

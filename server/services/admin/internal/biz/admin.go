@@ -20,7 +20,10 @@ func NewAdminUsecase(admins repository.AdminRepository, groups repository.AdminG
 }
 
 // List 按筛选条件查询未逻辑删除的管理员。
-func (u *AdminUsecase) List(ctx context.Context, username, status string, page Page) ([]model.Admin, int, error) {
+func (u *AdminUsecase) List(ctx context.Context, username string, status *int, page Page) ([]model.Admin, int, error) {
+	if status != nil && !model.IsValidAdminStatus(*status) {
+		return nil, 0, model.NewError(model.ErrorInvalid, "INVALID_STATUS", "管理员状态筛选值无效")
+	}
 	return u.admins.List(ctx, username, status, page)
 }
 

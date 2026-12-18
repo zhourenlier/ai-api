@@ -21,8 +21,17 @@ type AdminOperationLog func(*sql.Selector)
 // AdminSession is the predicate function for adminsession builders.
 type AdminSession func(*sql.Selector)
 
+// MaintenanceNotice is the predicate function for maintenancenotice builders.
+type MaintenanceNotice func(*sql.Selector)
+
+// OutboxEvent is the predicate function for outboxevent builders.
+type OutboxEvent func(*sql.Selector)
+
 // Permission is the predicate function for permission builders.
 type Permission func(*sql.Selector)
 
 // ProcessedMessage is the predicate function for processedmessage builders.
 type ProcessedMessage func(*sql.Selector)
+
+// Product is the predicate function for product builders.
+type Product func(*sql.Selector)

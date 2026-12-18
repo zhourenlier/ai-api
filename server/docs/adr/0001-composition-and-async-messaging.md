@@ -2,7 +2,9 @@
 
 ## 状态
 
-Accepted
+Superseded（部分被 ADR 0002 / ADR 0003 及 PostgreSQL 切换替代；Wire 组合根与消费后幂等原则继续有效）
+
+> 修订说明：关系数据库已由 MySQL 8.0 统一演进为 PostgreSQL（见 ADR 0002 与 `OPS_DEVELOPMENT_RULES.md`）；消息发布失败兜底与双队列直达重试拓扑已由 ADR 0003 修订并落地。以下保留原始决策记录以供追溯。
 
 ## 决策
 

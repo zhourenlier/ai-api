@@ -100,13 +100,19 @@ func parseRoutes(path string) ([]route, error) {
 			return true
 		}
 		pathValue, _ := strconv.Unquote(literal.Value)
-		protected := receiver.Name == "authenticated"
+		protected := receiver.Name == "authenticated" || receiver.Name == "productScoped"
 		if receiver.Name == "base" || protected {
 			pathValue = "/admin/v1" + pathValue
+		} else if receiver.Name == "apiV1" {
+			pathValue = "/api/v1" + pathValue
 		}
 		pathValue = strings.ReplaceAll(pathValue, ":id", "{id}")
 		permission := ""
 		for _, argument := range call.Args[1:] {
+			if ident, ok := argument.(*ast.Ident); ok && ident.Name == "requireAuth" {
+				protected = true
+				continue
+			}
 			middleware, ok := argument.(*ast.CallExpr)
 			if !ok {
 				continue
@@ -156,8 +162,15 @@ func compare(routes []route, contract document) []string {
 		if route.Protected != (len(operation.Security) > 0) {
 			violations = append(violations, key+" security 与认证边界不一致")
 		}
-		if value, ok := operation.Responses["200"]; !ok || !hasSchema(value) {
-			violations = append(violations, key+" 缺少 200 响应 Schema")
+		hasSuccess := false
+		for _, code := range []string{"200", "201", "202"} {
+			if value, ok := operation.Responses[code]; ok && hasSchema(value) {
+				hasSuccess = true
+				break
+			}
+		}
+		if !hasSuccess {
+			violations = append(violations, key+" 缺少 200/201/202 成功响应 Schema")
 		}
 		if route.Protected {
 			if value, ok := operation.Responses["401"]; !ok || !hasSchema(value) {

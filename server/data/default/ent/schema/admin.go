@@ -4,9 +4,11 @@ import (
 	"time"
 
 	"entgo.io/ent"
+	"entgo.io/ent/dialect"
 	"entgo.io/ent/schema/edge"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
+	sharedmodel "project.com/model"
 )
 
 // Admin is an operator account for the administration service.
@@ -17,7 +19,9 @@ func (Admin) Fields() []ent.Field {
 		field.String("username").NotEmpty().Unique().Immutable(),
 		field.String("display_name").NotEmpty(),
 		field.String("password_hash").NotEmpty().Sensitive(),
-		field.String("status").Default("enabled"),
+		field.Int("status").Default(sharedmodel.AdminStatusEnabled).SchemaType(map[string]string{
+			dialect.Postgres: "smallint",
+		}),
 		field.Bool("is_root").Default(false),
 		field.Int("token_version").Default(1),
 		field.Time("deleted_at").Optional().Nillable(),

@@ -30,7 +30,7 @@ type adminResponse struct {
 	ID          int                      `json:"id"`
 	Username    string                   `json:"username"`
 	DisplayName string                   `json:"displayName"`
-	Status      string                   `json:"status"`
+	Status      int                      `json:"status"`
 	IsRoot      bool                     `json:"isRoot"`
 	GroupIDs    []int                    `json:"groupIds"`
 	Groups      []groupReferenceResponse `json:"groups"`
@@ -106,6 +106,7 @@ func writeError(ctx *gin.Context, err error) {
 		model.ErrorNotFound:        http.StatusNotFound,
 		model.ErrorConflict:        http.StatusConflict,
 		model.ErrorInternal:        http.StatusInternalServerError,
+		model.ErrorUnavailable:     http.StatusServiceUnavailable,
 	}[typed.Kind]
 	if status == 0 {
 		status = http.StatusInternalServerError

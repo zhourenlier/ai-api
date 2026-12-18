@@ -1,5 +1,8 @@
+/**
+ * 模块说明：用户端 Web 私有 API Client 传输层，统一注入 X-Request-ID、X-Product-Key 并识别 503 维护态响应。
+ */
 import { ApiError } from './errors';
-import type { PublicClientOptions, PublicRequestOptions } from './types';
+import type { MaintenanceBannerInfo, PublicClientOptions, PublicRequestOptions } from './types';
 
 interface ApiEnvelope {
   code: string;
@@ -10,6 +13,7 @@ interface ApiEnvelope {
 
 const successCode = 'OK';
 
+/** 创建用户端 HTTP 传输函数，自动注入产品标识并在收到 503 SERVICE_MAINTENANCE 时通知上层维护态。 */
 export function createPublicTransport(options: PublicClientOptions) {
   const baseUrl = trimTrailingSlash(options.baseUrl);
   const fetcher = options.fetcher ?? globalThis.fetch;
@@ -28,15 +32,37 @@ export function createPublicTransport(options: PublicClientOptions) {
     requestOptions: PublicRequestOptions = {},
   ): Promise<T> {
     const clientRequestId = createRequestId();
-    let response: Response;
+    const headers: Record<string, string> = {
+      Accept: 'application/json',
+      'X-Request-ID': clientRequestId,
+    };
+    if (requestOptions.body !== undefined) {
+      headers['Content-Type'] = 'application/json';
+    }
+    if (requestOptions.productScoped && options.productKey) {
+      headers['X-Product-Key'] = options.productKey;
+    }
+    if (requestOptions.productScoped) {
+      const deviceCode = options.getDeviceCode?.()?.trim();
+      if (deviceCode) {
+        headers['X-Device-Code'] = deviceCode;
+      }
+      const deviceOs = options.getDeviceOs?.()?.trim() || detectDeviceOs();
+      if (deviceOs) {
+        headers['X-Device-Os'] = deviceOs;
+      }
+      const token = options.getAccessToken?.()?.trim();
+      if (token) {
+        headers.Authorization = `Bearer ${token}`;
+      }
+    }
 
+    let response: Response;
     try {
       response = await fetcher(`${baseUrl}${path}`, {
-        headers: {
-          Accept: 'application/json',
-          'X-Request-ID': clientRequestId,
-        },
-        method: 'GET',
+        headers,
+        method: requestOptions.method ?? 'GET',
+        body: requestOptions.body === undefined ? undefined : JSON.stringify(requestOptions.body),
         signal: requestOptions.signal,
       });
     } catch (cause) {
@@ -53,6 +79,7 @@ export function createPublicTransport(options: PublicClientOptions) {
     const body = await parseResponse(response, clientRequestId);
 
     if (!response.ok) {
+      notifyMaintenanceIfNeeded(response.status, body, options.onMaintenance);
       throw toHttpError(response.status, body, clientRequestId);
     }
 
@@ -82,22 +109,75 @@ export function createPublicTransport(options: PublicClientOptions) {
   return request;
 }
 
+/** 识别 503 SERVICE_MAINTENANCE 响应并解析维护公告详情回调给前端展示。 */
+function notifyMaintenanceIfNeeded(
+  status: number,
+  body: unknown,
+  onMaintenance?: (info: MaintenanceBannerInfo) => void,
+) {
+  if (
+    !onMaintenance ||
+    status !== 503 ||
+    !isApiEnvelope(body) ||
+    body.code !== 'SERVICE_MAINTENANCE'
+  ) {
+    return;
+  }
+  const detail =
+    body.data && typeof body.data === 'object' ? (body.data as Partial<MaintenanceBannerInfo>) : {};
+  onMaintenance({
+    title: typeof detail.title === 'string' && detail.title ? detail.title : '系统维护中',
+    content: typeof detail.content === 'string' && detail.content ? detail.content : body.message,
+    startAt: typeof detail.startAt === 'string' ? detail.startAt : null,
+    endAt: typeof detail.endAt === 'string' ? detail.endAt : null,
+  });
+}
+
+/** 根据浏览器 User-Agent 推断客户端操作系统平台，无法识别时回退为 web。 */
+function detectDeviceOs(): string {
+  const ua =
+    typeof globalThis.navigator?.userAgent === 'string' ? globalThis.navigator.userAgent : '';
+  if (!ua) {
+    return 'web';
+  }
+  const lower = ua.toLowerCase();
+  if (lower.includes('harmonyos') || lower.includes('openharmony')) {
+    return 'harmony';
+  }
+  if (lower.includes('android')) {
+    return 'android';
+  }
+  if (lower.includes('iphone') || lower.includes('ipad') || lower.includes('ipod')) {
+    return 'ios';
+  }
+  if (lower.includes('windows')) {
+    return 'windows';
+  }
+  if (lower.includes('mac os x') || lower.includes('macintosh')) {
+    return 'macos';
+  }
+  return 'web';
+}
+
+/** 去除基础地址尾部多余斜杠。 */
 function trimTrailingSlash(value: string): string {
   return value.trim().replace(/\/+$/, '');
 }
 
+/** 生成默认客户端请求追踪 ID。 */
 function defaultRequestId(): string {
   if (typeof globalThis.crypto?.randomUUID === 'function') {
     return globalThis.crypto.randomUUID();
   }
-
   return `web-${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
 
+/** 判断异常是否为主动取消请求触发的 AbortError。 */
 function isAbortError(cause: unknown): boolean {
   return cause instanceof DOMException ? cause.name === 'AbortError' : false;
 }
 
+/** 解析 JSON 响应体，非 JSON 时抛出统一的 NON_JSON_RESPONSE 错误。 */
 async function parseResponse(response: Response, requestId: string): Promise<unknown> {
   try {
     return await response.json();
@@ -113,11 +193,11 @@ async function parseResponse(response: Response, requestId: string): Promise<unk
   }
 }
 
+/** 校验响应体是否满足系统统一信封结构。 */
 function isApiEnvelope(value: unknown): value is ApiEnvelope {
   if (!value || typeof value !== 'object') {
     return false;
   }
-
   const envelope = value as Partial<ApiEnvelope>;
   return (
     typeof envelope.code === 'string' &&
@@ -127,6 +207,7 @@ function isApiEnvelope(value: unknown): value is ApiEnvelope {
   );
 }
 
+/** 将 HTTP 非 2xx 响应转换为统一的 ApiError 实例。 */
 function toHttpError(status: number, body: unknown, fallbackRequestId: string): ApiError {
   const envelope = isApiEnvelope(body) ? body : undefined;
   const kind =

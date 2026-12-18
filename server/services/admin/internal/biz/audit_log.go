@@ -34,11 +34,49 @@ func (u *AuditLogUsecase) ListLogins(ctx context.Context, username, result strin
 	return u.audit.ListLogins(ctx, username, result, page)
 }
 
+// AuditRecordInput 描述单次管理端关键写操作的审计记录入参。
+type AuditRecordInput struct {
+	Principal  Principal
+	Permission string
+	Action     string
+	TargetType string
+	TargetID   string
+	Result     string
+	ErrorCode  string
+	Change     string
+	Duration   time.Duration
+	Meta       RequestMeta
+}
+
 // Record 写入脱敏审计记录；失败只记录结构化错误，不改变已确定的业务响应。
-func (u *AuditLogUsecase) Record(ctx context.Context, principal Principal, permission, action, targetType, targetID, result, errorCode, change string, duration time.Duration, meta RequestMeta) {
-	adminID := principal.AdminID
-	err := u.audit.CreateOperation(ctx, model.OperationLogInput{AdminID: &adminID, ActorUsername: principal.Username, PermissionCode: permission, Action: action, TargetType: targetType, TargetID: targetID, RequestID: meta.RequestID, IP: meta.IP, UserAgent: meta.UserAgent, Result: result, ErrorCode: errorCode, ChangeSummary: change, DurationMS: duration.Milliseconds()})
+func (u *AuditLogUsecase) Record(ctx context.Context, input AuditRecordInput) {
+	adminID := input.Principal.AdminID
+	err := u.audit.CreateOperation(ctx, model.OperationLogInput{
+		AdminID:        &adminID,
+		ActorUsername:  input.Principal.Username,
+		PermissionCode: input.Permission,
+		Action:         input.Action,
+		TargetType:     input.TargetType,
+		TargetID:       input.TargetID,
+		RequestID:      input.Meta.RequestID,
+		IP:             input.Meta.IP,
+		UserAgent:      input.Meta.UserAgent,
+		Result:         input.Result,
+		ErrorCode:      input.ErrorCode,
+		ChangeSummary:  input.Change,
+		DurationMS:     input.Duration.Milliseconds(),
+	})
 	if err != nil {
-		u.logger.Error("admin audit persistence failed", "request_id", meta.RequestID, "admin_id", principal.AdminID, "permission", permission, "action", action, "target_type", targetType, "target_id", targetID, "result", result, "code", errorCode, "error", err)
+		u.logger.Error("admin audit persistence failed",
+			"request_id", input.Meta.RequestID,
+			"admin_id", input.Principal.AdminID,
+			"permission", input.Permission,
+			"action", input.Action,
+			"target_type", input.TargetType,
+			"target_id", input.TargetID,
+			"result", input.Result,
+			"code", input.ErrorCode,
+			"error", err,
+		)
 	}
 }

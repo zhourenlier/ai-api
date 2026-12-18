@@ -5,8 +5,7 @@ const root = process.cwd();
 const services = [
   ['api', 'cmd/server'],
   ['admin', 'cmd/server'],
-  ['admin', 'cmd/bootstrap'],
-  ['admin', 'cmd/purge-logs'],
+  ['worker', 'cmd/worker'],
 ];
 const missing = [];
 for (const [service, command] of services) {

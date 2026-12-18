@@ -11,28 +11,83 @@ admin:
     port: 8001
     mode: debug
 data:
+  # 统一数据库前缀：主库为 <db_prefix>master（如 project_master），子产品库为 <db_prefix><product_key>（如 project_test）
+  db_prefix: project_
   database:
-    driver: mysql
-    source: user:password@tcp(127.0.0.1:3306)/project?charset=utf8mb4&parseTime=True&loc=Local
+    driver: postgres
+    source: postgres://postgres:password@127.0.0.1:5432/{db}?sslmode=disable
+  product:
+    provision_timeout: 5m
+    max_cached_pools: 50
+    default:
+      source_template: postgres://postgres:password@127.0.0.1:5432/{db}?sslmode=disable
+      # 建库与 DDL 高权限账号，仅配置给 worker 与 migrate，admin/api 可留空（连接维护库 postgres）
+      provision_source: postgres://postgres:password@127.0.0.1:5432/postgres?sslmode=disable
+      max_open_conns: 10
+      max_idle_conns: 2
+      conn_max_idle_time: 5m
+      conn_max_lifetime: 30m
+    # 可选：按 product_key 为单个产品指定独立数据库实例，未填写的连接池参数继承 default
+    overrides: {}
   redis:
     addr: 127.0.0.1:6379
     password: ""
-    prefix: project_
+    prefix: project
     db: 0
     read_timeout: 200ms
     write_timeout: 200ms
 rabbitmq:
   source: amqp://guest:guest@127.0.0.1:5672/
-  prefix: project_
+  prefix: project
+  delayed_exchange_enabled: false
+  queues:
+    platform:
+      qos: 1
+      consumers: 1
+      retry_ttl: 60s
+      max_attempts: 10
+    product:
+      qos: 10
+      consumers: 4
+      retry_ttl: 30s
+      max_attempts: 5
+outbox:
+  relay_enabled: true
+  poll_interval: 2s
+  batch_size: 100
+  max_attempts: 20
+  purge:
+    enabled: true
+    weekday: 1
+    time: "03:00"
+    retention_days: 7
+    batch_size: 1000
 jwt_auth:
   key: replace-in-deployment
   expire_timeout: 24h
 worker:
   enabled: false
   max_attempts: 3
+  housekeeping:
+    enabled: true
+    daily: true
+    weekday: 1
+    time: "03:00"
+    batch_size: 1000
+    tasks:
+      outbox_sent:
+        enabled: true
+        retention_days: 7
+      source_analytics:
+        enabled: true
+        retention_days: 90
+      admin_audit_logs:
+        enabled: true
+        operation_days: 365
+        login_days: 180
+analytics:
+  timezone: Asia/Shanghai
+  event_delays:
+    online: 60s
 other:
   allow_origins: ["http://localhost:5173", "http://localhost:5174"]
-upload:
-  local_dir: uploads
-  base_url: /uploads
-  max_mb: 10

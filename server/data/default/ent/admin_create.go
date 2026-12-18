@@ -41,13 +41,13 @@ func (_c *AdminCreate) SetPasswordHash(v string) *AdminCreate {
 }
 
 // SetStatus sets the "status" field.
-func (_c *AdminCreate) SetStatus(v string) *AdminCreate {
+func (_c *AdminCreate) SetStatus(v int) *AdminCreate {
 	_c.mutation.SetStatus(v)
 	return _c
 }
 
 // SetNillableStatus sets the "status" field if the given value is not nil.
-func (_c *AdminCreate) SetNillableStatus(v *string) *AdminCreate {
+func (_c *AdminCreate) SetNillableStatus(v *int) *AdminCreate {
 	if v != nil {
 		_c.SetStatus(*v)
 	}
@@ -291,7 +291,7 @@ func (_c *AdminCreate) createSpec() (*Admin, *sqlgraph.CreateSpec) {
 		_node.PasswordHash = value
 	}
 	if value, ok := _c.mutation.Status(); ok {
-		_spec.SetField(admin.FieldStatus, field.TypeString, value)
+		_spec.SetField(admin.FieldStatus, field.TypeInt, value)
 		_node.Status = value
 	}
 	if value, ok := _c.mutation.IsRoot(); ok {

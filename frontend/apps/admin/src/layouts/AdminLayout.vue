@@ -1,21 +1,33 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, inject, onMounted, ref } from 'vue';
 import { Expand, Fold } from '@element-plus/icons-vue';
 import { useRoute, useRouter } from 'vue-router';
+import { ADMIN_API_KEY } from '../app/services';
 import {
   ADMIN_ACCOUNT_ICON,
   ADMIN_NAVIGATION_GROUPS,
   visibleAdminNavigation,
 } from '../navigation/admin-navigation';
 import { useAdminSessionStore } from '../modules/auth/session';
+import { useAdminProductStore } from '../modules/product/product-store';
 
 defineProps<{ title: string }>();
 
 const route = useRoute();
 const router = useRouter();
+const api = inject(ADMIN_API_KEY, null);
 const session = useAdminSessionStore();
+const productStore = useAdminProductStore();
 const collapsed = ref(false);
 const navigation = computed(() => visibleAdminNavigation(session.permissions));
+
+onMounted(() => {
+  if (api && !productStore.loaded && session.principal) {
+    void productStore.loadOptions(api).catch(() => {
+      // 顶栏产品列表加载失败不阻塞后台页面渲染，用户可在产品管理页重试。
+    });
+  }
+});
 
 function itemsFor(group: (typeof ADMIN_NAVIGATION_GROUPS)[number]) {
   return navigation.value.filter((item) => item.group === group);
@@ -32,6 +44,7 @@ async function handleAccount(command: string) {
   } catch {
     // 登出请求失败也必须清理本地会话，避免保留已不可信的访问状态。
   }
+  productStore.reset();
   await router.replace('/login');
 }
 </script>
@@ -68,17 +81,34 @@ async function handleAccount(command: string) {
           <el-breadcrumb-item>后台管理</el-breadcrumb-item>
           <el-breadcrumb-item>{{ title }}</el-breadcrumb-item>
         </el-breadcrumb>
-        <el-dropdown @command="handleAccount">
-          <button class="account" type="button">
-            <el-icon><component :is="ADMIN_ACCOUNT_ICON" /></el-icon>
-            <span>{{ session.principal?.displayName ?? '管理员' }}</span>
-          </button>
-          <template #dropdown>
-            <el-dropdown-menu>
-              <el-dropdown-item command="logout">退出登录</el-dropdown-item>
-            </el-dropdown-menu>
-          </template>
-        </el-dropdown>
+        <div class="topbar-right">
+          <el-select
+            v-if="productStore.options.length"
+            :model-value="productStore.currentProductKey"
+            size="small"
+            placeholder="切换产品"
+            style="width: 180px"
+            @change="(value: string) => productStore.selectProduct(value)"
+          >
+            <el-option
+              v-for="item in productStore.options"
+              :key="item.productKey"
+              :label="`${item.name} (${item.productKey})`"
+              :value="item.productKey"
+            />
+          </el-select>
+          <el-dropdown @command="handleAccount">
+            <button class="account" type="button">
+              <el-icon><component :is="ADMIN_ACCOUNT_ICON" /></el-icon>
+              <span>{{ session.principal?.displayName ?? '管理员' }}</span>
+            </button>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item command="logout">退出登录</el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
+        </div>
       </el-header>
       <el-main class="page-content">
         <slot />
@@ -186,6 +216,12 @@ async function handleAccount(command: string) {
   padding: 0 28px;
   border-bottom: 1px solid #e7ecf3;
   background: #ffffff;
+}
+
+.topbar-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 16px;
 }
 
 .account {

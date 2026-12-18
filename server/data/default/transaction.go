@@ -2,24 +2,27 @@ package data
 
 import "context"
 
-// TransactionProviders groups table providers that share one Data client.
-// It keeps cross-table operations bound to the same transaction-scoped Ent client.
+// TransactionProviders 聚合绑定在同一主库事务上的表级 Provider，防止跨表操作混用事务外连接。
 type TransactionProviders struct {
-	Admins        *AdminProvider
-	Groups        *AdminGroupProvider
-	Permissions   *PermissionProvider
-	OperationLogs *AdminOperationLogProvider
-	LoginLogs     *AdminLoginLogProvider
+	Admins             *AdminProvider
+	Groups             *AdminGroupProvider
+	Permissions        *PermissionProvider
+	OperationLogs      *AdminOperationLogProvider
+	LoginLogs          *AdminLoginLogProvider
+	Products           *ProductProvider
+	MaintenanceNotices *MaintenanceNoticeProvider
 }
 
 // newTransactionProviders 将表级 Provider 绑定到同一事务，禁止使用事务外 Data。
 func newTransactionProviders(dataLayer *Data) *TransactionProviders {
 	return &TransactionProviders{
-		Admins:        NewAdminProvider(dataLayer),
-		Groups:        NewAdminGroupProvider(dataLayer),
-		Permissions:   NewPermissionProvider(dataLayer),
-		OperationLogs: NewAdminOperationLogProvider(dataLayer),
-		LoginLogs:     NewAdminLoginLogProvider(dataLayer),
+		Admins:             NewAdminProvider(dataLayer),
+		Groups:             NewAdminGroupProvider(dataLayer),
+		Permissions:        NewPermissionProvider(dataLayer),
+		OperationLogs:      NewAdminOperationLogProvider(dataLayer),
+		LoginLogs:          NewAdminLoginLogProvider(dataLayer),
+		Products:           NewProductProvider(dataLayer),
+		MaintenanceNotices: NewMaintenanceNoticeProvider(dataLayer),
 	}
 }
 

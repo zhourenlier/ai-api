@@ -7,7 +7,8 @@ import (
 	"project.com/services/admin/model"
 )
 
-var PermissionCatalog = []PermissionInput{{Code: "system.admin.read", Name: "查看管理员", Module: "系统管理"}, {Code: "system.admin.create", Name: "创建管理员", Module: "系统管理"}, {Code: "system.admin.update", Name: "编辑管理员", Module: "系统管理"}, {Code: "system.admin.delete", Name: "删除管理员", Module: "系统管理"}, {Code: "system.admin-group.read", Name: "查看管理员组", Module: "系统管理"}, {Code: "system.admin-group.create", Name: "创建管理员组", Module: "系统管理"}, {Code: "system.admin-group.update", Name: "编辑管理员组", Module: "系统管理"}, {Code: "system.admin-group.delete", Name: "删除管理员组", Module: "系统管理"}, {Code: "system.permission.read", Name: "查看权限目录", Module: "系统管理"}, {Code: "system.audit-log.read", Name: "查看审计日志", Module: "系统管理"}}
+// PermissionCatalog 复用领域模型层唯一权限目录，避免业务用例与种子迁移脚本漂移。
+var PermissionCatalog = model.PermissionCatalog
 
 type PermissionUsecase struct {
 	permissions repository.PermissionRepository

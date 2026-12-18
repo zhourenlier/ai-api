@@ -1,6 +1,7 @@
 package v1
 
 import (
+	"net/http"
 	"strconv"
 
 	"github.com/gin-gonic/gin"
@@ -17,14 +18,19 @@ type adminRequest struct {
 	Username    string `json:"username"`
 	DisplayName string `json:"displayName"`
 	Password    string `json:"password"`
-	Status      string `json:"status"`
+	Status      int    `json:"status"`
 	GroupIDs    []int  `json:"groupIds"`
 }
 
 // List 绑定筛选参数并返回管理员分页列表。
 func (s *AdminServer) List(ctx *gin.Context) {
+	statusFilter, err := parseOptionalNonNegativeInt(ctx.Query("status"))
+	if err != nil {
+		httpx.Failure(ctx, http.StatusBadRequest, "INVALID_STATUS", "管理员状态筛选值必须为非负整数")
+		return
+	}
 	current := page(ctx)
-	items, total, err := s.admins.List(ctx.Request.Context(), ctx.Query("username"), ctx.Query("status"), current)
+	items, total, err := s.admins.List(ctx.Request.Context(), ctx.Query("username"), statusFilter, current)
 	if err != nil {
 		writeError(ctx, err)
 		return

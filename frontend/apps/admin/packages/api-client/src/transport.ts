@@ -36,6 +36,10 @@ export function createAdminTransport(options: CreateAdminClientOptions) {
       const token = options.getAccessToken?.();
       if (token) headers.set('Authorization', `Bearer ${token}`);
     }
+    if (requestOptions.productScoped) {
+      const productKey = options.getProductKey?.();
+      if (productKey) headers.set('X-Product-Key', productKey);
+    }
 
     let response: Response;
     try {

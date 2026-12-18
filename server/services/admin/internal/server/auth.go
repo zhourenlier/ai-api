@@ -1,6 +1,7 @@
 package server
 
 import (
+	"log/slog"
 	"net/http"
 	"strings"
 	"time"
@@ -11,22 +12,50 @@ import (
 	"project.com/services/admin/model"
 )
 
-// AuthMiddleware translates the admin AuthUsecase into service-specific Gin middleware.
+// AuthMiddleware 将管理端认证、单路由权限授权与写操作遥测适配为 Gin 中间件。
 type AuthMiddleware struct {
-	auth  *biz.AuthUsecase
-	audit *biz.AuditLogUsecase
+	auth   *biz.AuthUsecase
+	audit  *biz.AuditLogUsecase
+	logger *slog.Logger
 }
 
-// NewAuthMiddleware 创建管理端认证与授权中间件适配器。
-func NewAuthMiddleware(auth *biz.AuthUsecase, audit *biz.AuditLogUsecase) *AuthMiddleware {
-	return &AuthMiddleware{auth: auth, audit: audit}
+// NewAuthMiddleware 创建管理端认证、授权与写操作遥测中间件适配器。
+func NewAuthMiddleware(auth *biz.AuthUsecase, audit *biz.AuditLogUsecase, logger *slog.Logger) *AuthMiddleware {
+	if logger == nil {
+		logger = slog.Default()
+	}
+	return &AuthMiddleware{auth: auth, audit: audit, logger: logger}
 }
 
-// Authenticate 验证 Bearer 凭据和会话，并将认证主体写入下游上下文。
+// WriteTelemetry 记录管理端传输层写操作遥测日志，显式排除只读请求与只读聚合查询 /admin/v1/batch/query。
+func (m *AuthMiddleware) WriteTelemetry() gin.HandlerFunc {
+	return func(ctx *gin.Context) {
+		ctx.Next()
+		method := ctx.Request.Method
+		if method == http.MethodGet || method == http.MethodHead || method == http.MethodOptions {
+			return
+		}
+		if ctx.FullPath() == "/admin/v1/batch/query" {
+			return
+		}
+		requestID, _ := ctx.Get(httpx.RequestIDKey)
+		m.logger.Info("admin audit event", "request_id", requestID, "action", ctx.FullPath(), "status", ctx.Writer.Status())
+	}
+}
+
+// Authenticate 验证 Bearer 凭据和会话并将认证主体写入下游上下文；聚合查询子请求直接复用外层已验主体避免重复查库。
 func (m *AuthMiddleware) Authenticate() gin.HandlerFunc {
 	return func(ctx *gin.Context) {
-		token := strings.TrimPrefix(ctx.GetHeader("Authorization"), "Bearer ")
-		if token == "" || token == ctx.GetHeader("Authorization") {
+		authHeader := ctx.GetHeader("Authorization")
+		if cached, ok := httpx.VerifiedPrincipal(ctx.Request.Context(), authHeader); ok {
+			if principal, valid := cached.(model.Principal); valid {
+				ctx.Set(model.PrincipalContextKey, principal)
+				ctx.Next()
+				return
+			}
+		}
+		token := strings.TrimPrefix(authHeader, "Bearer ")
+		if token == "" || token == authHeader {
 			httpx.Failure(ctx, http.StatusUnauthorized, "UNAUTHORIZED", "缺少登录凭据")
 			ctx.Abort()
 			return
@@ -87,7 +116,18 @@ func (m *AuthMiddleware) Audit(permission, action, targetType string) gin.Handle
 		requestIDValue, _ := ctx.Get(httpx.RequestIDKey)
 		requestID, _ := requestIDValue.(string)
 		meta := model.RequestMeta{RequestID: requestID, IP: ctx.ClientIP(), UserAgent: ctx.GetHeader("User-Agent")}
-		m.audit.Record(ctx.Request.Context(), principal, permission, action, targetType, targetID, result, code, action, time.Since(started), meta)
+		m.audit.Record(ctx.Request.Context(), biz.AuditRecordInput{
+			Principal:  principal,
+			Permission: permission,
+			Action:     action,
+			TargetType: targetType,
+			TargetID:   targetID,
+			Result:     result,
+			ErrorCode:  code,
+			Change:     action,
+			Duration:   time.Since(started),
+			Meta:       meta,
+		})
 	}
 }
 

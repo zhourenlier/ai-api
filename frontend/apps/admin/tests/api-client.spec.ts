@@ -136,10 +136,10 @@ describe('Admin private API client', () => {
       createRequestId: () => 'client-request',
     });
 
-    await client.listAdmins({ page: 2, pageSize: 50, status: 'enabled', username: '' });
+    await client.listAdmins({ page: 2, pageSize: 50, status: 1, username: '' });
 
     expect(fetcher.mock.calls[0]?.[0]).toBe(
-      'http://localhost:8001/admin/v1/admins?page=2&pageSize=50&status=enabled',
+      'http://localhost:8001/admin/v1/admins?page=2&pageSize=50&status=1',
     );
   });
 
