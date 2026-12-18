@@ -7,7 +7,7 @@
 ## 目标
 
 - Admin 仅兼容 PC，使用 Element Plus 构建登录、后台壳层、权限菜单和 ADMIN-001 页面；视口小于 1024px 时显示不支持终端状态，不提供移动菜单。
-- Web 仅交付业务前端架构、首页壳层和异常状态，不新增业务接口。每条业务路由必须同时提供 PC 与 Mobile 页面；两套页面只共享 Web 应用内部的路由、状态、领域逻辑和私有 API Client。
+- Web 定位为**仅限本地开发与测试环境访问的多子产品通用联调沙盒**（生产构建默认根级拦截），兼容所有已就绪子产品：默认连接 `test`，URL 只要接收一次合法 `?product_key=<key>` 即持久化写入浏览器 `localStorage` 供后续所有页面直接使用，并支持无刷新切换子产品（按产品隔离登录 Token 与 `503` 维护态）；每条路由继续同时交付 PC 与 Mobile 页面。
 - Admin 与 Web 只共同依赖仓库级治理规则和唯一 OpenAPI 契约。`Taskfile.yml`、CI、全局文档及 `server/third_party/openapi/openapi.yaml` 不属于可供应用导入的共享资源。
 - 两个 API 服务继续分别使用默认端口 8000 与 8001，OpenAPI 继续管理全部前后端调用契约。
 

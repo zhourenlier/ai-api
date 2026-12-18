@@ -5,7 +5,7 @@
 前端固定为两个独立 Vue 3 应用：
 
 - Admin：仅兼容 PC，使用 Element Plus 构建本地管理员登录、后台首页、基础菜单及 ADMIN-001 的管理员、管理员组/API 权限、操作日志和登录日志页面。
-- Web：区分 PC 与 Mobile，本期只交付项目架构、首页壳层和异常状态。以后新增或改造任一业务功能时，必须在同一变更中同步交付 PC 页面、Mobile 页面、自适应布局和两端测试。
+- Web：定位为**仅限 dev/test 环境访问的多子产品通用开发联调沙盒**（生产构建默认在根组件拦截，测试环境可用 `npm run build:test` 或 `VITE_ENABLE_DEV_WEB=true` 放行）。默认连接 `test` 产品，URL 只要接收一次合法 `?product_key=<key>` 即写入浏览器 `localStorage` 持久化缓存供后续不同页面直接使用，并在顶栏与 503 维护态提供无刷新切换子产品能力（按产品隔离登录 Token）；区分 PC 与 Mobile，每条路由同步交付 PC 页面、Mobile 页面、自适应布局和两端测试。
 
 ## 应用隔离
 

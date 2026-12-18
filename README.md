@@ -1,6 +1,6 @@
 # 项目骨架
 
-这是一个文档先行的多产品分库前后端分离单仓库。服务端包含用户 API（`api`）、管理 API（`admin`）与异步消费进程（`worker`）；前端包含物理完全隔离的 Admin 与 Web 两个应用，全部接口以 `server/third_party/openapi/openapi.yaml` 为唯一契约。
+这是一个文档先行的多产品分库前后端分离单仓库。服务端包含用户 API（`api`）、管理 API（`admin`）与异步消费进程（`worker`）；前端包含物理完全隔离的 Admin（管理后台）与 Web（**仅限 dev/test 环境访问的多子产品通用开发联调沙盒**，默认 `test`，通过 URL `?product_key=<key>` 接收一次即缓存至浏览器供后续页面直接使用），全部接口以 `server/third_party/openapi/openapi.yaml` 为唯一契约。
 
 ## 核心架构约定
 
@@ -41,7 +41,7 @@ task worker:run     # 启动异步消费 + Outbox 补发 + 每周清理进程
 ```bash
 task frontend:install     # 分别安装 Admin 与 Web 锁定依赖
 task frontend:admin:dev   # 启动管理后台开发服务
-task frontend:web:dev     # 启动用户端 Web 开发服务
+task frontend:web:dev     # 启动多子产品联调沙盒 Web（仅限 dev/test 访问，默认 test，支持 ?product_key=xxx）
 task frontend:check       # 校验双应用格式、Lint、类型、契约、隔离、代码规模与测试构建
 ```
 

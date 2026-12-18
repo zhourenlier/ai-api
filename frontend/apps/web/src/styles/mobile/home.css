@@ -1,21 +1,25 @@
 .mobile-home {
-  margin-top: 30px;
+  margin-top: 22px;
 }
 
 .mobile-home__intro {
   margin: 0;
   color: #526579;
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.65;
 }
 
-.mobile-home__health {
-  margin-top: 26px;
-  padding: 24px;
+.mobile-home__health,
+.mobile-home__card {
+  margin-top: 20px;
+  padding: 20px;
   border: 1px solid #d9e1e8;
-  border-top: 4px solid #0d6e8a;
   border-radius: 8px;
   background: #ffffff;
+}
+
+.mobile-home__health {
+  border-top: 4px solid #0d6e8a;
 }
 
 .mobile-home__health[data-state='success'] {
@@ -27,55 +31,114 @@
 }
 
 .mobile-home__status-label {
-  margin: 0 0 10px;
+  margin: 0 0 8px;
   color: #526579;
   font-size: 13px;
   font-weight: 700;
 }
 
-.mobile-home__health h2 {
-  margin: 0;
+.mobile-home__health h2,
+.mobile-home__card h3 {
+  margin: 0 0 10px;
   color: #17324d;
-  font-size: 22px;
+  font-size: 18px;
   line-height: 1.35;
 }
 
 .mobile-home__health h2 + p {
-  margin: 10px 0 0;
+  margin: 6px 0 0;
   color: #526579;
-  font-size: 15px;
-  line-height: 1.6;
+  font-size: 14px;
 }
 
+.mobile-home__mono,
 .mobile-home__request-id {
-  margin: 16px 0 0;
+  margin: 8px 0 0;
   overflow-wrap: anywhere;
-  color: #758497;
+  color: #475569;
   font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
   font-size: 12px;
 }
 
-.mobile-home__retry {
-  width: 100%;
-  min-height: 44px;
-  margin-top: 22px;
+.mobile-home__fields {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mobile-home__fields input,
+.mobile-home__fields select {
+  height: 40px;
+  padding: 0 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  font-size: 14px;
+}
+
+.mobile-home__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.mobile-home__retry,
+.mobile-home__submit,
+.mobile-home__actions button {
+  min-height: 40px;
+  padding: 0 14px;
   border: 1px solid #0d6e8a;
   border-radius: 6px;
   background: #0d6e8a;
   color: #ffffff;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 600;
 }
 
-.mobile-home__retry:focus-visible {
-  outline: 3px solid #9bd3df;
-  outline-offset: 2px;
+.mobile-home__retry,
+.mobile-home__submit {
+  width: 100%;
+  margin-top: 16px;
+}
+
+.mobile-home__secondary {
+  min-height: 38px;
+  margin-top: 10px;
+  padding: 0 14px;
+  border: 1px solid #cbd5e1 !important;
+  border-radius: 6px;
+  background: #f1f5f9 !important;
+  color: #1e293b !important;
+  font-size: 13px;
+  font-weight: 600;
 }
 
 .mobile-home__loading {
   display: block;
-  margin-top: 20px;
+  margin-top: 16px;
   color: #9a6700;
   font-size: 14px;
   font-weight: 600;
+}
+
+.mobile-home__ok {
+  margin: 10px 0 0;
+  color: #14804a;
+  font-size: 13px;
+}
+
+.mobile-home__err {
+  margin: 10px 0 0;
+  color: #bd3c4d;
+  font-size: 13px;
+}
+
+.mobile-home__pre {
+  margin: 10px 0 0;
+  padding: 10px;
+  overflow-x: auto;
+  border-radius: 6px;
+  background: #f8fafc;
+  color: #1e293b;
+  font-size: 12px;
 }

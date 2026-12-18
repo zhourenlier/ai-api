@@ -2,7 +2,12 @@
  * 模块说明：用户端 Web 私有 API Client 传输层，统一注入 X-Request-ID、X-Product-Key 并识别 503 维护态响应。
  */
 import { ApiError } from './errors';
-import type { MaintenanceBannerInfo, PublicClientOptions, PublicRequestOptions } from './types';
+import type {
+  MaintenanceBannerContext,
+  MaintenanceBannerInfo,
+  PublicClientOptions,
+  PublicRequestOptions,
+} from './types';
 
 interface ApiEnvelope {
   code: string;
@@ -39,8 +44,14 @@ export function createPublicTransport(options: PublicClientOptions) {
     if (requestOptions.body !== undefined) {
       headers['Content-Type'] = 'application/json';
     }
-    if (requestOptions.productScoped && options.productKey) {
-      headers['X-Product-Key'] = options.productKey;
+    const resolvedProductKey = requestOptions.productScoped
+      ? requestOptions.productKey?.trim() ||
+        options.getProductKey?.()?.trim() ||
+        options.productKey?.trim() ||
+        ''
+      : '';
+    if (requestOptions.productScoped && resolvedProductKey) {
+      headers['X-Product-Key'] = resolvedProductKey;
     }
     if (requestOptions.productScoped) {
       const deviceCode = options.getDeviceCode?.()?.trim();
@@ -79,7 +90,9 @@ export function createPublicTransport(options: PublicClientOptions) {
     const body = await parseResponse(response, clientRequestId);
 
     if (!response.ok) {
-      notifyMaintenanceIfNeeded(response.status, body, options.onMaintenance);
+      notifyMaintenanceIfNeeded(response.status, body, options.onMaintenance, {
+        productKey: resolvedProductKey || undefined,
+      });
       throw toHttpError(response.status, body, clientRequestId);
     }
 
@@ -113,7 +126,8 @@ export function createPublicTransport(options: PublicClientOptions) {
 function notifyMaintenanceIfNeeded(
   status: number,
   body: unknown,
-  onMaintenance?: (info: MaintenanceBannerInfo) => void,
+  onMaintenance?: (info: MaintenanceBannerInfo, context?: MaintenanceBannerContext) => void,
+  context?: MaintenanceBannerContext,
 ) {
   if (
     !onMaintenance ||
@@ -125,12 +139,15 @@ function notifyMaintenanceIfNeeded(
   }
   const detail =
     body.data && typeof body.data === 'object' ? (body.data as Partial<MaintenanceBannerInfo>) : {};
-  onMaintenance({
-    title: typeof detail.title === 'string' && detail.title ? detail.title : '系统维护中',
-    content: typeof detail.content === 'string' && detail.content ? detail.content : body.message,
-    startAt: typeof detail.startAt === 'string' ? detail.startAt : null,
-    endAt: typeof detail.endAt === 'string' ? detail.endAt : null,
-  });
+  onMaintenance(
+    {
+      title: typeof detail.title === 'string' && detail.title ? detail.title : '系统维护中',
+      content: typeof detail.content === 'string' && detail.content ? detail.content : body.message,
+      startAt: typeof detail.startAt === 'string' ? detail.startAt : null,
+      endAt: typeof detail.endAt === 'string' ? detail.endAt : null,
+    },
+    context,
+  );
 }
 
 /** 根据浏览器 User-Agent 推断客户端操作系统平台，无法识别时回退为 web。 */

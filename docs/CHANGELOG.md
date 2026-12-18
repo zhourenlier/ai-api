@@ -2,6 +2,19 @@
 
 本文件是项目唯一的核心业务更新日志。新增条目必须按日期倒序放在最前方，并使用规定标题和完整字段。
 
+## [2026-12-18] Web 联调沙盒重构 — 仅限 dev/test 访问、默认 test 与 URL product_key 浏览器缓存无缝切换
+
+- 需求/业务域编号：FE-ARCH-001、MULTI-PRODUCT-001。
+- 变更范围：
+  1. 私有客户端动态产品路由（`frontend/apps/web/packages/api-client/src/{types,transport}.ts`）：新增 `getProductKey?: () => string | undefined` 与单次请求 `productKey` 覆盖，每次业务请求实时注入当前 `X-Product-Key`；`503 SERVICE_MAINTENANCE` 回调透传触发维护态的目标 `productKey`。
+  2. Dev/Test 环境门禁与多产品浏览器缓存（`frontend/apps/web/src/app/{dev-gate,api,AppRoot}.ts|vue`、`src/shared/product/{product-context,useProductSwitcher}.ts`、`src/router/index.ts`、`package.json`）：仅在 `dev`/`test` 或 `VITE_ENABLE_DEV_WEB=true`（新增 `build:test`）下放行访问，生产构建默认根级拦截；按 `URL ?product_key → localStorage('project_web_product_key') → 默认 test` 解析，URL 只要接收一次合法 `product_key` 即写入浏览器缓存供后续不同页面直接使用；按 `product_key` 独立隔离客户端 JWT Token，切换子产品自动解除旧产品 `503` 维护遮罩。
+  3. PC / Mobile 双端联调沙盒界面（`src/layouts/{pc,mobile}/`、`src/modules/home/{shared/sandbox.ts,pc/HomePcView.vue,mobile/HomeMobileView.vue}`）：顶栏集成环境徽标与无刷新子产品切换器（支持最近切换快捷标签与一键回 `test`）；首页提供健康检查、请求头上下文与 `X-Device-Code` 一键换新、当前子产品用户注册/登录/`/users/me` 及推广事件（`1~10`）上报联调。
+  4. 文档与架构地图同步：更新 `README.md`、`docs/00_project_map.md`、`docs/01_requirements.md`、`frontend/apps/web/README.md`、`frontend/docs/01-frontend-requirements.md` 与 `frontend/docs/02-interface-contract.md`。
+- API/数据/权限/消息影响：零后端 API、数据库、权限或消息队列变更，仅重构 Web 联调前端。
+- 验证：已补充 `dev-gate-and-product.spec.ts` 并更新 `api-client.spec.ts`、`home-views.spec.ts`，通过全量 `task validate`（退出码 0）。
+- 流程日志与性能影响：无后端改动，前端无新增外部运行时依赖。
+- 风险和回滚：生产环境构建默认被 `AppRoot.vue` 门禁阻断，如需在独立测试服部署请使用 `npm run build:test` 或设置 `VITE_ENABLE_DEV_WEB=true`。
+
 ## [2026-12-18] 实体状态全量整型化与统一 Model 常量收口
 
 - 需求/业务域编号：ARCH-STATUS-001。

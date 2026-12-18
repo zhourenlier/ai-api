@@ -29,13 +29,18 @@ export interface MaintenanceBannerInfo {
   endAt?: string | null;
 }
 
+export interface MaintenanceBannerContext {
+  productKey?: string;
+}
+
 export interface PublicClientOptions {
   baseUrl: string;
   productKey?: string;
+  getProductKey?: () => string | undefined;
   getDeviceCode?: () => string | undefined;
   getDeviceOs?: () => string | undefined;
   getAccessToken?: () => string | undefined;
-  onMaintenance?: (info: MaintenanceBannerInfo) => void;
+  onMaintenance?: (info: MaintenanceBannerInfo, context?: MaintenanceBannerContext) => void;
   fetcher?: typeof fetch;
   createRequestId?: () => string;
 }
@@ -45,6 +50,7 @@ export interface PublicRequestOptions {
   method?: 'GET' | 'POST';
   body?: unknown;
   productScoped?: boolean;
+  productKey?: string;
 }
 
 export interface PublicApiClient {

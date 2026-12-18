@@ -31,9 +31,11 @@
 
 缺少辅助读取权限时不请求管理员组或权限目录，并隐藏依赖该目录的动作。菜单、路由和动作权限从同一注册信息计算，禁止维护三套不一致规则。
 
-## Web 路由与终端
+## Web 路由、多产品缓存与终端
 
-业务路由注册项提供稳定的名称、路径、PC 组件和 Mobile 组件。宽度不超过 767px 使用 Mobile；宽度至少 768px 时，移动/平板 UA（含 iPadOS 触控兼容判定）使用 Mobile，其余使用 PC。断点或方向变化只切换展示组件，Router、Pinia、路由参数和领域状态保持。
+- **仅限 dev/test 环境门禁**：Web 默认仅在 Vite `dev`、`MODE in ['dev','development','local','test']` 或 `VITE_ENABLE_DEV_WEB=true` 时允许访问；生产构建在 `AppRoot.vue` 直接展示 403 拦截提示，不挂载业务路由且不发出 API 请求。
+- **多产品动态解析与浏览器缓存**：`X-Product-Key` 按 `URL ?product_key（兼容 ?productKey） → localStorage['project_web_product_key'] → 默认 test` 动态解析。任意页面 URL 只要传入一次合法 `product_key` 即写入 `localStorage`，后续访问不同路由无需重复携带参数即可直接使用；私有 `@project/api-client` 通过 `getProductKey()` 实时注入 `X-Product-Key`，客户端登录 Token 按 `project_web_token:<product_key>` 分产品隔离存储，切换子产品时自动解除上一个产品的 `503 SERVICE_MAINTENANCE` 遮罩。
+- 业务路由注册项提供稳定的名称、路径、PC 组件和 Mobile 组件。宽度不超过 767px 使用 Mobile；宽度至少 768px 时，移动/平板 UA（含 iPadOS 触控兼容判定）使用 Mobile，其余使用 PC。断点或方向变化只切换展示组件，Router、Pinia、路由参数和领域状态保持。
 
 导入方向固定为 `pc → shared`、`mobile → shared`；禁止 `pc ↔ mobile` 以及 `shared → pc/mobile`。此处 `shared` 仅属于 Web，不得被 Admin 导入。
 

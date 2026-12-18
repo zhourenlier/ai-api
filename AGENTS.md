@@ -2,7 +2,7 @@
 
 ## 开始前
 
-- 先阅读 `OPS_DEVELOPMENT_RULES.md`、`server/docs/architecture.md`、相关 `server/docs/adr/`（ADR 0001~0003）以及 `server/docs/`、`frontend/docs/` 需求与契约文档。
+- 先阅读 `docs/00_project_map.md`（项目全局目录架构与核心文件索引）、`OPS_DEVELOPMENT_RULES.md`、`server/docs/architecture.md`、相关 `server/docs/adr/`（ADR 0001~0004）以及 `server/docs/`、`frontend/docs/` 需求与契约文档。
 - `server/third_party/openapi/openapi.yaml` 是唯一 API 契约；前端双应用（`apps/admin`、`apps/web`）完全物理隔离，且只能经各自私有 `@project/api-client` 调用服务，严禁手写 `fetch`/`axios` 或跨应用导入。
 - 需求、权限、异常路径或验收标准不明确时，先补文档并取得确认。
 
@@ -51,5 +51,5 @@
 
 - 响应信封固定为 `{ code, message, data, requestId }`。HTTP 状态码仅使用 `200/201/202/400/401/403/404/409/500/503`；业务 `code` 与消息错误码统一采用 `UPPER_SNAKE_CASE` 语义码，且消息错误码必须明确绑定投递去向（ACK / RETRY / DLQ / OUTBOX）。
 - 不得提交密钥、真实配置、构建产物或依赖目录；不得绕过类型检查、测试、格式化、契约或生成代码校验。
-- 核心变更（业务能力、接口、数据模型、权限、配置、流程日志、错误码及性能关键路径）必须在同一提交中同步更新契约、前后端文档、测试、流程日志说明、性能分析和 `docs/CHANGELOG.md`（使用 `## [YYYY-MM-DD] 业务域 — 标题`）。
+- 核心变更（业务能力、接口、数据模型、权限、配置、流程日志、错误码及性能关键路径）必须在同一提交中同步更新契约、前后端文档、测试、流程日志说明、性能分析和 `docs/CHANGELOG.md`（使用 `## [YYYY-MM-DD] 业务域 — 标题`）；凡涉及目录增删、核心文件/模块变更、新增数据表、服务、队列、路由或共享枚举时，必须同步更新 `docs/00_project_map.md`。
 - 提交前运行 `task validate`。未执行的检查及原因也必须写入 `docs/CHANGELOG.md`。

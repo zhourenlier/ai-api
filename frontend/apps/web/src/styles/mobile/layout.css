@@ -5,7 +5,7 @@
 
 .mobile-page-layout__header {
   display: flex;
-  min-height: 58px;
+  min-height: 56px;
   align-items: center;
   justify-content: space-between;
   padding: 0 20px;
@@ -27,16 +27,100 @@
   flex: 0 0 auto;
 }
 
-.mobile-page-layout__home {
-  color: #07566d;
+.mobile-page-layout__env-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.mobile-page-layout__switcher {
+  padding: 12px 20px;
+  border-bottom: 1px solid #e2e8f0;
+  background: #f8fafc;
+}
+
+.mobile-page-layout__active-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: #334155;
+  font-size: 13px;
+}
+
+.mobile-page-layout__reset {
+  padding: 4px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #334155;
+  font-size: 12px;
+}
+
+.mobile-page-layout__switch-form {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.mobile-page-layout__switch-form input {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  font-size: 14px;
+}
+
+.mobile-page-layout__switch-form button {
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid #0d6e8a;
+  border-radius: 6px;
+  background: #0d6e8a;
+  color: #ffffff;
   font-size: 14px;
   font-weight: 600;
+}
+
+.mobile-page-layout__recent {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.mobile-page-layout__pill {
+  padding: 4px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #334155;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 12px;
+}
+
+.mobile-page-layout__pill[data-active='true'] {
+  border-color: #0d6e8a;
+  background: #e6f4f8;
+  color: #07566d;
+  font-weight: 700;
+}
+
+.mobile-page-layout__error {
+  margin: 8px 0 0;
+  color: #bd3c4d;
+  font-size: 12px;
 }
 
 .mobile-page-layout__content {
   width: min(100% - 40px, 640px);
   margin: 0 auto;
-  padding: 34px 0 52px;
+  padding: 28px 0 52px;
 }
 
 .mobile-page-layout__eyebrow {
@@ -49,7 +133,7 @@
 .mobile-page-layout__content h1 {
   margin: 0;
   color: #17324d;
-  font-size: 28px;
+  font-size: 26px;
   font-weight: 700;
   line-height: 1.3;
 }

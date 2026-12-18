@@ -201,4 +201,50 @@ describe('Web private API client', () => {
     expect(error).toBeInstanceOf(Error);
     expect(error.name).toBe('ApiError');
   });
+
+  it('resolves X-Product-Key dynamically and forwards productKey in 503 maintenance callback', async () => {
+    let activeKey = 'test';
+    const onMaintenance = vi.fn();
+    const fetcher = fetchMock()
+      .mockResolvedValueOnce(
+        jsonResponse({
+          code: 'OK',
+          message: 'accepted',
+          requestId: 'req-evt-1',
+          data: { messageId: 'm1', eventType: 6, deviceCode: 'dev-1', accepted: true },
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse(
+          {
+            code: 'SERVICE_MAINTENANCE',
+            message: 'maintaining',
+            requestId: 'req-maint-1',
+            data: { title: '维护中', content: '升级中' },
+          },
+          503,
+        ),
+      );
+    const client = createPublicClient({
+      baseUrl: 'http://localhost:8000',
+      fetcher,
+      getProductKey: () => activeKey,
+      getDeviceCode: () => 'dev-1',
+      onMaintenance,
+    });
+
+    await client.reportEvent({ source: 'default', eventType: 6 });
+    expect(new Headers(fetcher.mock.calls[0]?.[1]?.headers).get('X-Product-Key')).toBe('test');
+
+    activeKey = 'app_alpha';
+    await expect(client.reportEvent({ source: 'default', eventType: 6 })).rejects.toMatchObject({
+      httpStatus: 503,
+      code: 'SERVICE_MAINTENANCE',
+    });
+    expect(new Headers(fetcher.mock.calls[1]?.[1]?.headers).get('X-Product-Key')).toBe('app_alpha');
+    expect(onMaintenance).toHaveBeenCalledWith(
+      expect.objectContaining({ title: '维护中', content: '升级中' }),
+      { productKey: 'app_alpha' },
+    );
+  });
 });
