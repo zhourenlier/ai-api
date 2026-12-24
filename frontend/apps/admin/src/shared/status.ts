@@ -132,27 +132,47 @@ export function maintenanceStatusTagType(status: number): StatusTagType {
   return status === MAINTENANCE_STATUS.ENABLED ? 'warning' : 'info';
 }
 
-/** 产品子库用户状态编码常量（0=已停用，1=正常）。 */
+/** 产品子库用户状态编码常量（0=已停用，1=正常，2=已注销）。 */
 export const PRODUCT_USER_STATUS = {
   DISABLED: 0,
   ENABLED: 1,
+  CANCELLED: 2,
 } as const;
 
-/** 产品用户状态选项。 */
+/** 产品用户状态筛选选项（含已注销）。 */
 export const PRODUCT_USER_STATUS_OPTIONS: ReadonlyArray<{
   label: string;
   value: ProductUserStatus;
 }> = [
   { label: '正常', value: PRODUCT_USER_STATUS.ENABLED },
   { label: '已停用', value: PRODUCT_USER_STATUS.DISABLED },
+  { label: '已注销', value: PRODUCT_USER_STATUS.CANCELLED },
 ];
 
 /** 格式化产品用户状态中文名称。 */
 export function formatProductUserStatus(status: number): string {
-  return status === PRODUCT_USER_STATUS.ENABLED ? '正常' : '已停用';
+  switch (status) {
+    case PRODUCT_USER_STATUS.ENABLED:
+      return '正常';
+    case PRODUCT_USER_STATUS.DISABLED:
+      return '已停用';
+    case PRODUCT_USER_STATUS.CANCELLED:
+      return '已注销';
+    default:
+      return `未知(${status})`;
+  }
 }
 
 /** 返回产品用户状态对应的 Element Plus Tag 样式类型。 */
 export function productUserStatusTagType(status: number): StatusTagType {
-  return status === PRODUCT_USER_STATUS.ENABLED ? 'success' : 'info';
+  switch (status) {
+    case PRODUCT_USER_STATUS.ENABLED:
+      return 'success';
+    case PRODUCT_USER_STATUS.DISABLED:
+      return 'info';
+    case PRODUCT_USER_STATUS.CANCELLED:
+      return 'danger';
+    default:
+      return 'info';
+  }
 }

@@ -13,6 +13,10 @@ const (
 	DomainPlatform = "platform"
 	// DomainProduct 表示产品级业务消息共用通道域。
 	DomainProduct = "product"
+	// DomainSMS 表示独立短信下发通道域（与平台及产品队列物理隔离）。
+	DomainSMS = "sms"
+	// DomainEmail 表示独立邮件下发通道域（与平台、产品及短信队列物理隔离）。
+	DomainEmail = "email"
 	// QueueModeShared 表示产品走共用队列（product.shared.<key>.*）。
 	QueueModeShared = sharedmodel.ProductQueueModeShared
 	// QueueModeDedicated 表示产品走独享队列（product.dedicated.<key>.*）。
@@ -55,9 +59,9 @@ func DeadQueueName(workQueue string) string {
 }
 
 // BuildRoutingKey 按事件类型与队列模式构造 AMQP 路由键：
-// 平台事件保持 platform.<entity>.<action>；产品事件生成 product.<shared|dedicated>.<productKey>.<entity>.<action>。
+// 平台/短信/邮件事件保持各自前缀路由键；产品事件生成 product.<shared|dedicated>.<productKey>.<entity>.<action>。
 func BuildRoutingKey(eventType, queueMode, productKey string) (string, error) {
-	if strings.HasPrefix(eventType, "platform.") {
+	if strings.HasPrefix(eventType, "platform.") || strings.HasPrefix(eventType, "sms.") || strings.HasPrefix(eventType, "email.") {
 		return eventType, nil
 	}
 	if strings.HasPrefix(eventType, "product.") {

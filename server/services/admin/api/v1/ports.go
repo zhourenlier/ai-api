@@ -55,11 +55,23 @@ type MaintenanceNoticeService interface {
 	Delete(context.Context, int) error
 }
 
-// ProductUserService 定义管理端按产品 ID 查询与管理产品用户的窄接口。
+// ProductUserService 定义管理端按产品 ID 查询、创建、编辑、注销用户及查看日志与会话的窄接口。
 type ProductUserService interface {
-	List(context.Context, int, string, *int, model.Page) ([]model.ProductUser, int, error)
+	List(context.Context, int, model.ProductUserListFilter, model.Page) ([]model.ProductUser, int, error)
 	Get(context.Context, int, int) (model.ProductUser, error)
-	Update(context.Context, int, int, model.ProductUserUpdateInput) (model.ProductUser, error)
+	Create(context.Context, int, model.ProductUserCreateInput, model.ProductUserActor) (model.ProductUser, error)
+	Update(context.Context, int, int, model.ProductUserUpdateInput, model.ProductUserActor) (model.ProductUser, error)
+	ResetPassword(context.Context, int, int, string, model.ProductUserActor) error
+	Cancel(context.Context, int, int, string, model.ProductUserActor) (model.ProductUser, error)
+	ListOperationLogs(context.Context, int, int, int, int) (model.ProductUserOperationLogPage, error)
+	ListSessions(context.Context, int, int, bool, model.Page) ([]model.ProductUserSession, int, error)
+	RevokeSessions(context.Context, int, int, string, model.ProductUserActor) error
+}
+
+// ProductSettingService 定义管理端按产品 ID 查询与修改产品认证开关设置的窄接口。
+type ProductSettingService interface {
+	GetAuth(context.Context, int) (model.ProductAuthSetting, error)
+	UpdateAuth(context.Context, int, model.ProductAuthSetting, int) (model.ProductAuthSetting, error)
 }
 
 // SourceService 定义管理端按产品 ID 管理推广渠道、查询日汇总与设备事件日志的窄接口。

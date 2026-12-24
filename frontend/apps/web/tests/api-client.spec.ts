@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, createPublicClient } from '../packages/api-client/src';
+import {
+  ApiError,
+  WebErrorCode,
+  createMemoryPlatform,
+  createWebSdk,
+} from '../packages/api-client/src';
 
 function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -16,235 +21,641 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('Web private API client', () => {
-  it('returns the health envelope and sends an application-scoped request id', async () => {
-    const response = {
-      code: 'OK',
-      message: 'healthy',
-      requestId: 'server-health',
-      data: { service: 'api' as const },
-    };
-    const fetcher = fetchMock().mockResolvedValue(jsonResponse(response));
-    const client = createPublicClient({
+describe('Portable Web SDK (@project/api-client)', () => {
+  it('unwraps data, reports requestId via onResponse, and sends X-Request-ID', async () => {
+    const fetcher = fetchMock().mockResolvedValue(
+      jsonResponse({
+        code: 'OK',
+        message: 'healthy',
+        requestId: 'server-health',
+        data: { service: 'api' },
+      }),
+    );
+    const onResponse = vi.fn();
+    const sdk = createWebSdk({
       baseUrl: '  http://localhost:8000/// ',
-      fetcher,
-      createRequestId: () => 'client-health',
+      productKey: 'test',
+      encryption: 'off',
+      platform: createMemoryPlatform({
+        fetcher,
+        createRequestId: () => 'client-health',
+      }),
+      onResponse,
     });
 
-    await expect(client.getHealth()).resolves.toEqual(response);
+    await expect(sdk.system.health()).resolves.toEqual({ service: 'api' });
+    expect(onResponse).toHaveBeenCalledWith({
+      path: '/api/v1/health',
+      method: 'GET',
+      requestId: 'server-health',
+      productKey: undefined,
+    });
 
-    expect(fetcher).toHaveBeenCalledOnce();
     const [url, init] = fetcher.mock.calls[0]!;
     const headers = new Headers(init?.headers);
     expect(url).toBe('http://localhost:8000/api/v1/health');
-    expect(init?.method).toBe('GET');
-    expect(headers.get('Accept')).toBe('application/json');
     expect(headers.get('X-Request-ID')).toBe('client-health');
     expect(headers.get('Authorization')).toBeNull();
   });
 
-  it.each([
-    {
-      name: '401',
-      status: 401,
-      body: {
-        code: 'UNAUTHORIZED',
-        message: 'authentication required',
-        requestId: 'server-401',
-        data: null,
-      },
-      expected: {
-        kind: 'unauthorized',
-        httpStatus: 401,
-        code: 'UNAUTHORIZED',
-        requestId: 'server-401',
-      },
-    },
-    {
-      name: '403',
-      status: 403,
-      body: {
-        code: 'FORBIDDEN',
-        message: 'permission denied',
-        requestId: 'server-403',
-        data: null,
-      },
-      expected: {
-        kind: 'forbidden',
-        httpStatus: 403,
-        code: 'FORBIDDEN',
-        requestId: 'server-403',
-      },
-    },
-    {
-      name: '500',
-      status: 500,
-      body: {
-        code: 'INTERNAL_ERROR',
-        message: 'dependency failed',
-        requestId: 'server-500',
-        data: null,
-      },
-      expected: {
-        kind: 'server',
-        httpStatus: 500,
-        code: 'INTERNAL_ERROR',
-        requestId: 'server-500',
-      },
-    },
-  ])('classifies HTTP $name envelopes', async ({ status, body, expected }) => {
-    const client = createPublicClient({
-      baseUrl: 'http://localhost:8000',
-      fetcher: fetchMock().mockResolvedValue(jsonResponse(body, status)),
-      createRequestId: () => 'client-fallback',
-    });
-
-    await expect(client.getHealth()).rejects.toMatchObject(expected);
-  });
-
-  it('classifies a successful HTTP response with a business error code', async () => {
-    const client = createPublicClient({
-      baseUrl: 'http://localhost:8000',
-      fetcher: fetchMock().mockResolvedValue(
-        jsonResponse({
-          code: 'HEALTH_DEGRADED',
-          message: 'service is degraded',
-          requestId: 'server-business',
-          data: null,
-        }),
-      ),
-      createRequestId: () => 'client-business',
-    });
-
-    await expect(client.getHealth()).rejects.toMatchObject({
-      kind: 'business',
-      httpStatus: 200,
-      code: 'HEALTH_DEGRADED',
-      requestId: 'server-business',
-    });
-  });
-
-  it('classifies invalid envelopes and non-JSON responses', async () => {
-    const invalidEnvelope = createPublicClient({
-      baseUrl: 'http://localhost:8000',
-      fetcher: fetchMock().mockResolvedValue(jsonResponse({ message: 'missing fields' })),
-      createRequestId: () => 'client-invalid',
-    });
-    await expect(invalidEnvelope.getHealth()).rejects.toMatchObject({
-      kind: 'invalid-envelope',
-      httpStatus: 200,
-      code: 'INVALID_ENVELOPE',
-      requestId: 'client-invalid',
-    });
-
-    const nonJson = createPublicClient({
-      baseUrl: 'http://localhost:8000',
-      fetcher: fetchMock().mockResolvedValue(
-        new Response('<html>bad gateway</html>', { status: 502 }),
-      ),
-      createRequestId: () => 'client-non-json',
-    });
-    await expect(nonJson.getHealth()).rejects.toMatchObject({
-      kind: 'non-json',
-      httpStatus: 502,
-      code: 'NON_JSON_RESPONSE',
-      requestId: 'client-non-json',
-    });
-  });
-
-  it('classifies network and aborted requests and forwards the signal', async () => {
-    const controller = new AbortController();
-    const networkFetcher = fetchMock().mockRejectedValue(new TypeError('offline'));
-    const network = createPublicClient({
-      baseUrl: 'http://localhost:8000',
-      fetcher: networkFetcher,
-      createRequestId: () => 'client-network',
-    });
-
-    await expect(network.getHealth({ signal: controller.signal })).rejects.toMatchObject({
-      kind: 'network',
-      httpStatus: 0,
-      code: 'NETWORK_ERROR',
-      requestId: 'client-network',
-    });
-    expect(networkFetcher.mock.calls[0]?.[1]?.signal).toBe(controller.signal);
-
-    const abort = new DOMException('aborted', 'AbortError');
-    const aborted = createPublicClient({
-      baseUrl: 'http://localhost:8000',
-      fetcher: fetchMock().mockRejectedValue(abort),
-      createRequestId: () => 'client-abort',
-    });
-    await expect(aborted.getHealth()).rejects.toMatchObject({
-      kind: 'abort',
-      httpStatus: 0,
-      code: 'ABORTED',
-      requestId: 'client-abort',
-    });
-  });
-
-  it('rejects missing transport configuration before a request', () => {
-    expect(() => createPublicClient({ baseUrl: ' /// ', fetcher: fetchMock() })).toThrow(
-      'baseUrl is required',
-    );
-  });
-
-  it('exposes typed API errors', () => {
-    const error = new ApiError({
-      message: 'failed',
-      kind: 'server',
-      httpStatus: 500,
-      code: 'INTERNAL_ERROR',
-      requestId: 'request-id',
-    });
-
-    expect(error).toBeInstanceOf(Error);
-    expect(error.name).toBe('ApiError');
-  });
-
-  it('resolves X-Product-Key dynamically and forwards productKey in 503 maintenance callback', async () => {
-    let activeKey = 'test';
-    const onMaintenance = vi.fn();
+  it('persists dual tokens on login, isolates sessions per product, and clears on logout', async () => {
     const fetcher = fetchMock()
       .mockResolvedValueOnce(
         jsonResponse({
           code: 'OK',
-          message: 'accepted',
-          requestId: 'req-evt-1',
-          data: { messageId: 'm1', eventType: 6, deviceCode: 'dev-1', accepted: true },
+          message: 'logged in',
+          requestId: 'req-login',
+          data: {
+            token: 'access-alpha',
+            accessToken: 'access-alpha',
+            accessExpiresAt: new Date(Date.now() + 3600_000).toISOString(),
+            refreshToken: 'sid-1.secret-alpha',
+            refreshExpiresAt: new Date(Date.now() + 86400_000).toISOString(),
+            user: {
+              id: 1,
+              username: 'alice',
+              nickname: 'Alice',
+              avatar: '',
+              status: 1,
+              createdAt: '2026-12-22T00:00:00Z',
+            },
+          },
         }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({
+          code: 'OK',
+          message: 'logged out',
+          requestId: 'req-logout',
+          data: {},
+        }),
+      );
+
+    const sdk = createWebSdk({
+      baseUrl: 'http://localhost:8000',
+      productKey: 'app_alpha',
+      encryption: 'off',
+      platform: createMemoryPlatform({ fetcher, deviceCode: 'dev-mem-1' }),
+    });
+
+    await sdk.auth.login({ username: 'alice', password: 'Password123!' });
+    expect(sdk.session.isLoggedIn('app_alpha')).toBe(true);
+
+    await sdk.switchProduct('app_beta');
+    expect(sdk.session.isLoggedIn('app_beta')).toBe(false);
+
+    await sdk.switchProduct('app_alpha');
+    expect(sdk.session.isLoggedIn('app_alpha')).toBe(true);
+
+    await sdk.auth.logout();
+    expect(sdk.session.isLoggedIn('app_alpha')).toBe(false);
+  });
+
+  it('auto-refreshes once on 401 TOKEN_EXPIRED and replays the original request', async () => {
+    const fetcher = fetchMock()
+      .mockResolvedValueOnce(
+        jsonResponse(
+          { code: WebErrorCode.TOKEN_EXPIRED, message: 'expired', requestId: 'req-1', data: null },
+          401,
+        ),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({
+          code: 'OK',
+          message: 'refreshed',
+          requestId: 'req-refresh',
+          data: {
+            accessToken: 'access-new',
+            accessExpiresAt: new Date(Date.now() + 3600_000).toISOString(),
+            refreshToken: 'sid-1.secret-new',
+            refreshExpiresAt: new Date(Date.now() + 86400_000).toISOString(),
+          },
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({
+          code: 'OK',
+          message: 'loaded',
+          requestId: 'req-me',
+          data: {
+            id: 1,
+            username: 'alice',
+            nickname: 'Alice',
+            avatar: '',
+            status: 1,
+            createdAt: '2026-12-22T00:00:00Z',
+          },
+        }),
+      );
+
+    const sdk = createWebSdk({
+      baseUrl: 'http://localhost:8000',
+      productKey: 'test',
+      encryption: 'off',
+      platform: createMemoryPlatform({ fetcher, deviceCode: 'dev-mem-2' }),
+    });
+    await sdk.session.setSession({
+      accessToken: 'access-old',
+      accessExpiresAt: new Date(Date.now() + 3600_000).toISOString(),
+      refreshToken: 'sid-1.secret-old',
+    });
+
+    const user = await sdk.user.me();
+    expect(user.username).toBe('alice');
+    expect(fetcher).toHaveBeenCalledTimes(3);
+    const replayHeaders = new Headers(fetcher.mock.calls[2]![1]?.headers);
+    expect(replayHeaders.get('Authorization')).toBe('Bearer access-new');
+    expect(sdk.session.getCachedSession('test')?.refreshToken).toBe('sid-1.secret-new');
+  });
+
+  it('clears local session and notifies onSessionInvalid when kicked', async () => {
+    const fetcher = fetchMock().mockResolvedValueOnce(
+      jsonResponse(
+        { code: WebErrorCode.TOKEN_KICKED, message: 'kicked', requestId: 'req-kick', data: null },
+        401,
+      ),
+    );
+    const onSessionInvalid = vi.fn();
+    const sdk = createWebSdk({
+      baseUrl: 'http://localhost:8000',
+      productKey: 'test',
+      encryption: 'off',
+      platform: createMemoryPlatform({ fetcher }),
+      onSessionInvalid,
+    });
+    await sdk.session.setSession({ accessToken: 'access-kicked', refreshToken: 'sid.secret' });
+
+    await expect(sdk.user.me()).rejects.toBeInstanceOf(ApiError);
+    expect(sdk.session.isLoggedIn('test')).toBe(false);
+    expect(onSessionInvalid).toHaveBeenCalledWith('kicked', 'test', expect.any(ApiError));
+  });
+
+  it('notifies maintenance callback on 503 SERVICE_MAINTENANCE', async () => {
+    const fetcher = fetchMock().mockResolvedValueOnce(
+      jsonResponse(
+        {
+          code: WebErrorCode.SERVICE_MAINTENANCE,
+          message: 'maintenance',
+          requestId: 'req-503',
+          data: { title: '系统升级', content: '预计 10 分钟' },
+        },
+        503,
+      ),
+    );
+    const onMaintenance = vi.fn();
+    const sdk = createWebSdk({
+      baseUrl: 'http://localhost:8000',
+      productKey: 'app_b',
+      encryption: 'off',
+      platform: createMemoryPlatform({ fetcher }),
+      onMaintenance,
+    });
+
+    await expect(sdk.auth.getConfig()).rejects.toMatchObject({ httpStatus: 503 });
+    expect(onMaintenance).toHaveBeenCalledWith(
+      { title: '系统升级', content: '预计 10 分钟', startAt: null, endAt: null },
+      { productKey: 'app_b' },
+    );
+  });
+
+  it('isolates concurrent refreshes across different products without cross-contamination', async () => {
+    const refreshResolvers: Record<string, (res: Response) => void> = {};
+    const fetcher = fetchMock().mockImplementation((input, init) => {
+      const url = String(input);
+      const headers = new Headers(init?.headers);
+      const prod = headers.get('X-Product-Key') || '';
+      if (url.endsWith('/api/v1/users/token/refresh')) {
+        return new Promise<Response>((resolve) => {
+          refreshResolvers[prod] = resolve;
+        });
+      }
+      if (headers.get('Authorization') === `Bearer old-${prod}`) {
+        return Promise.resolve(
+          jsonResponse(
+            {
+              code: WebErrorCode.TOKEN_EXPIRED,
+              message: 'expired',
+              requestId: `exp-${prod}`,
+              data: null,
+            },
+            401,
+          ),
+        );
+      }
+      return Promise.resolve(
+        jsonResponse({
+          code: 'OK',
+          message: 'ok',
+          requestId: `me-${prod}`,
+          data: {
+            id: prod === 'app_a' ? 1 : 2,
+            username: prod,
+            nickname: prod,
+            avatar: '',
+            status: 1,
+            createdAt: '2026-12-22T00:00:00Z',
+          },
+        }),
+      );
+    });
+
+    const sdk = createWebSdk({
+      baseUrl: 'http://localhost:8000',
+      productKey: 'app_a',
+      encryption: 'off',
+      platform: createMemoryPlatform({ fetcher }),
+    });
+    const future = new Date(Date.now() + 3600_000).toISOString();
+    await sdk.session.setSession(
+      { accessToken: 'old-app_a', accessExpiresAt: future, refreshToken: 'rt-a' },
+      'app_a',
+    );
+    await sdk.session.setSession(
+      { accessToken: 'old-app_b', accessExpiresAt: future, refreshToken: 'rt-b' },
+      'app_b',
+    );
+
+    const pA = sdk.user.me({ productKey: 'app_a' });
+    const pB = sdk.user.me({ productKey: 'app_b' });
+
+    await vi.waitFor(() => {
+      expect(refreshResolvers.app_a).toBeDefined();
+      expect(refreshResolvers.app_b).toBeDefined();
+    });
+
+    refreshResolvers.app_a!(
+      jsonResponse({
+        code: 'OK',
+        message: 'ok',
+        requestId: 'ref-a',
+        data: {
+          accessToken: 'new-app_a',
+          accessExpiresAt: future,
+          refreshToken: 'rt-a-2',
+          refreshExpiresAt: future,
+        },
+      }),
+    );
+    refreshResolvers.app_b!(
+      jsonResponse({
+        code: 'OK',
+        message: 'ok',
+        requestId: 'ref-b',
+        data: {
+          accessToken: 'new-app_b',
+          accessExpiresAt: future,
+          refreshToken: 'rt-b-2',
+          refreshExpiresAt: future,
+        },
+      }),
+    );
+
+    const [userA, userB] = await Promise.all([pA, pB]);
+    expect(userA.username).toBe('app_a');
+    expect(userB.username).toBe('app_b');
+    expect(sdk.session.getCachedSession('app_a')?.accessToken).toBe('new-app_a');
+    expect(sdk.session.getCachedSession('app_b')?.accessToken).toBe('new-app_b');
+  });
+
+  it('clears session on TOKEN_EXPIRED when no refreshToken exists and keeps session on 503 AUTH_STATE_UNAVAILABLE', async () => {
+    const fetcher = fetchMock()
+      .mockResolvedValueOnce(
+        jsonResponse(
+          {
+            code: WebErrorCode.AUTH_STATE_UNAVAILABLE,
+            message: 'unavailable',
+            requestId: 'req-503-auth',
+            data: null,
+          },
+          503,
+        ),
       )
       .mockResolvedValueOnce(
         jsonResponse(
           {
-            code: 'SERVICE_MAINTENANCE',
-            message: 'maintaining',
-            requestId: 'req-maint-1',
-            data: { title: '维护中', content: '升级中' },
+            code: WebErrorCode.TOKEN_EXPIRED,
+            message: 'expired',
+            requestId: 'req-401-exp',
+            data: null,
           },
-          503,
+          401,
         ),
       );
-    const client = createPublicClient({
+    const onSessionInvalid = vi.fn();
+    const sdk = createWebSdk({
       baseUrl: 'http://localhost:8000',
-      fetcher,
-      getProductKey: () => activeKey,
-      getDeviceCode: () => 'dev-1',
-      onMaintenance,
+      productKey: 'test',
+      encryption: 'off',
+      platform: createMemoryPlatform({ fetcher }),
+      onSessionInvalid,
     });
+    await sdk.session.setSession({ accessToken: 'access-only' });
 
-    await client.reportEvent({ source: 'default', eventType: 6 });
-    expect(new Headers(fetcher.mock.calls[0]?.[1]?.headers).get('X-Product-Key')).toBe('test');
-
-    activeKey = 'app_alpha';
-    await expect(client.reportEvent({ source: 'default', eventType: 6 })).rejects.toMatchObject({
+    await expect(sdk.user.me()).rejects.toMatchObject({
       httpStatus: 503,
-      code: 'SERVICE_MAINTENANCE',
+      code: WebErrorCode.AUTH_STATE_UNAVAILABLE,
     });
-    expect(new Headers(fetcher.mock.calls[1]?.[1]?.headers).get('X-Product-Key')).toBe('app_alpha');
-    expect(onMaintenance).toHaveBeenCalledWith(
-      expect.objectContaining({ title: '维护中', content: '升级中' }),
-      { productKey: 'app_alpha' },
+    expect(sdk.session.isLoggedIn('test')).toBe(true);
+    expect(onSessionInvalid).not.toHaveBeenCalled();
+
+    await expect(sdk.user.me()).rejects.toMatchObject({
+      httpStatus: 401,
+      code: WebErrorCode.TOKEN_EXPIRED,
+    });
+    expect(sdk.session.isLoggedIn('test')).toBe(false);
+    expect(onSessionInvalid).toHaveBeenCalledWith('expired', 'test', expect.any(ApiError));
+  });
+
+  it('supports pure HttpClient without fetch/DOMException and exposes sdk.ready hydration', async () => {
+    const store = new Map<string, string>([
+      [
+        'project_sdk_session:mini_app',
+        JSON.stringify({ accessToken: 'hydrated-token', refreshToken: 'hydrated-rt' }),
+      ],
+    ]);
+    const requests: Array<{ url: string; method: string; headers: Record<string, string> }> = [];
+    const sdk = createWebSdk({
+      baseUrl: 'https://api.example.com',
+      productKey: 'mini_app',
+      encryption: 'off',
+      platform: {
+        storage: {
+          getItem: async (k) => store.get(k) ?? null,
+          setItem: async (k, v) => {
+            store.set(k, v);
+          },
+          removeItem: async (k) => {
+            store.delete(k);
+          },
+        },
+        lock: { withLock: (_name, task) => task() },
+        device: {
+          getDeviceCode: async () => 'uni-dev-01',
+          regenerateDeviceCode: async () => 'uni-dev-02',
+          getDeviceOs: async () => 'ios',
+        },
+        http: {
+          request: async (req) => {
+            requests.push({ url: req.url, method: req.method, headers: req.headers });
+            return {
+              status: 200,
+              ok: true,
+              json: async () => ({
+                code: 'OK',
+                message: 'cancelled',
+                requestId: 'uni-req-1',
+                data: {},
+              }),
+            };
+          },
+        },
+        createRequestId: () => 'uni-client-1',
+      },
+    });
+
+    await sdk.ready;
+    expect(sdk.session.isLoggedIn('mini_app')).toBe(true);
+    expect(sdk.session.getCachedSession('mini_app')?.accessToken).toBe('hydrated-token');
+
+    await sdk.user.cancel({ password: 'Password123!' });
+    expect(requests[0]).toMatchObject({
+      url: 'https://api.example.com/api/v1/users/me/cancel',
+      method: 'POST',
+    });
+    expect(requests[0]?.headers.Authorization).toBe('Bearer hydrated-token');
+    expect(sdk.session.isLoggedIn('mini_app')).toBe(false);
+  });
+
+  it('transparently encrypts POST/GET requests and decrypts response data with WebCrypto', async () => {
+    const keyPair = await globalThis.crypto.subtle.generateKey(
+      {
+        name: 'RSA-OAEP',
+        modulusLength: 2048,
+        publicExponent: new Uint8Array([1, 0, 1]),
+        hash: 'SHA-256',
+      },
+      true,
+      ['encrypt', 'decrypt'],
     );
+    const spki = new Uint8Array(
+      await globalThis.crypto.subtle.exportKey('spki', keyPair.publicKey),
+    );
+    const pemBody = Buffer.from(spki).toString('base64');
+    const publicKeyPem = `-----BEGIN PUBLIC KEY-----\n${pemBody}\n-----END PUBLIC KEY-----`;
+
+    const fetcher = fetchMock().mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.endsWith('/api/v1/crypto/public-key')) {
+        return jsonResponse({
+          code: 'OK',
+          message: 'loaded',
+          requestId: 'req-pk',
+          data: { mode: 'required', alg: 'RSA-OAEP-256+A256GCM', publicKey: publicKeyPem },
+        });
+      }
+      const headers = new Headers(init?.headers);
+      expect(headers.get('X-Encrypt')).toBe('v1');
+      if ((init?.method ?? 'GET') === 'POST') {
+        const env = JSON.parse(String(init?.body)) as { key: string; iv: string; data: string };
+        const rawAes = new Uint8Array(
+          await globalThis.crypto.subtle.decrypt(
+            { name: 'RSA-OAEP' },
+            keyPair.privateKey,
+            Buffer.from(env.key, 'base64'),
+          ),
+        );
+        const aesKey = await globalThis.crypto.subtle.importKey(
+          'raw',
+          rawAes,
+          { name: 'AES-GCM' },
+          false,
+          ['encrypt', 'decrypt'],
+        );
+        const plainBuf = await globalThis.crypto.subtle.decrypt(
+          { name: 'AES-GCM', iv: Buffer.from(env.iv, 'base64') },
+          aesKey,
+          Buffer.from(env.data, 'base64'),
+        );
+        const reqObj = JSON.parse(new TextDecoder().decode(plainBuf)) as {
+          username: string;
+          password: string;
+        };
+        expect(reqObj.username).toBe('alice');
+
+        const respIv = globalThis.crypto.getRandomValues(new Uint8Array(12));
+        const respPlain = new TextEncoder().encode(
+          JSON.stringify({
+            id: 99,
+            username: 'alice',
+            nickname: 'AliceEnc',
+            avatar: '',
+            status: 1,
+            createdAt: '2026-12-23T00:00:00Z',
+          }),
+        );
+        const respCt = new Uint8Array(
+          await globalThis.crypto.subtle.encrypt(
+            { name: 'AES-GCM', iv: respIv },
+            aesKey,
+            respPlain,
+          ),
+        );
+        return jsonResponse({
+          code: 'OK',
+          message: 'registered',
+          requestId: 'req-reg',
+          data: {
+            enc: 'v1',
+            iv: Buffer.from(respIv).toString('base64'),
+            ct: Buffer.from(respCt).toString('base64'),
+          },
+        });
+      }
+      const encKeyHeader = headers.get('X-Encrypt-Key');
+      expect(encKeyHeader).toBeTruthy();
+      const rawAes = new Uint8Array(
+        await globalThis.crypto.subtle.decrypt(
+          { name: 'RSA-OAEP' },
+          keyPair.privateKey,
+          Buffer.from(encKeyHeader!, 'base64'),
+        ),
+      );
+      const aesKey = await globalThis.crypto.subtle.importKey(
+        'raw',
+        rawAes,
+        { name: 'AES-GCM' },
+        false,
+        ['encrypt'],
+      );
+      const respIv = globalThis.crypto.getRandomValues(new Uint8Array(12));
+      const respCt = new Uint8Array(
+        await globalThis.crypto.subtle.encrypt(
+          { name: 'AES-GCM', iv: respIv },
+          aesKey,
+          new TextEncoder().encode(
+            JSON.stringify({ passwordRegisterEnabled: true, passwordLoginEnabled: true }),
+          ),
+        ),
+      );
+      return jsonResponse({
+        code: 'OK',
+        message: 'ok',
+        requestId: 'req-cfg',
+        data: {
+          enc: 'v1',
+          iv: Buffer.from(respIv).toString('base64'),
+          ct: Buffer.from(respCt).toString('base64'),
+        },
+      });
+    });
+
+    const sdk = createWebSdk({
+      baseUrl: 'http://localhost:8000',
+      productKey: 'test',
+      platform: createMemoryPlatform({ fetcher }),
+    });
+
+    const created = await sdk.auth.register({ username: 'alice', password: 'Password123!' });
+    expect(created.id).toBe(99);
+    expect(created.nickname).toBe('AliceEnc');
+
+    const cfg = await sdk.auth.getConfig();
+    expect(cfg.passwordRegisterEnabled).toBe(true);
+    // 公钥只拉取一次并缓存：public-key + register + getConfig = 3 次请求
+    expect(fetcher).toHaveBeenCalledTimes(3);
+  });
+
+  it('refreshes public key cache and retries once on 400 DECRYPT_FAILED', async () => {
+    const generateKeyPair = async () => {
+      const kp = await globalThis.crypto.subtle.generateKey(
+        {
+          name: 'RSA-OAEP',
+          modulusLength: 2048,
+          publicExponent: new Uint8Array([1, 0, 1]),
+          hash: 'SHA-256',
+        },
+        true,
+        ['encrypt', 'decrypt'],
+      );
+      const spki = new Uint8Array(await globalThis.crypto.subtle.exportKey('spki', kp.publicKey));
+      const pem = `-----BEGIN PUBLIC KEY-----\n${Buffer.from(spki).toString('base64')}\n-----END PUBLIC KEY-----`;
+      return { kp, pem };
+    };
+    const key1 = await generateKeyPair();
+    const key2 = await generateKeyPair();
+    let pkCalls = 0;
+
+    const fetcher = fetchMock().mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.endsWith('/api/v1/crypto/public-key')) {
+        pkCalls += 1;
+        return jsonResponse({
+          code: 'OK',
+          message: 'loaded',
+          requestId: `req-pk-${pkCalls}`,
+          data: {
+            mode: 'required',
+            alg: 'RSA-OAEP-256+A256GCM',
+            publicKey: pkCalls === 1 ? key1.pem : key2.pem,
+          },
+        });
+      }
+      if (pkCalls === 1) {
+        return jsonResponse(
+          {
+            code: WebErrorCode.DECRYPT_FAILED,
+            message: 'decrypt failed',
+            requestId: 'req-fail',
+            data: null,
+          },
+          400,
+        );
+      }
+      const headers = new Headers(init?.headers);
+      const rawAes = new Uint8Array(
+        await globalThis.crypto.subtle.decrypt(
+          { name: 'RSA-OAEP' },
+          key2.kp.privateKey,
+          Buffer.from(headers.get('X-Encrypt-Key')!, 'base64'),
+        ),
+      );
+      const aesKey = await globalThis.crypto.subtle.importKey(
+        'raw',
+        rawAes,
+        { name: 'AES-GCM' },
+        false,
+        ['encrypt'],
+      );
+      const respIv = globalThis.crypto.getRandomValues(new Uint8Array(12));
+      const respCt = new Uint8Array(
+        await globalThis.crypto.subtle.encrypt(
+          { name: 'AES-GCM', iv: respIv },
+          aesKey,
+          new TextEncoder().encode(
+            JSON.stringify({ passwordRegisterEnabled: true, passwordLoginEnabled: true }),
+          ),
+        ),
+      );
+      return jsonResponse({
+        code: 'OK',
+        message: 'ok',
+        requestId: 'req-retry-ok',
+        data: {
+          enc: 'v1',
+          iv: Buffer.from(respIv).toString('base64'),
+          ct: Buffer.from(respCt).toString('base64'),
+        },
+      });
+    });
+
+    const sdk = createWebSdk({
+      baseUrl: 'http://localhost:8000',
+      productKey: 'test',
+      platform: createMemoryPlatform({ fetcher }),
+    });
+
+    const cfg = await sdk.auth.getConfig();
+    expect(cfg.passwordLoginEnabled).toBe(true);
+    expect(pkCalls).toBe(2);
   });
 });

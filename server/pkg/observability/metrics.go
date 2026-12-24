@@ -24,6 +24,17 @@ const (
 	ProductDBPoolEvictions    Counter = "product_db_pool_evictions_total"
 	ProductDBLocationMismatch Counter = "product_db_location_mismatch_total"
 	ClientTokenInvalid        Counter = "client_token_invalid_total"
+	SMSSendRequested          Counter = "sms_send_requested_total"
+	SMSDispatched             Counter = "sms_dispatched_total"
+	SMSCodeVerified           Counter = "sms_code_verified_total"
+	SMSCodeVerifyFailures     Counter = "sms_code_verify_failures_total"
+	EmailSendRequested        Counter = "email_send_requested_total"
+	EmailDispatched           Counter = "email_dispatched_total"
+	EmailCodeVerified         Counter = "email_code_verified_total"
+	EmailCodeVerifyFailures   Counter = "email_code_verify_failures_total"
+	CaptchaGenerated          Counter = "captcha_generated_total"
+	CaptchaVerified           Counter = "captcha_verified_total"
+	CaptchaVerifyFailures     Counter = "captcha_verify_failures_total"
 )
 
 // Metrics 维护固定集合的无锁原子计数器。
@@ -39,6 +50,9 @@ func NewMetrics() *Metrics {
 		MessagesProcessed, MessageProcessingFailure, MessagesDuplicate, MessagesDeadLettered,
 		OutboxWritten, OutboxWriteFailures, OutboxRelayed, OutboxRelayFailures,
 		OutboxDead, OutboxPurged, ProductDBPoolEvictions, ProductDBLocationMismatch, ClientTokenInvalid,
+		SMSSendRequested, SMSDispatched, SMSCodeVerified, SMSCodeVerifyFailures,
+		EmailSendRequested, EmailDispatched, EmailCodeVerified, EmailCodeVerifyFailures,
+		CaptchaGenerated, CaptchaVerified, CaptchaVerifyFailures,
 	} {
 		values[name] = &atomic.Uint64{}
 	}

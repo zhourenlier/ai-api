@@ -3,6 +3,8 @@
 package main
 
 import (
+	"log/slog"
+
 	"github.com/google/wire"
 	"project.com/conf"
 	"project.com/data/bridge"
@@ -11,10 +13,15 @@ import (
 	productdata "project.com/data/product"
 	"project.com/pkg/app"
 	"project.com/pkg/auth"
+	"project.com/pkg/captcha"
+	"project.com/pkg/cryptox"
+	"project.com/pkg/internalauth"
 	"project.com/pkg/logging"
 	"project.com/pkg/messaging"
+	"project.com/pkg/oauthx"
 	"project.com/pkg/observability"
 	"project.com/pkg/redisx"
+	"project.com/pkg/storage"
 	v1 "project.com/services/api/api/v1"
 	"project.com/services/api/internal/biz"
 	"project.com/services/api/internal/repository"
@@ -33,11 +40,17 @@ func wireApp() (*app.HTTPApplication, func(), error) {
 		logging.New,
 		observability.NewMetrics,
 		redisx.ProviderSet,
+		oauthx.ProviderSet,
+		storage.ProviderSet,
+		captcha.ProviderSet,
 		auth.New,
+		provideInternalVerifier,
+		provideCryptoCipher,
+		provideCryptoTransport,
 		provideProductDBManager,
 		common.NewCachedProductResolver,
 		common.NewCachedProductMaintenance,
-		common.NewOptionalUserAuthMiddleware,
+		provideOptionalUserAuth,
 		common.NewDeviceResolverMiddleware,
 		common.ProviderSet,
 		biz.ProviderSet,
@@ -46,23 +59,88 @@ func wireApp() (*app.HTTPApplication, func(), error) {
 		wire.Bind(new(common.MaintenanceLookup), new(*httpbridge.MasterLookupAdapter)),
 		wire.Bind(new(biz.UserTokenIssuer), new(*auth.Verifier)),
 		wire.Bind(new(biz.UserEventPublisher), new(*messaging.Publisher)),
+		wire.Bind(new(biz.SMSEventPublisher), new(*messaging.Publisher)),
+		wire.Bind(new(biz.SMSCodeStore), new(*redisx.SMSStore)),
+		wire.Bind(new(biz.EmailEventPublisher), new(*messaging.Publisher)),
+		wire.Bind(new(biz.EmailCodeStore), new(*redisx.EmailStore)),
+		wire.Bind(new(biz.SlideCaptchaGenerator), new(*captcha.SlideGenerator)),
+		wire.Bind(new(biz.SlideCaptchaStore), new(*redisx.CaptchaStore)),
+		wire.Bind(new(biz.OAuthStateStore), new(*redisx.OAuthStore)),
 		wire.Bind(new(biz.SourceEventPublisher), new(*messaging.Publisher)),
+		wire.Bind(new(v1.AuthConfigService), new(*biz.AuthConfigUsecase)),
+		wire.Bind(new(v1.CaptchaService), new(*biz.CaptchaUsecase)),
+		wire.Bind(new(v1.SmsService), new(*biz.SmsUsecase)),
+		wire.Bind(new(v1.EmailService), new(*biz.EmailUsecase)),
 		wire.Bind(new(v1.UserService), new(*biz.UserUsecase)),
+		wire.Bind(new(v1.OAuthService), new(*biz.OAuthUsecase)),
 		wire.Bind(new(v1.EventService), new(*biz.EventUsecase)),
+		wire.Bind(new(v1.StorageService), new(*biz.StorageUsecase)),
 		appserver.ProviderSet,
 		app.NewHTTPApplication,
 	))
 }
 
-// provideAPIConfig 加载配置并将服务标识固定为 api。
-func provideAPIConfig() *conf.Configs {
+// provideAPIConfig 加载配置、校验安全配置并将服务标识固定为 api。
+func provideAPIConfig() (*conf.Configs, error) {
 	config := conf.NewConfig()
 	config.Server.Service = "api"
-	return config
+	if err := config.ValidateSecurityConfigs(); err != nil {
+		return nil, err
+	}
+	return config, nil
+}
+
+// provideInternalVerifier 按配置构建用户端 sysKey 内部鉴权验签器。
+func provideInternalVerifier(config *conf.Configs) *internalauth.Verifier {
+	clients := make([]internalauth.ClientConfig, 0, len(config.InternalAuth.Clients))
+	for _, c := range config.InternalAuth.Clients {
+		clients = append(clients, internalauth.ClientConfig{
+			ClientID:        c.ClientID,
+			Name:            c.Name,
+			Status:          c.Status,
+			Secrets:         c.Secrets,
+			AllowedProducts: c.AllowedProducts,
+			IPWhitelist:     c.IPWhitelist,
+			EncryptRequired: c.EncryptRequired,
+		})
+	}
+	return internalauth.NewVerifier(internalauth.Config{
+		Enabled:      config.InternalAuth.Enabled,
+		MaxTTL:       config.InternalAuth.MaxTTL,
+		ClockSkew:    config.InternalAuth.ClockSkew,
+		DeniedRoutes: config.InternalAuth.DeniedRoutes,
+		Clients:      clients,
+	})
+}
+
+// provideCryptoCipher 按全局加密配置加载 RSA 私钥；当模式为 off 且未配私钥时返回 nil。
+func provideCryptoCipher(config *conf.Configs) (*cryptox.Cipher, error) {
+	if config.Crypto.PrivateKeyFile == "" {
+		return nil, nil
+	}
+	return cryptox.NewFromPrivateKeyFile(config.Crypto.PrivateKeyFile)
+}
+
+// provideCryptoTransport 创建用户端全局请求解密与响应 data 加密中间件。
+func provideCryptoTransport(config *conf.Configs, cipher *cryptox.Cipher) *common.CryptoTransportMiddleware {
+	return common.NewCryptoTransportMiddleware(config.Crypto.NormalizedMode(), cipher)
 }
 
 // provideProductDBManager 创建用户端多产品连接池管理器、挂载 Redis 共享缓存并注册进程退出清理回调。
 func provideProductDBManager(config *conf.Configs, lookup *httpbridge.MasterLookupAdapter, cache *redisx.Cache, metrics *observability.Metrics) (*productdata.ProductDBManager, func()) {
 	manager := productdata.NewProductDBManager(config.Data.Product, lookup, metrics).SetCache(cache)
 	return manager, func() { _ = manager.Close() }
+}
+
+// provideOptionalUserAuth 创建客户端可选鉴权中间件并注入只读在线会话状态加载器与内部 sysKey 验签器。
+func provideOptionalUserAuth(
+	verifier *auth.Verifier,
+	internalVerifier *internalauth.Verifier,
+	loader common.UserAuthStateLoader,
+	logger *slog.Logger,
+	metrics *observability.Metrics,
+) *common.OptionalUserAuthMiddleware {
+	return common.NewOptionalUserAuthMiddleware(verifier, logger, metrics).
+		SetStateLoader(loader).
+		SetInternalVerifier(internalVerifier)
 }

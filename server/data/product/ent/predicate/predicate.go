@@ -9,6 +9,9 @@ import (
 // ProcessedMessage is the predicate function for processedmessage builders.
 type ProcessedMessage func(*sql.Selector)
 
+// Setting is the predicate function for setting builders.
+type Setting func(*sql.Selector)
+
 // Source is the predicate function for source builders.
 type Source func(*sql.Selector)
 
@@ -20,3 +23,12 @@ type SourceEventLog func(*sql.Selector)
 
 // User is the predicate function for user builders.
 type User func(*sql.Selector)
+
+// UserOAuthBinding is the predicate function for useroauthbinding builders.
+type UserOAuthBinding func(*sql.Selector)
+
+// UserOperationLog is the predicate function for useroperationlog builders.
+type UserOperationLog func(*sql.Selector)
+
+// UserSession is the predicate function for usersession builders.
+type UserSession func(*sql.Selector)

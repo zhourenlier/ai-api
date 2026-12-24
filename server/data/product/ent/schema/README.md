@@ -2,7 +2,7 @@
 
 ## 职责
 
-定义所有产品独立数据库共享的一致表结构（首批包含 `users` 与 `processed_messages`）。
+定义所有产品独立数据库共享的一致表结构（包含 `users`、`settings`、`user_sessions`、`user_operation_logs`、`sources`、`source_event_logs`、`source_daily_stats` 与 `processed_messages`）。
 
 ## 约束
 

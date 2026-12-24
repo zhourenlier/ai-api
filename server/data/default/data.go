@@ -27,6 +27,9 @@ var ProviderSet = wire.NewSet(
 	NewProductProvider,
 	NewMaintenanceNoticeProvider,
 	NewOutboxEventProvider,
+	NewOAuthSubjectProvider,
+	NewOAuthAppProvider,
+	NewProductOAuthAppProvider,
 )
 
 // Data 封装主库 Ent 客户端与底层 SQL 驱动，供表级 Provider 与事务编排共享。

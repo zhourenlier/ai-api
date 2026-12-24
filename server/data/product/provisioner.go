@@ -148,8 +148,14 @@ func (p *Provisioner) Provision(ctx context.Context, productKey, dbName string, 
 	if err := client.Schema.Create(opCtx); err != nil {
 		return "", fmt.Errorf("migrate product schema %q: %w", dbName, err)
 	}
+	if err := postMigrateUserOAuthLegacyColumns(opCtx, targetDB); err != nil {
+		return "", fmt.Errorf("post-migrate legacy oauth columns %q: %w", dbName, err)
+	}
 	if err := ensureDefaultOnClient(opCtx, client); err != nil {
 		return "", fmt.Errorf("seed default source %q: %w", dbName, err)
+	}
+	if err := ensureDefaultAuthSettingOnClient(opCtx, client); err != nil {
+		return "", fmt.Errorf("seed default auth setting %q: %w", dbName, err)
 	}
 	return ProductSchemaVersion, nil
 }

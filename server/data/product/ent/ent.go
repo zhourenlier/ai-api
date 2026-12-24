@@ -13,10 +13,14 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"project.com/data/product/ent/processedmessage"
+	"project.com/data/product/ent/setting"
 	"project.com/data/product/ent/source"
 	"project.com/data/product/ent/sourcedailystat"
 	"project.com/data/product/ent/sourceeventlog"
 	"project.com/data/product/ent/user"
+	"project.com/data/product/ent/useroauthbinding"
+	"project.com/data/product/ent/useroperationlog"
+	"project.com/data/product/ent/usersession"
 )
 
 // ent aliases to avoid import conflicts in user's code.
@@ -78,10 +82,14 @@ func checkColumn(t, c string) error {
 	initCheck.Do(func() {
 		columnCheck = sql.NewColumnCheck(map[string]func(string) bool{
 			processedmessage.Table: processedmessage.ValidColumn,
+			setting.Table:          setting.ValidColumn,
 			source.Table:           source.ValidColumn,
 			sourcedailystat.Table:  sourcedailystat.ValidColumn,
 			sourceeventlog.Table:   sourceeventlog.ValidColumn,
 			user.Table:             user.ValidColumn,
+			useroauthbinding.Table: useroauthbinding.ValidColumn,
+			useroperationlog.Table: useroperationlog.ValidColumn,
+			usersession.Table:      usersession.ValidColumn,
 		})
 	})
 	return columnCheck(t, c)

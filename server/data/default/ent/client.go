@@ -21,10 +21,13 @@ import (
 	"project.com/data/default/ent/adminoperationlog"
 	"project.com/data/default/ent/adminsession"
 	"project.com/data/default/ent/maintenancenotice"
+	"project.com/data/default/ent/oauthapp"
+	"project.com/data/default/ent/oauthsubject"
 	"project.com/data/default/ent/outboxevent"
 	"project.com/data/default/ent/permission"
 	"project.com/data/default/ent/processedmessage"
 	"project.com/data/default/ent/product"
+	"project.com/data/default/ent/productoauthapp"
 )
 
 // Client is the client that holds all ent builders.
@@ -44,6 +47,10 @@ type Client struct {
 	AdminSession *AdminSessionClient
 	// MaintenanceNotice is the client for interacting with the MaintenanceNotice builders.
 	MaintenanceNotice *MaintenanceNoticeClient
+	// OAuthApp is the client for interacting with the OAuthApp builders.
+	OAuthApp *OAuthAppClient
+	// OAuthSubject is the client for interacting with the OAuthSubject builders.
+	OAuthSubject *OAuthSubjectClient
 	// OutboxEvent is the client for interacting with the OutboxEvent builders.
 	OutboxEvent *OutboxEventClient
 	// Permission is the client for interacting with the Permission builders.
@@ -52,6 +59,8 @@ type Client struct {
 	ProcessedMessage *ProcessedMessageClient
 	// Product is the client for interacting with the Product builders.
 	Product *ProductClient
+	// ProductOAuthApp is the client for interacting with the ProductOAuthApp builders.
+	ProductOAuthApp *ProductOAuthAppClient
 }
 
 // NewClient creates a new client configured with the given options.
@@ -69,10 +78,13 @@ func (c *Client) init() {
 	c.AdminOperationLog = NewAdminOperationLogClient(c.config)
 	c.AdminSession = NewAdminSessionClient(c.config)
 	c.MaintenanceNotice = NewMaintenanceNoticeClient(c.config)
+	c.OAuthApp = NewOAuthAppClient(c.config)
+	c.OAuthSubject = NewOAuthSubjectClient(c.config)
 	c.OutboxEvent = NewOutboxEventClient(c.config)
 	c.Permission = NewPermissionClient(c.config)
 	c.ProcessedMessage = NewProcessedMessageClient(c.config)
 	c.Product = NewProductClient(c.config)
+	c.ProductOAuthApp = NewProductOAuthAppClient(c.config)
 }
 
 type (
@@ -171,10 +183,13 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		AdminOperationLog: NewAdminOperationLogClient(cfg),
 		AdminSession:      NewAdminSessionClient(cfg),
 		MaintenanceNotice: NewMaintenanceNoticeClient(cfg),
+		OAuthApp:          NewOAuthAppClient(cfg),
+		OAuthSubject:      NewOAuthSubjectClient(cfg),
 		OutboxEvent:       NewOutboxEventClient(cfg),
 		Permission:        NewPermissionClient(cfg),
 		ProcessedMessage:  NewProcessedMessageClient(cfg),
 		Product:           NewProductClient(cfg),
+		ProductOAuthApp:   NewProductOAuthAppClient(cfg),
 	}, nil
 }
 
@@ -200,10 +215,13 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		AdminOperationLog: NewAdminOperationLogClient(cfg),
 		AdminSession:      NewAdminSessionClient(cfg),
 		MaintenanceNotice: NewMaintenanceNoticeClient(cfg),
+		OAuthApp:          NewOAuthAppClient(cfg),
+		OAuthSubject:      NewOAuthSubjectClient(cfg),
 		OutboxEvent:       NewOutboxEventClient(cfg),
 		Permission:        NewPermissionClient(cfg),
 		ProcessedMessage:  NewProcessedMessageClient(cfg),
 		Product:           NewProductClient(cfg),
+		ProductOAuthApp:   NewProductOAuthAppClient(cfg),
 	}, nil
 }
 
@@ -234,8 +252,8 @@ func (c *Client) Close() error {
 func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
 		c.Admin, c.AdminGroup, c.AdminLoginLog, c.AdminOperationLog, c.AdminSession,
-		c.MaintenanceNotice, c.OutboxEvent, c.Permission, c.ProcessedMessage,
-		c.Product,
+		c.MaintenanceNotice, c.OAuthApp, c.OAuthSubject, c.OutboxEvent, c.Permission,
+		c.ProcessedMessage, c.Product, c.ProductOAuthApp,
 	} {
 		n.Use(hooks...)
 	}
@@ -246,8 +264,8 @@ func (c *Client) Use(hooks ...Hook) {
 func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
 		c.Admin, c.AdminGroup, c.AdminLoginLog, c.AdminOperationLog, c.AdminSession,
-		c.MaintenanceNotice, c.OutboxEvent, c.Permission, c.ProcessedMessage,
-		c.Product,
+		c.MaintenanceNotice, c.OAuthApp, c.OAuthSubject, c.OutboxEvent, c.Permission,
+		c.ProcessedMessage, c.Product, c.ProductOAuthApp,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -268,6 +286,10 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.AdminSession.mutate(ctx, m)
 	case *MaintenanceNoticeMutation:
 		return c.MaintenanceNotice.mutate(ctx, m)
+	case *OAuthAppMutation:
+		return c.OAuthApp.mutate(ctx, m)
+	case *OAuthSubjectMutation:
+		return c.OAuthSubject.mutate(ctx, m)
 	case *OutboxEventMutation:
 		return c.OutboxEvent.mutate(ctx, m)
 	case *PermissionMutation:
@@ -276,6 +298,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.ProcessedMessage.mutate(ctx, m)
 	case *ProductMutation:
 		return c.Product.mutate(ctx, m)
+	case *ProductOAuthAppMutation:
+		return c.ProductOAuthApp.mutate(ctx, m)
 	default:
 		return nil, fmt.Errorf("ent: unknown mutation type %T", m)
 	}
@@ -1159,6 +1183,272 @@ func (c *MaintenanceNoticeClient) mutate(ctx context.Context, m *MaintenanceNoti
 	}
 }
 
+// OAuthAppClient is a client for the OAuthApp schema.
+type OAuthAppClient struct {
+	config
+}
+
+// NewOAuthAppClient returns a client for the OAuthApp from the given config.
+func NewOAuthAppClient(c config) *OAuthAppClient {
+	return &OAuthAppClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `oauthapp.Hooks(f(g(h())))`.
+func (c *OAuthAppClient) Use(hooks ...Hook) {
+	c.hooks.OAuthApp = append(c.hooks.OAuthApp, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `oauthapp.Intercept(f(g(h())))`.
+func (c *OAuthAppClient) Intercept(interceptors ...Interceptor) {
+	c.inters.OAuthApp = append(c.inters.OAuthApp, interceptors...)
+}
+
+// Create returns a builder for creating a OAuthApp entity.
+func (c *OAuthAppClient) Create() *OAuthAppCreate {
+	mutation := newOAuthAppMutation(c.config, OpCreate)
+	return &OAuthAppCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of OAuthApp entities.
+func (c *OAuthAppClient) CreateBulk(builders ...*OAuthAppCreate) *OAuthAppCreateBulk {
+	return &OAuthAppCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *OAuthAppClient) MapCreateBulk(slice any, setFunc func(*OAuthAppCreate, int)) *OAuthAppCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &OAuthAppCreateBulk{err: fmt.Errorf("calling to OAuthAppClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*OAuthAppCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &OAuthAppCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for OAuthApp.
+func (c *OAuthAppClient) Update() *OAuthAppUpdate {
+	mutation := newOAuthAppMutation(c.config, OpUpdate)
+	return &OAuthAppUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *OAuthAppClient) UpdateOne(_m *OAuthApp) *OAuthAppUpdateOne {
+	mutation := newOAuthAppMutation(c.config, OpUpdateOne, withOAuthApp(_m))
+	return &OAuthAppUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *OAuthAppClient) UpdateOneID(id int) *OAuthAppUpdateOne {
+	mutation := newOAuthAppMutation(c.config, OpUpdateOne, withOAuthAppID(id))
+	return &OAuthAppUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for OAuthApp.
+func (c *OAuthAppClient) Delete() *OAuthAppDelete {
+	mutation := newOAuthAppMutation(c.config, OpDelete)
+	return &OAuthAppDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *OAuthAppClient) DeleteOne(_m *OAuthApp) *OAuthAppDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *OAuthAppClient) DeleteOneID(id int) *OAuthAppDeleteOne {
+	builder := c.Delete().Where(oauthapp.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &OAuthAppDeleteOne{builder}
+}
+
+// Query returns a query builder for OAuthApp.
+func (c *OAuthAppClient) Query() *OAuthAppQuery {
+	return &OAuthAppQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeOAuthApp},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a OAuthApp entity by its id.
+func (c *OAuthAppClient) Get(ctx context.Context, id int) (*OAuthApp, error) {
+	return c.Query().Where(oauthapp.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *OAuthAppClient) GetX(ctx context.Context, id int) *OAuthApp {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *OAuthAppClient) Hooks() []Hook {
+	return c.hooks.OAuthApp
+}
+
+// Interceptors returns the client interceptors.
+func (c *OAuthAppClient) Interceptors() []Interceptor {
+	return c.inters.OAuthApp
+}
+
+func (c *OAuthAppClient) mutate(ctx context.Context, m *OAuthAppMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&OAuthAppCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&OAuthAppUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&OAuthAppUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&OAuthAppDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown OAuthApp mutation op: %q", m.Op())
+	}
+}
+
+// OAuthSubjectClient is a client for the OAuthSubject schema.
+type OAuthSubjectClient struct {
+	config
+}
+
+// NewOAuthSubjectClient returns a client for the OAuthSubject from the given config.
+func NewOAuthSubjectClient(c config) *OAuthSubjectClient {
+	return &OAuthSubjectClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `oauthsubject.Hooks(f(g(h())))`.
+func (c *OAuthSubjectClient) Use(hooks ...Hook) {
+	c.hooks.OAuthSubject = append(c.hooks.OAuthSubject, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `oauthsubject.Intercept(f(g(h())))`.
+func (c *OAuthSubjectClient) Intercept(interceptors ...Interceptor) {
+	c.inters.OAuthSubject = append(c.inters.OAuthSubject, interceptors...)
+}
+
+// Create returns a builder for creating a OAuthSubject entity.
+func (c *OAuthSubjectClient) Create() *OAuthSubjectCreate {
+	mutation := newOAuthSubjectMutation(c.config, OpCreate)
+	return &OAuthSubjectCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of OAuthSubject entities.
+func (c *OAuthSubjectClient) CreateBulk(builders ...*OAuthSubjectCreate) *OAuthSubjectCreateBulk {
+	return &OAuthSubjectCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *OAuthSubjectClient) MapCreateBulk(slice any, setFunc func(*OAuthSubjectCreate, int)) *OAuthSubjectCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &OAuthSubjectCreateBulk{err: fmt.Errorf("calling to OAuthSubjectClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*OAuthSubjectCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &OAuthSubjectCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for OAuthSubject.
+func (c *OAuthSubjectClient) Update() *OAuthSubjectUpdate {
+	mutation := newOAuthSubjectMutation(c.config, OpUpdate)
+	return &OAuthSubjectUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *OAuthSubjectClient) UpdateOne(_m *OAuthSubject) *OAuthSubjectUpdateOne {
+	mutation := newOAuthSubjectMutation(c.config, OpUpdateOne, withOAuthSubject(_m))
+	return &OAuthSubjectUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *OAuthSubjectClient) UpdateOneID(id int) *OAuthSubjectUpdateOne {
+	mutation := newOAuthSubjectMutation(c.config, OpUpdateOne, withOAuthSubjectID(id))
+	return &OAuthSubjectUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for OAuthSubject.
+func (c *OAuthSubjectClient) Delete() *OAuthSubjectDelete {
+	mutation := newOAuthSubjectMutation(c.config, OpDelete)
+	return &OAuthSubjectDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *OAuthSubjectClient) DeleteOne(_m *OAuthSubject) *OAuthSubjectDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *OAuthSubjectClient) DeleteOneID(id int) *OAuthSubjectDeleteOne {
+	builder := c.Delete().Where(oauthsubject.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &OAuthSubjectDeleteOne{builder}
+}
+
+// Query returns a query builder for OAuthSubject.
+func (c *OAuthSubjectClient) Query() *OAuthSubjectQuery {
+	return &OAuthSubjectQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeOAuthSubject},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a OAuthSubject entity by its id.
+func (c *OAuthSubjectClient) Get(ctx context.Context, id int) (*OAuthSubject, error) {
+	return c.Query().Where(oauthsubject.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *OAuthSubjectClient) GetX(ctx context.Context, id int) *OAuthSubject {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *OAuthSubjectClient) Hooks() []Hook {
+	return c.hooks.OAuthSubject
+}
+
+// Interceptors returns the client interceptors.
+func (c *OAuthSubjectClient) Interceptors() []Interceptor {
+	return c.inters.OAuthSubject
+}
+
+func (c *OAuthSubjectClient) mutate(ctx context.Context, m *OAuthSubjectMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&OAuthSubjectCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&OAuthSubjectUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&OAuthSubjectUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&OAuthSubjectDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown OAuthSubject mutation op: %q", m.Op())
+	}
+}
+
 // OutboxEventClient is a client for the OutboxEvent schema.
 type OutboxEventClient struct {
 	config
@@ -1707,16 +1997,149 @@ func (c *ProductClient) mutate(ctx context.Context, m *ProductMutation) (Value, 
 	}
 }
 
+// ProductOAuthAppClient is a client for the ProductOAuthApp schema.
+type ProductOAuthAppClient struct {
+	config
+}
+
+// NewProductOAuthAppClient returns a client for the ProductOAuthApp from the given config.
+func NewProductOAuthAppClient(c config) *ProductOAuthAppClient {
+	return &ProductOAuthAppClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `productoauthapp.Hooks(f(g(h())))`.
+func (c *ProductOAuthAppClient) Use(hooks ...Hook) {
+	c.hooks.ProductOAuthApp = append(c.hooks.ProductOAuthApp, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `productoauthapp.Intercept(f(g(h())))`.
+func (c *ProductOAuthAppClient) Intercept(interceptors ...Interceptor) {
+	c.inters.ProductOAuthApp = append(c.inters.ProductOAuthApp, interceptors...)
+}
+
+// Create returns a builder for creating a ProductOAuthApp entity.
+func (c *ProductOAuthAppClient) Create() *ProductOAuthAppCreate {
+	mutation := newProductOAuthAppMutation(c.config, OpCreate)
+	return &ProductOAuthAppCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of ProductOAuthApp entities.
+func (c *ProductOAuthAppClient) CreateBulk(builders ...*ProductOAuthAppCreate) *ProductOAuthAppCreateBulk {
+	return &ProductOAuthAppCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *ProductOAuthAppClient) MapCreateBulk(slice any, setFunc func(*ProductOAuthAppCreate, int)) *ProductOAuthAppCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &ProductOAuthAppCreateBulk{err: fmt.Errorf("calling to ProductOAuthAppClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*ProductOAuthAppCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &ProductOAuthAppCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for ProductOAuthApp.
+func (c *ProductOAuthAppClient) Update() *ProductOAuthAppUpdate {
+	mutation := newProductOAuthAppMutation(c.config, OpUpdate)
+	return &ProductOAuthAppUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *ProductOAuthAppClient) UpdateOne(_m *ProductOAuthApp) *ProductOAuthAppUpdateOne {
+	mutation := newProductOAuthAppMutation(c.config, OpUpdateOne, withProductOAuthApp(_m))
+	return &ProductOAuthAppUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *ProductOAuthAppClient) UpdateOneID(id int) *ProductOAuthAppUpdateOne {
+	mutation := newProductOAuthAppMutation(c.config, OpUpdateOne, withProductOAuthAppID(id))
+	return &ProductOAuthAppUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for ProductOAuthApp.
+func (c *ProductOAuthAppClient) Delete() *ProductOAuthAppDelete {
+	mutation := newProductOAuthAppMutation(c.config, OpDelete)
+	return &ProductOAuthAppDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *ProductOAuthAppClient) DeleteOne(_m *ProductOAuthApp) *ProductOAuthAppDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *ProductOAuthAppClient) DeleteOneID(id int) *ProductOAuthAppDeleteOne {
+	builder := c.Delete().Where(productoauthapp.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &ProductOAuthAppDeleteOne{builder}
+}
+
+// Query returns a query builder for ProductOAuthApp.
+func (c *ProductOAuthAppClient) Query() *ProductOAuthAppQuery {
+	return &ProductOAuthAppQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeProductOAuthApp},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a ProductOAuthApp entity by its id.
+func (c *ProductOAuthAppClient) Get(ctx context.Context, id int) (*ProductOAuthApp, error) {
+	return c.Query().Where(productoauthapp.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *ProductOAuthAppClient) GetX(ctx context.Context, id int) *ProductOAuthApp {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *ProductOAuthAppClient) Hooks() []Hook {
+	return c.hooks.ProductOAuthApp
+}
+
+// Interceptors returns the client interceptors.
+func (c *ProductOAuthAppClient) Interceptors() []Interceptor {
+	return c.inters.ProductOAuthApp
+}
+
+func (c *ProductOAuthAppClient) mutate(ctx context.Context, m *ProductOAuthAppMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&ProductOAuthAppCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&ProductOAuthAppUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&ProductOAuthAppUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&ProductOAuthAppDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown ProductOAuthApp mutation op: %q", m.Op())
+	}
+}
+
 // hooks and interceptors per client, for fast access.
 type (
 	hooks struct {
 		Admin, AdminGroup, AdminLoginLog, AdminOperationLog, AdminSession,
-		MaintenanceNotice, OutboxEvent, Permission, ProcessedMessage,
-		Product []ent.Hook
+		MaintenanceNotice, OAuthApp, OAuthSubject, OutboxEvent, Permission,
+		ProcessedMessage, Product, ProductOAuthApp []ent.Hook
 	}
 	inters struct {
 		Admin, AdminGroup, AdminLoginLog, AdminOperationLog, AdminSession,
-		MaintenanceNotice, OutboxEvent, Permission, ProcessedMessage,
-		Product []ent.Interceptor
+		MaintenanceNotice, OAuthApp, OAuthSubject, OutboxEvent, Permission,
+		ProcessedMessage, Product, ProductOAuthApp []ent.Interceptor
 	}
 )

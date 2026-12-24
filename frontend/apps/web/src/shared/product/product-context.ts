@@ -1,7 +1,5 @@
 /**
- * 模块说明：多子产品上下文与浏览器持久化缓存管理。
- * 解析优先级：URL ?product_key（兼容 ?productKey） → 浏览器 localStorage 缓存 → 默认 test。
- * 同时按 product_key 隔离客户端登录 JWT Token，确保无刷新切换子产品时零串扰。
+ * 模块说明：多子产品上下文与浏览器产品标识缓存管理（仅管理 product_key 切换，Token 持久化全部收口于 @project/api-client）。
  */
 import { computed, ref } from 'vue';
 import { defineStore } from 'pinia';
@@ -13,8 +11,6 @@ export const DEFAULT_PRODUCT_KEY = 'test';
 export const PRODUCT_KEY_STORAGE_KEY = 'project_web_product_key';
 /** 最近切换过的子产品列表在浏览器 localStorage 中的缓存键名。 */
 export const RECENT_PRODUCTS_STORAGE_KEY = 'project_web_recent_products';
-/** 按子产品隔离的客户端 JWT Token 存储前缀。 */
-export const PRODUCT_TOKEN_STORAGE_PREFIX = 'project_web_token:';
 
 const PRODUCT_KEY_PATTERN = /^[a-z][a-z0-9_-]{1,31}$/;
 const MAX_RECENT_PRODUCTS = 8;
@@ -54,7 +50,7 @@ export function writeCachedProductKey(productKey: string): void {
   try {
     globalThis.localStorage?.setItem(PRODUCT_KEY_STORAGE_KEY, normalized);
   } catch {
-    // 隐私模式或无存储环境下仅保留内存状态
+    // 隐私模式保留内存状态
   }
 }
 
@@ -100,43 +96,11 @@ export function extractRawProductKeyFromQuery(
   return typeof candidate === 'string' ? candidate.trim() : null;
 }
 
-/** 读取指定子产品在浏览器中独立保存的客户端 JWT Token。 */
-export function getProductAccessToken(productKey: string): string {
-  const normalized = productKey.trim();
-  if (!normalized) {
-    return '';
-  }
-  try {
-    return globalThis.localStorage?.getItem(`${PRODUCT_TOKEN_STORAGE_PREFIX}${normalized}`) ?? '';
-  } catch {
-    return '';
-  }
-}
-
-/** 保存或清除指定子产品的客户端 JWT Token。 */
-export function setProductAccessToken(productKey: string, token: string): void {
-  const normalized = productKey.trim();
-  if (!normalized) {
-    return;
-  }
-  const storageKey = `${PRODUCT_TOKEN_STORAGE_PREFIX}${normalized}`;
-  try {
-    if (token.trim()) {
-      globalThis.localStorage?.setItem(storageKey, token.trim());
-    } else {
-      globalThis.localStorage?.removeItem(storageKey);
-    }
-  } catch {
-    // 忽略不可写存储
-  }
-}
-
 const activeProductKeyRef = ref<string>(readCachedProductKey() ?? getDefaultProductKey());
 const invalidQueryKeyRef = ref<string | null>(null);
 const recentProductKeysRef = ref<string[]>(
   readRecentProductKeys(activeProductKeyRef.value || getDefaultProductKey()),
 );
-const activeTokenRef = ref<string>(getProductAccessToken(activeProductKeyRef.value));
 
 /** 记录最近使用过的产品标识并置顶（保留默认产品）。 */
 function rememberRecentProductKey(productKey: string): void {
@@ -148,7 +112,7 @@ function rememberRecentProductKey(productKey: string): void {
   writeRecentProductKeys(next);
 }
 
-/** 注册子产品切换回调，供维护遮罩与联调沙盒实时响应切换事件。 */
+/** 注册子产品切换回调，供维护遮罩、SDK 会话同步与联调沙盒实时响应切换事件。 */
 export function onProductKeyChanged(listener: ProductSwitchListener): () => void {
   switchListeners.add(listener);
   return () => {
@@ -156,21 +120,9 @@ export function onProductKeyChanged(listener: ProductSwitchListener): () => void
   };
 }
 
-/** 获取当前生效的子产品 X-Product-Key（供私有 API Client 动态调用）。 */
+/** 获取当前生效的子产品 X-Product-Key（供 SDK 动态调用）。 */
 export function getActiveProductKey(): string {
   return activeProductKeyRef.value;
-}
-
-/** 获取当前激活子产品对应的客户端 JWT Token（供私有 API Client 动态调用）。 */
-export function getActiveProductAccessToken(): string {
-  return activeTokenRef.value;
-}
-
-/** 更新当前子产品的客户端 JWT Token 并同步持久化。 */
-export function updateActiveProductAccessToken(token: string): void {
-  const cleaned = token.trim();
-  setProductAccessToken(activeProductKeyRef.value, cleaned);
-  activeTokenRef.value = cleaned;
 }
 
 /** 内部统一应用新子产品标识、写入浏览器缓存并广播切换事件。 */
@@ -186,7 +138,6 @@ function applyActiveProductKey(nextKey: string, persistCache: boolean): boolean 
     writeCachedProductKey(normalized);
   }
   rememberRecentProductKey(normalized);
-  activeTokenRef.value = getProductAccessToken(normalized);
   if (previous !== normalized) {
     for (const listener of switchListeners) {
       listener(normalized, previous);
@@ -195,7 +146,7 @@ function applyActiveProductKey(nextKey: string, persistCache: boolean): boolean 
   return true;
 }
 
-/** 根据路由 query 同步产品上下文：URL 一旦传入合法 product_key 即写入浏览器缓存；未传时直接复用缓存或默认 test。 */
+/** 根据路由 query 同步产品上下文：URL 传入合法 product_key 即写入浏览器缓存；未传时复用缓存或默认 test。 */
 export function syncProductKeyFromQuery(query: LocationQuery | Record<string, unknown>): string {
   const rawFromUrl = extractRawProductKeyFromQuery(query);
   if (rawFromUrl !== null && rawFromUrl !== '') {
@@ -219,7 +170,6 @@ export function hydrateProductContextFromStorage(): string {
   const resolved = readCachedProductKey() ?? getDefaultProductKey();
   activeProductKeyRef.value = resolved;
   recentProductKeysRef.value = readRecentProductKeys(resolved);
-  activeTokenRef.value = getProductAccessToken(resolved);
   return resolved;
 }
 
@@ -254,7 +204,6 @@ export const useWebProductStore = defineStore('web-product-context', () => {
   const productKey = computed(() => activeProductKeyRef.value);
   const invalidQueryKey = computed(() => invalidQueryKeyRef.value);
   const recentProductKeys = computed(() => recentProductKeysRef.value);
-  const accessToken = computed(() => activeTokenRef.value);
   const isDefaultProduct = computed(() => activeProductKeyRef.value === getDefaultProductKey());
 
   /** 根据路由查询参数同步并缓存子产品标识。 */
@@ -272,26 +221,13 @@ export const useWebProductStore = defineStore('web-product-context', () => {
     return switchActiveProductKey(getDefaultProductKey(), router);
   }
 
-  /** 更新当前子产品的客户端登录 JWT Token。 */
-  function setToken(token: string): void {
-    updateActiveProductAccessToken(token);
-  }
-
-  /** 清除当前子产品的客户端登录 JWT Token。 */
-  function clearToken(): void {
-    updateActiveProductAccessToken('');
-  }
-
   return {
     productKey,
     invalidQueryKey,
     recentProductKeys,
-    accessToken,
     isDefaultProduct,
     syncFromRoute,
     switchProduct,
     resetToDefault,
-    setToken,
-    clearToken,
   };
 });

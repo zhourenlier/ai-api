@@ -11,10 +11,13 @@ import (
 	"project.com/data/default/ent/adminoperationlog"
 	"project.com/data/default/ent/adminsession"
 	"project.com/data/default/ent/maintenancenotice"
+	"project.com/data/default/ent/oauthapp"
+	"project.com/data/default/ent/oauthsubject"
 	"project.com/data/default/ent/outboxevent"
 	"project.com/data/default/ent/permission"
 	"project.com/data/default/ent/processedmessage"
 	"project.com/data/default/ent/product"
+	"project.com/data/default/ent/productoauthapp"
 	"project.com/data/default/ent/schema"
 )
 
@@ -216,6 +219,108 @@ func init() {
 	maintenancenotice.DefaultUpdatedAt = maintenancenoticeDescUpdatedAt.Default.(func() time.Time)
 	// maintenancenotice.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	maintenancenotice.UpdateDefaultUpdatedAt = maintenancenoticeDescUpdatedAt.UpdateDefault.(func() time.Time)
+	oauthappFields := schema.OAuthApp{}.Fields()
+	_ = oauthappFields
+	// oauthappDescAppType is the schema descriptor for app_type field.
+	oauthappDescAppType := oauthappFields[1].Descriptor()
+	// oauthapp.DefaultAppType holds the default value on creation for the app_type field.
+	oauthapp.DefaultAppType = oauthappDescAppType.Default.(int)
+	// oauthappDescName is the schema descriptor for name field.
+	oauthappDescName := oauthappFields[3].Descriptor()
+	// oauthapp.NameValidator is a validator for the "name" field. It is called by the builders before save.
+	oauthapp.NameValidator = func() func(string) error {
+		validators := oauthappDescName.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(name string) error {
+			for _, fn := range fns {
+				if err := fn(name); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// oauthappDescAppID is the schema descriptor for app_id field.
+	oauthappDescAppID := oauthappFields[4].Descriptor()
+	// oauthapp.AppIDValidator is a validator for the "app_id" field. It is called by the builders before save.
+	oauthapp.AppIDValidator = func() func(string) error {
+		validators := oauthappDescAppID.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(app_id string) error {
+			for _, fn := range fns {
+				if err := fn(app_id); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// oauthappDescStatus is the schema descriptor for status field.
+	oauthappDescStatus := oauthappFields[6].Descriptor()
+	// oauthapp.DefaultStatus holds the default value on creation for the status field.
+	oauthapp.DefaultStatus = oauthappDescStatus.Default.(int)
+	// oauthappDescRemark is the schema descriptor for remark field.
+	oauthappDescRemark := oauthappFields[7].Descriptor()
+	// oauthapp.DefaultRemark holds the default value on creation for the remark field.
+	oauthapp.DefaultRemark = oauthappDescRemark.Default.(string)
+	// oauthapp.RemarkValidator is a validator for the "remark" field. It is called by the builders before save.
+	oauthapp.RemarkValidator = oauthappDescRemark.Validators[0].(func(string) error)
+	// oauthappDescCreatedAt is the schema descriptor for created_at field.
+	oauthappDescCreatedAt := oauthappFields[8].Descriptor()
+	// oauthapp.DefaultCreatedAt holds the default value on creation for the created_at field.
+	oauthapp.DefaultCreatedAt = oauthappDescCreatedAt.Default.(func() time.Time)
+	// oauthappDescUpdatedAt is the schema descriptor for updated_at field.
+	oauthappDescUpdatedAt := oauthappFields[9].Descriptor()
+	// oauthapp.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	oauthapp.DefaultUpdatedAt = oauthappDescUpdatedAt.Default.(func() time.Time)
+	// oauthapp.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	oauthapp.UpdateDefaultUpdatedAt = oauthappDescUpdatedAt.UpdateDefault.(func() time.Time)
+	oauthsubjectFields := schema.OAuthSubject{}.Fields()
+	_ = oauthsubjectFields
+	// oauthsubjectDescName is the schema descriptor for name field.
+	oauthsubjectDescName := oauthsubjectFields[1].Descriptor()
+	// oauthsubject.NameValidator is a validator for the "name" field. It is called by the builders before save.
+	oauthsubject.NameValidator = func() func(string) error {
+		validators := oauthsubjectDescName.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(name string) error {
+			for _, fn := range fns {
+				if err := fn(name); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// oauthsubjectDescStatus is the schema descriptor for status field.
+	oauthsubjectDescStatus := oauthsubjectFields[2].Descriptor()
+	// oauthsubject.DefaultStatus holds the default value on creation for the status field.
+	oauthsubject.DefaultStatus = oauthsubjectDescStatus.Default.(int)
+	// oauthsubjectDescRemark is the schema descriptor for remark field.
+	oauthsubjectDescRemark := oauthsubjectFields[3].Descriptor()
+	// oauthsubject.DefaultRemark holds the default value on creation for the remark field.
+	oauthsubject.DefaultRemark = oauthsubjectDescRemark.Default.(string)
+	// oauthsubject.RemarkValidator is a validator for the "remark" field. It is called by the builders before save.
+	oauthsubject.RemarkValidator = oauthsubjectDescRemark.Validators[0].(func(string) error)
+	// oauthsubjectDescCreatedAt is the schema descriptor for created_at field.
+	oauthsubjectDescCreatedAt := oauthsubjectFields[4].Descriptor()
+	// oauthsubject.DefaultCreatedAt holds the default value on creation for the created_at field.
+	oauthsubject.DefaultCreatedAt = oauthsubjectDescCreatedAt.Default.(func() time.Time)
+	// oauthsubjectDescUpdatedAt is the schema descriptor for updated_at field.
+	oauthsubjectDescUpdatedAt := oauthsubjectFields[5].Descriptor()
+	// oauthsubject.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	oauthsubject.DefaultUpdatedAt = oauthsubjectDescUpdatedAt.Default.(func() time.Time)
+	// oauthsubject.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	oauthsubject.UpdateDefaultUpdatedAt = oauthsubjectDescUpdatedAt.UpdateDefault.(func() time.Time)
 	outboxeventFields := schema.OutboxEvent{}.Fields()
 	_ = outboxeventFields
 	// outboxeventDescMessageID is the schema descriptor for message_id field.
@@ -334,4 +439,24 @@ func init() {
 	product.DefaultUpdatedAt = productDescUpdatedAt.Default.(func() time.Time)
 	// product.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	product.UpdateDefaultUpdatedAt = productDescUpdatedAt.UpdateDefault.(func() time.Time)
+	productoauthappFields := schema.ProductOAuthApp{}.Fields()
+	_ = productoauthappFields
+	// productoauthappDescIsDefault is the schema descriptor for is_default field.
+	productoauthappDescIsDefault := productoauthappFields[4].Descriptor()
+	// productoauthapp.DefaultIsDefault holds the default value on creation for the is_default field.
+	productoauthapp.DefaultIsDefault = productoauthappDescIsDefault.Default.(bool)
+	// productoauthappDescEnabled is the schema descriptor for enabled field.
+	productoauthappDescEnabled := productoauthappFields[5].Descriptor()
+	// productoauthapp.DefaultEnabled holds the default value on creation for the enabled field.
+	productoauthapp.DefaultEnabled = productoauthappDescEnabled.Default.(bool)
+	// productoauthappDescCreatedAt is the schema descriptor for created_at field.
+	productoauthappDescCreatedAt := productoauthappFields[7].Descriptor()
+	// productoauthapp.DefaultCreatedAt holds the default value on creation for the created_at field.
+	productoauthapp.DefaultCreatedAt = productoauthappDescCreatedAt.Default.(func() time.Time)
+	// productoauthappDescUpdatedAt is the schema descriptor for updated_at field.
+	productoauthappDescUpdatedAt := productoauthappFields[8].Descriptor()
+	// productoauthapp.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	productoauthapp.DefaultUpdatedAt = productoauthappDescUpdatedAt.Default.(func() time.Time)
+	// productoauthapp.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	productoauthapp.UpdateDefaultUpdatedAt = productoauthappDescUpdatedAt.UpdateDefault.(func() time.Time)
 }

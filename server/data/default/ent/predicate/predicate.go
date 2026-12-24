@@ -24,6 +24,12 @@ type AdminSession func(*sql.Selector)
 // MaintenanceNotice is the predicate function for maintenancenotice builders.
 type MaintenanceNotice func(*sql.Selector)
 
+// OAuthApp is the predicate function for oauthapp builders.
+type OAuthApp func(*sql.Selector)
+
+// OAuthSubject is the predicate function for oauthsubject builders.
+type OAuthSubject func(*sql.Selector)
+
 // OutboxEvent is the predicate function for outboxevent builders.
 type OutboxEvent func(*sql.Selector)
 
@@ -35,3 +41,6 @@ type ProcessedMessage func(*sql.Selector)
 
 // Product is the predicate function for product builders.
 type Product func(*sql.Selector)
+
+// ProductOAuthApp is the predicate function for productoauthapp builders.
+type ProductOAuthApp func(*sql.Selector)

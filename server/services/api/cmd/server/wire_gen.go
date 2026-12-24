@@ -7,6 +7,7 @@
 package main
 
 import (
+	"log/slog"
 	"project.com/conf"
 	"project.com/data/bridge"
 	"project.com/data/bridge/httpbridge"
@@ -14,9 +15,14 @@ import (
 	"project.com/data/product"
 	"project.com/pkg/app"
 	"project.com/pkg/auth"
+	"project.com/pkg/captcha"
+	"project.com/pkg/cryptox"
+	"project.com/pkg/internalauth"
 	"project.com/pkg/logging"
+	"project.com/pkg/oauthx"
 	"project.com/pkg/observability"
 	"project.com/pkg/redisx"
+	"project.com/pkg/storage"
 	"project.com/services/api/api/v1"
 	"project.com/services/api/internal/biz"
 	"project.com/services/api/internal/repository"
@@ -28,7 +34,10 @@ import (
 
 // wireApp 使用 Google Wire 装配用户端 HTTP 服务的全部依赖与退出清理链。
 func wireApp() (*app.HTTPApplication, func(), error) {
-	configs := provideAPIConfig()
+	configs, err := provideAPIConfig()
+	if err != nil {
+		return nil, nil, err
+	}
 	health := common.NewHealth(configs)
 	logger := logging.New(configs)
 	middleware := common.NewMiddleware(configs, logger)
@@ -43,22 +52,71 @@ func wireApp() (*app.HTTPApplication, func(), error) {
 	cache := redisx.NewCache(client)
 	metrics := observability.NewMetrics()
 	productDBManager, cleanup3 := provideProductDBManager(configs, masterLookupAdapter, cache, metrics)
+	settingRepository := repository.NewSettingRepository(productDBManager)
+	productOAuthAppProvider := data.NewProductOAuthAppProvider(dataData)
+	oAuthAppProvider := data.NewOAuthAppProvider(dataData)
+	oAuthRepository := repository.NewOAuthRepository(productOAuthAppProvider, oAuthAppProvider, productDBManager, cache)
+	authConfigUsecase := biz.NewAuthConfigUsecase(settingRepository, oAuthRepository, cache)
+	storageStorage := storage.NewFromConfig(configs, logger)
+	authConfigServer := v1.NewAuthConfigServer(authConfigUsecase, storageStorage)
+	slideGenerator, err := captcha.NewSlideGenerator()
+	if err != nil {
+		cleanup3()
+		cleanup2()
+		cleanup()
+		return nil, nil, err
+	}
+	captchaStore := redisx.NewCaptchaStore(client)
+	captchaUsecase := biz.NewCaptchaUsecase(slideGenerator, captchaStore, configs, metrics)
+	captchaServer := v1.NewCaptchaServer(captchaUsecase)
 	userRepository := repository.NewUserRepository(productDBManager)
+	smsStore := redisx.NewSMSStore(client)
 	outboxEventProvider := data.NewOutboxEventProvider(dataData)
 	failedMessageStore := bridge.NewOutboxStoreAdapter(outboxEventProvider)
 	publisher, cleanup4 := bridge.NewFallbackPublisher(configs, failedMessageStore, logger, metrics)
+	smsUsecase := biz.NewSmsUsecase(userRepository, smsStore, captchaUsecase, publisher, configs, metrics)
+	smsServer := v1.NewSmsServer(smsUsecase)
+	emailStore := redisx.NewEmailStore(client)
+	emailUsecase := biz.NewEmailUsecase(userRepository, emailStore, captchaUsecase, publisher, configs, metrics)
+	emailServer := v1.NewEmailServer(emailUsecase)
+	userSessionRepository := repository.NewUserSessionRepository(productDBManager, cache)
 	verifier := auth.New(configs)
 	locker := redisx.NewLocker(client)
-	userUsecase := biz.NewUserUsecase(userRepository, publisher, verifier, cache, locker)
+	userUsecase := biz.NewUserUsecase(userRepository, userSessionRepository, authConfigUsecase, smsUsecase, emailUsecase, publisher, verifier, configs, cache, locker)
 	userServer := v1.NewUserServer(userUsecase)
+	registry, err := oauthx.NewRegistry(configs)
+	if err != nil {
+		cleanup4()
+		cleanup3()
+		cleanup2()
+		cleanup()
+		return nil, nil, err
+	}
+	oAuthStore := redisx.NewOAuthStore(client)
+	oAuthUsecase := biz.NewOAuthUsecase(configs, oAuthRepository, registry, oAuthStore, userUsecase)
+	oAuthServer := v1.NewOAuthServer(oAuthUsecase)
 	eventUsecase := biz.NewEventUsecase(publisher, configs)
 	eventServer := v1.NewEventServer(eventUsecase)
-	servers := v1.NewServers(userServer, eventServer)
+	cipher, err := provideCryptoCipher(configs)
+	if err != nil {
+		cleanup4()
+		cleanup3()
+		cleanup2()
+		cleanup()
+		return nil, nil, err
+	}
+	cryptoServer := v1.NewCryptoServer(configs, cipher)
+	storageUsecase := biz.NewStorageUsecase(configs, storageStorage)
+	storageServer := v1.NewStorageServer(storageUsecase)
+	servers := v1.NewServers(authConfigServer, captchaServer, smsServer, emailServer, userServer, oAuthServer, eventServer, cryptoServer, storageServer)
 	productResolverMiddleware := common.NewCachedProductResolver(masterLookupAdapter, cache)
 	productMaintenanceMiddleware := common.NewCachedProductMaintenance(masterLookupAdapter, cache)
-	optionalUserAuthMiddleware := common.NewOptionalUserAuthMiddleware(verifier, logger, metrics)
+	internalauthVerifier := provideInternalVerifier(configs)
+	userAuthStateLoader := repository.NewUserAuthStateLoader(productDBManager, cache)
+	optionalUserAuthMiddleware := provideOptionalUserAuth(verifier, internalauthVerifier, userAuthStateLoader, logger, metrics)
 	deviceResolverMiddleware := common.NewDeviceResolverMiddleware()
-	engine := server.New(configs, health, middleware, servers, productResolverMiddleware, productMaintenanceMiddleware, optionalUserAuthMiddleware, deviceResolverMiddleware)
+	cryptoTransportMiddleware := provideCryptoTransport(configs, cipher)
+	engine := server.New(configs, health, middleware, servers, productResolverMiddleware, productMaintenanceMiddleware, optionalUserAuthMiddleware, deviceResolverMiddleware, cryptoTransportMiddleware)
 	httpApplication, cleanup5, err := app.NewHTTPApplication(configs, engine, logger)
 	if err != nil {
 		cleanup4()
@@ -78,15 +136,67 @@ func wireApp() (*app.HTTPApplication, func(), error) {
 
 // wire.go:
 
-// provideAPIConfig 加载配置并将服务标识固定为 api。
-func provideAPIConfig() *conf.Configs {
+// provideAPIConfig 加载配置、校验安全配置并将服务标识固定为 api。
+func provideAPIConfig() (*conf.Configs, error) {
 	config := conf.NewConfig()
 	config.Server.Service = "api"
-	return config
+	if err := config.ValidateSecurityConfigs(); err != nil {
+		return nil, err
+	}
+	return config, nil
+}
+
+// provideInternalVerifier 按配置构建用户端 sysKey 内部鉴权验签器。
+func provideInternalVerifier(config *conf.Configs) *internalauth.Verifier {
+	clients := make([]internalauth.ClientConfig, 0, len(config.InternalAuth.Clients))
+	for _, c := range config.InternalAuth.Clients {
+		clients = append(clients, internalauth.ClientConfig{
+			ClientID:        c.ClientID,
+			Name:            c.Name,
+			Status:          c.Status,
+			Secrets:         c.Secrets,
+			AllowedProducts: c.AllowedProducts,
+			IPWhitelist:     c.IPWhitelist,
+			EncryptRequired: c.EncryptRequired,
+		})
+	}
+	return internalauth.NewVerifier(internalauth.Config{
+		Enabled:      config.InternalAuth.Enabled,
+		MaxTTL:       config.InternalAuth.MaxTTL,
+		ClockSkew:    config.InternalAuth.ClockSkew,
+		DeniedRoutes: config.InternalAuth.DeniedRoutes,
+		Clients:      clients,
+	})
+}
+
+// provideCryptoCipher 按全局加密配置加载 RSA 私钥；当模式为 off 且未配私钥时返回 nil。
+func provideCryptoCipher(config *conf.Configs) (*cryptox.Cipher, error) {
+	if config.Crypto.PrivateKeyFile == "" {
+		return nil, nil
+	}
+	return cryptox.NewFromPrivateKeyFile(config.Crypto.PrivateKeyFile)
+}
+
+// provideCryptoTransport 创建用户端全局请求解密与响应 data 加密中间件。
+func provideCryptoTransport(config *conf.Configs, cipher *cryptox.Cipher) *common.CryptoTransportMiddleware {
+	return common.NewCryptoTransportMiddleware(config.Crypto.NormalizedMode(), cipher)
 }
 
 // provideProductDBManager 创建用户端多产品连接池管理器、挂载 Redis 共享缓存并注册进程退出清理回调。
 func provideProductDBManager(config *conf.Configs, lookup *httpbridge.MasterLookupAdapter, cache *redisx.Cache, metrics *observability.Metrics) (*product.ProductDBManager, func()) {
 	manager := product.NewProductDBManager(config.Data.Product, lookup, metrics).SetCache(cache)
 	return manager, func() { _ = manager.Close() }
+}
+
+// provideOptionalUserAuth 创建客户端可选鉴权中间件并注入只读在线会话状态加载器与内部 sysKey 验签器。
+func provideOptionalUserAuth(
+	verifier *auth.Verifier,
+	internalVerifier *internalauth.Verifier,
+	loader common.UserAuthStateLoader,
+	logger *slog.Logger,
+	metrics *observability.Metrics,
+) *common.OptionalUserAuthMiddleware {
+	return common.NewOptionalUserAuthMiddleware(verifier, logger, metrics).
+		SetStateLoader(loader).
+		SetInternalVerifier(internalVerifier)
 }

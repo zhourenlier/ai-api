@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 
 	"project.com/pkg/messaging"
 )
@@ -37,8 +38,9 @@ func (processor *EventProcessor) Process(ctx context.Context, body []byte) proce
 	if err := event.Validate(); err != nil {
 		return processResult{event: event, err: err, permanent: true, code: "INVALID_EVENT"}
 	}
-	// 产品域事件（ProductID > 0）由对应产品 Handler 在目标产品子库同事务内完成 processed_messages 幂等校验。
-	useMasterIdempotency := event.ProductID == 0 && processor.repository != nil
+	// 仅 product.* 事件由产品 Handler 在目标产品子库同事务内完成 processed_messages 幂等校验；
+	// platform.* 与 sms.* 事件统一由主库 processed_messages 保障跨实例消费幂等。
+	useMasterIdempotency := !strings.HasPrefix(event.Type, "product.") && processor.repository != nil
 	if useMasterIdempotency {
 		processed, err := processor.repository.IsProcessed(ctx, consumerName, event.ID)
 		if err != nil {

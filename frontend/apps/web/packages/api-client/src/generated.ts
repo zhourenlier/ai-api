@@ -38,6 +38,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/crypto/public-key': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** 获取全局传输加密模式与 RSA-OAEP 公钥（本接口自身永不加密） */
+    get: operations['getCryptoPublicKey'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/admin/v1/health': {
     parameters: {
       query?: never;
@@ -411,7 +428,8 @@ export interface paths {
     /** 当前所选产品的用户分页列表 */
     get: operations['listAdminProductUsers'];
     put?: never;
-    post?: never;
+    /** 在当前所选产品中后台创建用户（不受前台注册开关限制） */
+    post: operations['createAdminProductUser'];
     delete?: never;
     options?: never;
     head?: never;
@@ -437,8 +455,253 @@ export interface paths {
     delete?: never;
     options?: never;
     head?: never;
-    /** 修改当前所选产品的用户昵称或状态 */
+    /** 修改当前所选产品的用户资料、手机号、邮箱、备注或状态 */
     patch: operations['updateAdminProductUser'];
+    trace?: never;
+  };
+  '/admin/v1/product-users/{id}/reset-password': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path: {
+        id: components['parameters']['ResourceID'];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** 重置当前所选产品的用户密码并强制下线全部设备 */
+    post: operations['resetAdminProductUserPassword'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/v1/product-users/{id}/cancel': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path: {
+        id: components['parameters']['ResourceID'];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** 后台注销当前所选产品的用户（清空唯一值、备份快照至操作日志并下线全部设备） */
+    post: operations['cancelAdminProductUser'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/v1/product-users/{id}/operation-logs': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path: {
+        id: components['parameters']['ResourceID'];
+      };
+      cookie?: never;
+    };
+    /** 游标分页查询指定用户的操作与注销备份日志 */
+    get: operations['listAdminProductUserOperationLogs'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/v1/product-users/{id}/sessions': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path: {
+        id: components['parameters']['ResourceID'];
+      };
+      cookie?: never;
+    };
+    /** 分页查询指定用户的在线设备或全部登录会话记录 */
+    get: operations['listAdminProductUserSessions'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/v1/product-users/{id}/sessions/revoke': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path: {
+        id: components['parameters']['ResourceID'];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** 强制下线指定用户的单台或全部在线设备 */
+    post: operations['revokeAdminProductUserSessions'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/v1/oauth-subjects': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** 查询第三方开放平台开发者主体列表 */
+    get: operations['listAdminOAuthSubjects'];
+    put?: never;
+    /** 新增第三方开放平台开发者主体 */
+    post: operations['createAdminOAuthSubject'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/v1/oauth-subjects/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components['parameters']['ResourceID'];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** 删除未被应用账号引用的开放平台主体 */
+    delete: operations['deleteAdminOAuthSubject'];
+    options?: never;
+    head?: never;
+    /** 编辑第三方开放平台开发者主体 */
+    patch: operations['updateAdminOAuthSubject'];
+    trace?: never;
+  };
+  '/admin/v1/oauth-apps': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** 查询全局第三方登录应用账号池列表 */
+    get: operations['listAdminOAuthApps'];
+    put?: never;
+    /** 新增第三方登录应用账号（AppSecret 后端加密入库） */
+    post: operations['createAdminOAuthApp'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/v1/oauth-apps/options': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** 查询全部启用中的主体与应用账号树，供产品设置下拉选用 */
+    get: operations['listAdminOAuthAppOptions'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/v1/oauth-apps/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components['parameters']['ResourceID'];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** 删除未被产品引用的第三方应用账号 */
+    delete: operations['deleteAdminOAuthApp'];
+    options?: never;
+    head?: never;
+    /** 编辑第三方登录应用账号配置（AppSecret 留空表示保持不变） */
+    patch: operations['updateAdminOAuthApp'];
+    trace?: never;
+  };
+  '/admin/v1/product-settings/oauth': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    /** 查询当前所选产品启用的第三方登录应用配置 */
+    get: operations['getAdminProductOAuthSetting'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** 保存当前所选产品的第三方登录应用选用列表（自动校验同平台主体一致性） */
+    patch: operations['updateAdminProductOAuthSetting'];
+    trace?: never;
+  };
+  '/admin/v1/product-settings/auth': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    /** 查询当前所选产品的注册/登录开关与最大在线设备数设置 */
+    get: operations['getAdminProductAuthSetting'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** 更新当前所选产品的注册/登录开关与最大在线设备数设置 */
+    patch: operations['updateAdminProductAuthSetting'];
     trace?: never;
   };
   '/admin/v1/sources': {
@@ -515,6 +778,159 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/auth/config': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** 查询当前产品开放的认证方式（密码、网页扫码、微信公众号 H5 及微信小程序） */
+    get: operations['getAuthConfig'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/auth/oauth/authorize': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** 发起第三方网页登录（支持 PC 网站扫码 web 与微信公众号内 H5 网页授权 mp） */
+    post: operations['createOAuthAuthorizeURL'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/auth/oauth/callback': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** 完成第三方网页扫码或微信公众号 H5 授权回调并签发双 Token */
+    post: operations['loginByOAuthCallback'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/auth/oauth/miniapp/login': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** 微信小程序等端内 code 直登并签发双 Token（同主体自动与 PC 扫码/公众号 H5 互通） */
+    post: operations['loginByOAuthMiniApp'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/users/me/oauth-bindings': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** 查询当前登录用户已绑定的第三方平台列表与覆盖终端 */
+    get: operations['listMyOAuthBindings'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/users/me/oauth-bindings/authorize': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** 已登录用户发起 PC 扫码或微信公众号 H5 第三方账号绑定 */
+    post: operations['createMyOAuthBindURL'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/users/me/oauth-bindings/callback': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** 已登录用户完成网页扫码或公众号 H5 回调绑定 */
+    post: operations['bindMyOAuthByCallback'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/users/me/oauth-bindings/miniapp': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** 已登录用户在微信小程序内传 code 绑定微信账号 */
+    post: operations['bindMyOAuthByMiniApp'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/users/me/oauth-bindings/unbind': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** 已登录用户解绑指定第三方平台账号（含防死号安全校验） */
+    post: operations['unbindMyOAuth'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/users': {
     parameters: {
       query?: never;
@@ -524,7 +940,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    /** 在指定产品子库注册用户 */
+    /** 在指定产品子库以账号密码注册用户 */
     post: operations['registerUser'];
     delete?: never;
     options?: never;
@@ -541,8 +957,144 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    /** 客户端用户登录并签发绑定当前设备码的访问令牌 */
+    /** 客户端用户账号密码登录（按设备上限挤下线并返回双 Token 凭证） */
     post: operations['loginUser'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/captcha/slide': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** 生成滑动拼图验证码底图与拼图块（返回 Base64 图片与一次性挑战 ID） */
+    post: operations['createSlideCaptcha'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/captcha/slide/verify': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** 核验滑动拼图坐标并签发一次性短时效票据 captchaTicket（供发短信等防刷接口前置消费） */
+    post: operations['verifySlideCaptcha'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/sms/send': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** 统一幂等发送短信验证码（按场景入 sms 队列；scene=bind 需携带登录态） */
+    post: operations['sendSmsCode'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/email/send': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** 统一幂等发送邮箱验证码（前置滑块核验，按场景入独立 email 队列；scene=bind 需携带登录态） */
+    post: operations['sendEmailCode'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/users/login/phone': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** 客户端手机号验证码登录（未注册手机号自动创建账号并签发双 Token 凭证） */
+    post: operations['loginUserByPhone'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/users/login/email': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** 客户端邮箱验证码登录（未注册邮箱自动创建账号并签发双 Token 凭证） */
+    post: operations['loginUserByEmail'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/users/token/refresh': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** 使用设备绑定的刷新凭证换取新一代 Access Token 与 Refresh Token（旧代宽限 10 分钟） */
+    post: operations['refreshUserToken'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/users/logout': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** 退出当前设备登录并吊销当前会话 */
+    post: operations['logoutUser'];
     delete?: never;
     options?: never;
     head?: never;
@@ -560,6 +1112,58 @@ export interface paths {
     get: operations['getCurrentUser'];
     put?: never;
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** 自助修改当前用户的昵称或头像 */
+    patch: operations['updateCurrentUserProfile'];
+    trace?: never;
+  };
+  '/api/v1/users/me/cancel': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** 校验当前密码后自助注销账号（清空唯一字段、写入备份日志并吊销全部会话） */
+    post: operations['cancelCurrentUser'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/users/me/email/bind': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** 已登录用户通过邮箱验证码首次绑定或覆盖换绑邮箱（记操作审计日志） */
+    post: operations['bindCurrentUserEmail'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/users/me/password': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** 校验旧密码后自助修改密码（保留当前设备在线，下线其他全部设备） */
+    post: operations['changeCurrentUserPassword'];
     delete?: never;
     options?: never;
     head?: never;
@@ -609,6 +1213,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/storage/upload-sign': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** 已登录用户申请对象存储客户端直传预签名 PUT URL 与规范对象 Key（首期开放 avatar 头像上传） */
+    post: operations['createStorageUploadSign'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/batch/query': {
     parameters: {
       query?: never;
@@ -620,6 +1241,40 @@ export interface paths {
     put?: never;
     /** 用户端只读聚合查询（单次最多 10 个子接口，受产品上下文、维护状态与设备码上下文保护） */
     post: operations['apiBatchQuery'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/v1/crypto/encrypt': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** 管理端调试加密：将明文 JSON 加密为标准客户端请求密文信封 */
+    post: operations['encryptCryptoPayload'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/v1/crypto/decrypt': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** 管理端调试解密：解密客户端请求信封或服务端响应 data 密文 */
+    post: operations['decryptCryptoPayload'];
     delete?: never;
     options?: never;
     head?: never;
@@ -920,24 +1575,130 @@ export interface components {
       data: components['schemas']['MaintenanceNoticePage'];
     };
     /**
-     * @description 产品用户状态（0=已停用, 1=正常）
+     * @description 产品用户状态（0=已停用, 1=正常, 2=已注销）
      * @enum {integer}
      */
-    ProductUserStatus: 0 | 1;
+    ProductUserStatus: 0 | 1 | 2;
     ProductUser: {
       id: number;
       username: string;
       nickname: string;
+      avatar: string;
       phone?: string | null;
+      email?: string | null;
+      registerWay: number;
+      remark?: string | null;
+      /** Format: date-time */
+      lastLoginAt?: string | null;
       status: components['schemas']['ProductUserStatus'];
+      /** Format: date-time */
+      cancelledAt?: string | null;
       /** Format: date-time */
       createdAt: string;
       /** Format: date-time */
       updatedAt: string;
     };
+    ProductUserCreateRequest: {
+      username: string;
+      /** Format: password */
+      password: string;
+      nickname?: string;
+      avatar?: string;
+      phone?: string | null;
+      email?: string | null;
+      remark?: string | null;
+      status?: components['schemas']['ProductUserStatus'];
+    };
     ProductUserUpdateRequest: {
       nickname: string;
+      avatar?: string | null;
+      phone?: string | null;
+      email?: string | null;
+      remark?: string | null;
       status: components['schemas']['ProductUserStatus'];
+    };
+    ProductUserResetPasswordRequest: {
+      /** Format: password */
+      password: string;
+    };
+    ProductUserCancelRequest: {
+      reason?: string;
+    };
+    ProductUserRevokeSessionsRequest: {
+      sessionId?: string;
+    };
+    ProductUserOperationLog: {
+      id: number;
+      userId: number;
+      type: number;
+      operatorType: number;
+      operatorId: number;
+      operatorName: string;
+      params?: {
+        [key: string]: unknown;
+      } | null;
+      ip?: string | null;
+      /** Format: date-time */
+      createdAt: string;
+    };
+    ProductUserOperationLogPage: {
+      items: components['schemas']['ProductUserOperationLog'][];
+      nextCursor: number;
+      hasMore: boolean;
+    };
+    ProductUserOperationLogListEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['ProductUserOperationLogPage'];
+    };
+    ProductUserSession: {
+      id: string;
+      userId: number;
+      deviceCode: string;
+      os: components['schemas']['DeviceOsType'];
+      ip?: string | null;
+      userAgent: string;
+      loginWay: number;
+      tokenGen: number;
+      active: boolean;
+      /** Format: date-time */
+      refreshExpiresAt: string;
+      /** Format: date-time */
+      lastRefreshedAt?: string | null;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      revokedAt?: string | null;
+      revokeReason?: number | null;
+    };
+    ProductUserSessionPage: components['schemas']['PageMeta'] & {
+      items: components['schemas']['ProductUserSession'][];
+    };
+    ProductUserSessionListEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['ProductUserSessionPage'];
+    };
+    ProductAuthSetting: {
+      passwordRegisterEnabled: boolean;
+      passwordLoginEnabled: boolean;
+      maxDevices: number;
+    };
+    ProductAuthSettingUpdateRequest: {
+      passwordRegisterEnabled?: boolean;
+      passwordLoginEnabled?: boolean;
+      maxDevices?: number;
+    };
+    ProductAuthSettingEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['ProductAuthSetting'];
+    };
+    UserAuthConfig: {
+      passwordRegisterEnabled: boolean;
+      passwordLoginEnabled: boolean;
+      webOAuthProviders: components['schemas']['OAuthProviderCode'][];
+      mpOAuthProviders: components['schemas']['OAuthProviderCode'][];
+      miniAppOAuthProviders: components['schemas']['OAuthProviderCode'][];
+      /** @description 当前公开 CDN 根域名，供前端拼接纯对象 Key 资源 */
+      cdnBaseUrl: string;
+    };
+    UserAuthConfigEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['UserAuthConfig'];
     };
     ProductUserPage: components['schemas']['PageMeta'] & {
       items: components['schemas']['ProductUser'][];
@@ -952,13 +1713,44 @@ export interface components {
       username: string;
       /** Format: password */
       password: string;
-      nickname: string;
-      phone?: string | null;
+      nickname?: string;
+    };
+    UserRefreshTokenRequest: {
+      refreshToken: string;
+    };
+    UserUpdateProfileRequest: {
+      nickname?: string;
+      avatar?: string;
+    };
+    UserChangePasswordRequest: {
+      /** Format: password */
+      oldPassword: string;
+      /** Format: password */
+      newPassword: string;
+    };
+    UserCancelSelfRequest: {
+      /** Format: password */
+      password: string;
+      reason?: string;
+    };
+    UserTokenPair: {
+      accessToken: string;
+      /** Format: date-time */
+      accessExpiresAt: string;
+      refreshToken: string;
+      /** Format: date-time */
+      refreshExpiresAt: string;
+    };
+    UserTokenPairEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['UserTokenPair'];
     };
     PublicUser: {
       id: number;
       username: string;
       nickname: string;
+      avatar: string;
+      phone?: string | null;
+      email?: string | null;
       status: components['schemas']['ProductUserStatus'];
       /** Format: date-time */
       createdAt: string;
@@ -1057,8 +1849,67 @@ export interface components {
       username: string;
       password: string;
     };
+    /**
+     * @description 短信验证码业务场景（login=手机号登录, bind=绑定手机号）
+     * @enum {string}
+     */
+    SmsScene: 'login' | 'bind';
+    SmsSendRequest: {
+      phone: string;
+      scene: components['schemas']['SmsScene'];
+      /** @description 可选请求幂等键，冷却期内重复提交幂等返回同一 messageId */
+      idempotencyKey?: string;
+      /** @description 滑动拼图核验通过后签发的一次性票据（captcha.enabled=true 时 C 端必传，合法 sysKey 内部调用可省略） */
+      captchaTicket?: string;
+    };
+    SlideCaptchaChallengeData: {
+      captchaId: string;
+      imageBase64: string;
+      thumbBase64: string;
+      tileX: number;
+      tileY: number;
+      tileWidth: number;
+      tileHeight: number;
+      masterWidth: number;
+      masterHeight: number;
+      expireSeconds: number;
+    };
+    SlideCaptchaChallengeEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['SlideCaptchaChallengeData'];
+    };
+    SlideCaptchaVerifyRequest: {
+      captchaId: string;
+      x: number;
+      y: number;
+    };
+    SlideCaptchaVerifyData: {
+      captchaTicket: string;
+      expireSeconds: number;
+    };
+    SlideCaptchaVerifyEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['SlideCaptchaVerifyData'];
+    };
+    SmsSendData: {
+      messageId: string;
+      scene: components['schemas']['SmsScene'];
+      cooldownSeconds: number;
+      expireSeconds: number;
+    };
+    SmsSendEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['SmsSendData'];
+    };
+    UserPhoneLoginRequest: {
+      phone: string;
+      code: string;
+    };
     UserLoginData: {
       token: string;
+      accessToken: string;
+      /** Format: date-time */
+      accessExpiresAt: string;
+      refreshToken: string;
+      /** Format: date-time */
+      refreshExpiresAt: string;
       user: components['schemas']['PublicUser'];
     };
     UserLoginEnvelope: components['schemas']['BaseEnvelope'] & {
@@ -1083,6 +1934,325 @@ export interface components {
     };
     SourceEventLogListEnvelope: components['schemas']['BaseEnvelope'] & {
       data: components['schemas']['SourceEventLogPage'];
+    };
+    /**
+     * @description 全局客户端传输加密模式（off=关闭, optional=兼容, required=强制）
+     * @enum {string}
+     */
+    CryptoMode: 'off' | 'optional' | 'required';
+    CryptoRequestEnvelope: {
+      key: string;
+      iv: string;
+      data: string;
+    };
+    CryptoResponseData: {
+      enc: string;
+      iv: string;
+      ct: string;
+    };
+    CryptoPublicKeyData: {
+      mode: components['schemas']['CryptoMode'];
+      alg: string;
+      publicKey: string;
+    };
+    CryptoPublicKeyEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['CryptoPublicKeyData'];
+    };
+    AdminCryptoEncryptRequest: {
+      plaintext: string;
+    };
+    AdminCryptoEncryptData: {
+      mode: components['schemas']['CryptoMode'];
+      alg: string;
+      headers: {
+        [key: string]: string;
+      };
+      envelope: components['schemas']['CryptoRequestEnvelope'];
+      aesKeyBase64: string;
+    };
+    AdminCryptoEncryptEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['AdminCryptoEncryptData'];
+    };
+    AdminCryptoDecryptRequest: {
+      /** @enum {string} */
+      target?: 'request' | 'response';
+      envelope?: components['schemas']['CryptoRequestEnvelope'];
+      encryptedData?: components['schemas']['CryptoResponseData'];
+      key?: string;
+      aesKeyBase64?: string;
+    };
+    AdminCryptoDecryptData: {
+      /** @enum {string} */
+      target: 'request' | 'response';
+      plaintext: string;
+      aesKeyBase64: string;
+    };
+    AdminCryptoDecryptEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['AdminCryptoDecryptData'];
+    };
+    /**
+     * @description 第三方平台枚举（1=微信, 2=QQ, 3=抖音, 4=快手）
+     * @enum {integer}
+     */
+    OAuthProviderInt: 1 | 2 | 3 | 4;
+    /**
+     * @description 第三方平台英文语义码
+     * @enum {string}
+     */
+    OAuthProviderCode: 'wechat' | 'qq' | 'douyin' | 'kuaishou';
+    /**
+     * @description 终端应用形态（1=PC网站扫码 web, 2=公众号H5网页 mp, 3=原生移动App native, 4=小程序 miniapp, 5=小游戏 minigame）
+     * @enum {integer}
+     */
+    OAuthAppTypeInt: 1 | 2 | 3 | 4 | 5;
+    /**
+     * @description 终端应用形态英文语义码
+     * @enum {string}
+     */
+    OAuthAppTypeCode: 'web' | 'mp' | 'native' | 'miniapp' | 'minigame';
+    /**
+     * @description 启停状态（0=已停用, 1=启用中）
+     * @enum {integer}
+     */
+    OAuthStatus: 0 | 1;
+    /**
+     * @description 微信公众号 H5 授权模式
+     * @enum {string}
+     */
+    OAuthWeChatMPScope: 'snsapi_userinfo' | 'snsapi_base';
+    OAuthSubject: {
+      id: number;
+      provider: components['schemas']['OAuthProviderInt'];
+      providerCode: components['schemas']['OAuthProviderCode'];
+      providerLabel: string;
+      name: string;
+      status: components['schemas']['OAuthStatus'];
+      remark: string;
+      appCount?: number;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      updatedAt: string;
+    };
+    OAuthSubjectEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['OAuthSubject'];
+    };
+    OAuthSubjectListData: {
+      items: components['schemas']['OAuthSubject'][];
+    };
+    OAuthSubjectListEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['OAuthSubjectListData'];
+    };
+    OAuthSubjectCreateRequest: {
+      provider: components['schemas']['OAuthProviderInt'];
+      name: string;
+      status?: components['schemas']['OAuthStatus'];
+      remark?: string;
+    };
+    OAuthSubjectUpdateRequest: {
+      name?: string;
+      status?: components['schemas']['OAuthStatus'];
+      remark?: string;
+    };
+    OAuthAppConfigView: {
+      secretMasked: string;
+      redirectUri?: string;
+      scopes?: string[];
+      mpAuthScope?: components['schemas']['OAuthWeChatMPScope'];
+      unionIdEnabled?: boolean;
+    };
+    OAuthAppConfigInput: {
+      appSecret?: string;
+      redirectUri?: string;
+      scopes?: string[];
+      mpAuthScope?: components['schemas']['OAuthWeChatMPScope'];
+      unionIdEnabled?: boolean;
+    };
+    OAuthApp: {
+      id: number;
+      provider: components['schemas']['OAuthProviderInt'];
+      providerCode: components['schemas']['OAuthProviderCode'];
+      providerLabel: string;
+      appType: components['schemas']['OAuthAppTypeInt'];
+      appTypeCode: components['schemas']['OAuthAppTypeCode'];
+      appTypeLabel: string;
+      subjectId?: number | null;
+      subjectName?: string;
+      name: string;
+      appId: string;
+      config: components['schemas']['OAuthAppConfigView'];
+      status: components['schemas']['OAuthStatus'];
+      remark: string;
+      productCount?: number;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      updatedAt: string;
+    };
+    OAuthAppEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['OAuthApp'];
+    };
+    OAuthAppListData: {
+      items: components['schemas']['OAuthApp'][];
+    };
+    OAuthAppListEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['OAuthAppListData'];
+    };
+    OAuthAppCreateRequest: {
+      provider: components['schemas']['OAuthProviderInt'];
+      appType: components['schemas']['OAuthAppTypeInt'];
+      subjectId?: number | null;
+      name: string;
+      appId: string;
+      config: components['schemas']['OAuthAppConfigInput'];
+      status?: components['schemas']['OAuthStatus'];
+      remark?: string;
+    };
+    OAuthAppUpdateRequest: {
+      subjectId?: number | null;
+      clearSubject?: boolean;
+      name?: string;
+      appId?: string;
+      config?: components['schemas']['OAuthAppConfigInput'];
+      status?: components['schemas']['OAuthStatus'];
+      remark?: string;
+    };
+    OAuthAppOptionListData: {
+      subjects: components['schemas']['OAuthSubject'][];
+      apps: components['schemas']['OAuthApp'][];
+    };
+    OAuthAppOptionListEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['OAuthAppOptionListData'];
+    };
+    ProductOAuthAppItem: {
+      id: number;
+      productId: number;
+      provider: components['schemas']['OAuthProviderInt'];
+      providerCode: components['schemas']['OAuthProviderCode'];
+      providerLabel: string;
+      appType: components['schemas']['OAuthAppTypeInt'];
+      appTypeCode: components['schemas']['OAuthAppTypeCode'];
+      appTypeLabel: string;
+      oauthAppId: number;
+      isDefault: boolean;
+      enabled: boolean;
+      subjectId?: number | null;
+      subjectName?: string;
+      appName: string;
+      appId: string;
+    };
+    ProductOAuthSetting: {
+      productId: number;
+      items: components['schemas']['ProductOAuthAppItem'][];
+    };
+    ProductOAuthSettingEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['ProductOAuthSetting'];
+    };
+    ProductOAuthAppBindingInput: {
+      oauthAppId: number;
+      isDefault?: boolean;
+      enabled?: boolean;
+    };
+    ProductOAuthSettingUpdateRequest: {
+      items: components['schemas']['ProductOAuthAppBindingInput'][];
+    };
+    OAuthAuthorizeRequest: {
+      provider: components['schemas']['OAuthProviderCode'];
+      /** @enum {string} */
+      appType?: 'web' | 'mp';
+      appId?: string;
+      scope?: components['schemas']['OAuthWeChatMPScope'];
+    };
+    OAuthAuthorizeData: {
+      provider: components['schemas']['OAuthProviderCode'];
+      appType: components['schemas']['OAuthAppTypeCode'];
+      authorizeUrl: string;
+      state: string;
+      expireSeconds: number;
+    };
+    OAuthAuthorizeEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['OAuthAuthorizeData'];
+    };
+    OAuthCallbackRequest: {
+      code: string;
+      state: string;
+    };
+    OAuthMiniAppLoginRequest: {
+      provider: components['schemas']['OAuthProviderCode'];
+      code: string;
+      appId?: string;
+    };
+    OAuthUnbindRequest: {
+      provider: components['schemas']['OAuthProviderCode'];
+    };
+    UserOAuthBindingItem: {
+      provider: components['schemas']['OAuthProviderInt'];
+      providerCode: components['schemas']['OAuthProviderCode'];
+      providerLabel: string;
+      appTypes: components['schemas']['OAuthAppTypeCode'][];
+      /** Format: date-time */
+      boundAt: string;
+    };
+    StorageUploadSignRequest: {
+      /**
+       * @default avatar
+       * @enum {string}
+       */
+      category: 'avatar';
+      contentType: string;
+      /** Format: int64 */
+      size: number;
+    };
+    StorageUploadSignData: {
+      provider: string;
+      objectKey: string;
+      uploadUrl: string;
+      method: string;
+      headers: {
+        [key: string]: string;
+      };
+      expireSeconds: number;
+      cdnBaseUrl: string;
+    };
+    StorageUploadSignEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['StorageUploadSignData'];
+    };
+    UserOAuthBindingListData: {
+      items: components['schemas']['UserOAuthBindingItem'][];
+    };
+    UserOAuthBindingListEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['UserOAuthBindingListData'];
+    };
+    /**
+     * @description 邮件验证码业务场景（login=登录/自动注册, bind=绑定/换绑邮箱）
+     * @enum {string}
+     */
+    EmailScene: 'login' | 'bind';
+    EmailSendRequest: {
+      /** Format: email */
+      email: string;
+      scene: components['schemas']['EmailScene'];
+      idempotencyKey?: string;
+      captchaTicket?: string;
+    };
+    EmailSendData: {
+      messageId: string;
+      scene: components['schemas']['EmailScene'];
+      cooldownSeconds: number;
+      expireSeconds: number;
+    };
+    EmailSendEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['EmailSendData'];
+    };
+    UserEmailLoginRequest: {
+      /** Format: email */
+      email: string;
+      code: string;
+    };
+    UserEmailBindRequest: {
+      /** Format: email */
+      email: string;
+      code: string;
     };
   };
   responses: {
@@ -1311,6 +2481,159 @@ export interface components {
         'application/json': components['schemas']['ProductUserListEnvelope'];
       };
     };
+    /** @description 用户操作与注销备份日志游标列表 */
+    ProductUserOperationLogList: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['ProductUserOperationLogListEnvelope'];
+      };
+    };
+    /** @description 用户在线设备与历史会话分页列表 */
+    ProductUserSessionList: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['ProductUserSessionListEnvelope'];
+      };
+    };
+    /** @description 产品认证与注册开关配置 */
+    ProductAuthSetting: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['ProductAuthSettingEnvelope'];
+      };
+    };
+    /** @description 客户端公开注册与登录开关配置 */
+    UserAuthConfig: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['UserAuthConfigEnvelope'];
+      };
+    };
+    /** @description 客户端双 Token 刷新响应 */
+    UserTokenPair: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['UserTokenPairEnvelope'];
+      };
+    };
+    /** @description 短信验证码已受理入队 */
+    SmsSend: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['SmsSendEnvelope'];
+      };
+    };
+    /** @description 邮箱验证码已受理入队 */
+    EmailSend: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['EmailSendEnvelope'];
+      };
+    };
+    /** @description 滑动拼图验证码挑战图片 */
+    SlideCaptchaChallenge: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['SlideCaptchaChallengeEnvelope'];
+      };
+    };
+    /** @description 滑动拼图核验通过并签发一次性票据 */
+    SlideCaptchaVerify: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['SlideCaptchaVerifyEnvelope'];
+      };
+    };
+    /** @description 第三方开放平台主体详情 */
+    OAuthSubject: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['OAuthSubjectEnvelope'];
+      };
+    };
+    /** @description 第三方开放平台主体列表 */
+    OAuthSubjectList: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['OAuthSubjectListEnvelope'];
+      };
+    };
+    /** @description 第三方登录应用账号详情 */
+    OAuthApp: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['OAuthAppEnvelope'];
+      };
+    };
+    /** @description 第三方登录应用账号池列表 */
+    OAuthAppList: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['OAuthAppListEnvelope'];
+      };
+    };
+    /** @description 启用中的第三方主体与应用下拉树 */
+    OAuthAppOptionList: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['OAuthAppOptionListEnvelope'];
+      };
+    };
+    /** @description 产品第三方登录应用选用配置 */
+    ProductOAuthSetting: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['ProductOAuthSettingEnvelope'];
+      };
+    };
+    /** @description 第三方网页授权跳转链接与一次性 state */
+    OAuthAuthorize: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['OAuthAuthorizeEnvelope'];
+      };
+    };
+    /** @description 当前用户已绑定的第三方平台列表 */
+    UserOAuthBindingList: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['UserOAuthBindingListEnvelope'];
+      };
+    };
     /** @description 用户端公开用户信息 */
     PublicUser: {
       headers: {
@@ -1327,6 +2650,33 @@ export interface components {
       };
       content: {
         'application/json': components['schemas']['BatchQueryEnvelope'];
+      };
+    };
+    /** @description 全局传输加密模式与 RSA 公钥 */
+    CryptoPublicKey: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['CryptoPublicKeyEnvelope'];
+      };
+    };
+    /** @description 管理端调试加密结果 */
+    AdminCryptoEncrypt: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['AdminCryptoEncryptEnvelope'];
+      };
+    };
+    /** @description 管理端调试解密结果 */
+    AdminCryptoDecrypt: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['AdminCryptoDecryptEnvelope'];
       };
     };
     /** @description 请求参数错误或缺少必传产品标识 */
@@ -1433,6 +2783,19 @@ export interface operations {
     requestBody?: never;
     responses: {
       200: components['responses']['Health'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  getCryptoPublicKey: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components['responses']['CryptoPublicKey'];
       500: components['responses']['InternalError'];
     };
   };
@@ -1995,7 +3358,10 @@ export interface operations {
       query?: {
         page?: components['parameters']['Page'];
         pageSize?: components['parameters']['PageSize'];
+        id?: number;
         username?: string;
+        phone?: string;
+        email?: string;
         status?: components['schemas']['ProductUserStatus'];
       };
       header: {
@@ -2012,6 +3378,32 @@ export interface operations {
       401: components['responses']['Unauthorized'];
       403: components['responses']['Forbidden'];
       404: components['responses']['NotFound'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  createAdminProductUser: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ProductUserCreateRequest'];
+      };
+    };
+    responses: {
+      201: components['responses']['ProductUser'];
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
       500: components['responses']['InternalError'];
       503: components['responses']['ServiceUnavailable'];
     };
@@ -2058,6 +3450,422 @@ export interface operations {
     };
     responses: {
       200: components['responses']['ProductUser'];
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  resetAdminProductUserPassword: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path: {
+        id: components['parameters']['ResourceID'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ProductUserResetPasswordRequest'];
+      };
+    };
+    responses: {
+      200: components['responses']['Empty'];
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  cancelAdminProductUser: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path: {
+        id: components['parameters']['ResourceID'];
+      };
+      cookie?: never;
+    };
+    requestBody?: {
+      content: {
+        'application/json': components['schemas']['ProductUserCancelRequest'];
+      };
+    };
+    responses: {
+      200: components['responses']['ProductUser'];
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  listAdminProductUserOperationLogs: {
+    parameters: {
+      query?: {
+        cursor?: number;
+        limit?: number;
+      };
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path: {
+        id: components['parameters']['ResourceID'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components['responses']['ProductUserOperationLogList'];
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  listAdminProductUserSessions: {
+    parameters: {
+      query?: {
+        page?: components['parameters']['Page'];
+        pageSize?: components['parameters']['PageSize'];
+        active?: boolean;
+      };
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path: {
+        id: components['parameters']['ResourceID'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components['responses']['ProductUserSessionList'];
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  revokeAdminProductUserSessions: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path: {
+        id: components['parameters']['ResourceID'];
+      };
+      cookie?: never;
+    };
+    requestBody?: {
+      content: {
+        'application/json': components['schemas']['ProductUserRevokeSessionsRequest'];
+      };
+    };
+    responses: {
+      200: components['responses']['Empty'];
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  listAdminOAuthSubjects: {
+    parameters: {
+      query?: {
+        provider?: components['schemas']['OAuthProviderInt'];
+        status?: components['schemas']['OAuthStatus'];
+        keyword?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components['responses']['OAuthSubjectList'];
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  createAdminOAuthSubject: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['OAuthSubjectCreateRequest'];
+      };
+    };
+    responses: {
+      201: components['responses']['OAuthSubject'];
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      409: components['responses']['Conflict'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  deleteAdminOAuthSubject: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components['parameters']['ResourceID'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components['responses']['Empty'];
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  updateAdminOAuthSubject: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components['parameters']['ResourceID'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['OAuthSubjectUpdateRequest'];
+      };
+    };
+    responses: {
+      200: components['responses']['OAuthSubject'];
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  listAdminOAuthApps: {
+    parameters: {
+      query?: {
+        provider?: components['schemas']['OAuthProviderInt'];
+        appType?: components['schemas']['OAuthAppTypeInt'];
+        subjectId?: number;
+        status?: components['schemas']['OAuthStatus'];
+        keyword?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components['responses']['OAuthAppList'];
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  createAdminOAuthApp: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['OAuthAppCreateRequest'];
+      };
+    };
+    responses: {
+      201: components['responses']['OAuthApp'];
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  listAdminOAuthAppOptions: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components['responses']['OAuthAppOptionList'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  deleteAdminOAuthApp: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components['parameters']['ResourceID'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components['responses']['Empty'];
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  updateAdminOAuthApp: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components['parameters']['ResourceID'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['OAuthAppUpdateRequest'];
+      };
+    };
+    responses: {
+      200: components['responses']['OAuthApp'];
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  getAdminProductOAuthSetting: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components['responses']['ProductOAuthSetting'];
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  updateAdminProductOAuthSetting: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ProductOAuthSettingUpdateRequest'];
+      };
+    };
+    responses: {
+      200: components['responses']['ProductOAuthSetting'];
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  getAdminProductAuthSetting: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components['responses']['ProductAuthSetting'];
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  updateAdminProductAuthSetting: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ProductAuthSettingUpdateRequest'];
+      };
+    };
+    responses: {
+      200: components['responses']['ProductAuthSetting'];
       400: components['responses']['BadRequest'];
       401: components['responses']['Unauthorized'];
       403: components['responses']['Forbidden'];
@@ -2197,6 +4005,260 @@ export interface operations {
       503: components['responses']['ServiceUnavailable'];
     };
   };
+  getAuthConfig: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+        /** @description 客户端设备唯一标识（1~120 字符；若携带有效客户端登录 Bearer Token，则优先使用 Token 内的 deviceCode 覆盖本值） */
+        'X-Device-Code': components['parameters']['DeviceCodeHeader'];
+        /** @description 客户端操作系统平台（支持名称 android/ios/harmony/windows/macos/web 或整数 0~6；缺失或非法时不拦截，统一归为 0=unknown） */
+        'X-Device-Os'?: components['parameters']['DeviceOsHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components['responses']['UserAuthConfig'];
+      400: components['responses']['BadRequest'];
+      404: components['responses']['NotFound'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  createOAuthAuthorizeURL: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+        /** @description 客户端设备唯一标识（1~120 字符；若携带有效客户端登录 Bearer Token，则优先使用 Token 内的 deviceCode 覆盖本值） */
+        'X-Device-Code': components['parameters']['DeviceCodeHeader'];
+        /** @description 客户端操作系统平台（支持名称 android/ios/harmony/windows/macos/web 或整数 0~6；缺失或非法时不拦截，统一归为 0=unknown） */
+        'X-Device-Os'?: components['parameters']['DeviceOsHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['OAuthAuthorizeRequest'];
+      };
+    };
+    responses: {
+      200: components['responses']['OAuthAuthorize'];
+      400: components['responses']['BadRequest'];
+      404: components['responses']['NotFound'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  loginByOAuthCallback: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+        /** @description 客户端设备唯一标识（1~120 字符；若携带有效客户端登录 Bearer Token，则优先使用 Token 内的 deviceCode 覆盖本值） */
+        'X-Device-Code': components['parameters']['DeviceCodeHeader'];
+        /** @description 客户端操作系统平台（支持名称 android/ios/harmony/windows/macos/web 或整数 0~6；缺失或非法时不拦截，统一归为 0=unknown） */
+        'X-Device-Os'?: components['parameters']['DeviceOsHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['OAuthCallbackRequest'];
+      };
+    };
+    responses: {
+      200: components['responses']['UserLogin'];
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  loginByOAuthMiniApp: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+        /** @description 客户端设备唯一标识（1~120 字符；若携带有效客户端登录 Bearer Token，则优先使用 Token 内的 deviceCode 覆盖本值） */
+        'X-Device-Code': components['parameters']['DeviceCodeHeader'];
+        /** @description 客户端操作系统平台（支持名称 android/ios/harmony/windows/macos/web 或整数 0~6；缺失或非法时不拦截，统一归为 0=unknown） */
+        'X-Device-Os'?: components['parameters']['DeviceOsHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['OAuthMiniAppLoginRequest'];
+      };
+    };
+    responses: {
+      200: components['responses']['UserLogin'];
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  listMyOAuthBindings: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+        /** @description 客户端设备唯一标识（1~120 字符；若携带有效客户端登录 Bearer Token，则优先使用 Token 内的 deviceCode 覆盖本值） */
+        'X-Device-Code': components['parameters']['DeviceCodeHeader'];
+        /** @description 客户端操作系统平台（支持名称 android/ios/harmony/windows/macos/web 或整数 0~6；缺失或非法时不拦截，统一归为 0=unknown） */
+        'X-Device-Os'?: components['parameters']['DeviceOsHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components['responses']['UserOAuthBindingList'];
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  createMyOAuthBindURL: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+        /** @description 客户端设备唯一标识（1~120 字符；若携带有效客户端登录 Bearer Token，则优先使用 Token 内的 deviceCode 覆盖本值） */
+        'X-Device-Code': components['parameters']['DeviceCodeHeader'];
+        /** @description 客户端操作系统平台（支持名称 android/ios/harmony/windows/macos/web 或整数 0~6；缺失或非法时不拦截，统一归为 0=unknown） */
+        'X-Device-Os'?: components['parameters']['DeviceOsHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['OAuthAuthorizeRequest'];
+      };
+    };
+    responses: {
+      200: components['responses']['OAuthAuthorize'];
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  bindMyOAuthByCallback: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+        /** @description 客户端设备唯一标识（1~120 字符；若携带有效客户端登录 Bearer Token，则优先使用 Token 内的 deviceCode 覆盖本值） */
+        'X-Device-Code': components['parameters']['DeviceCodeHeader'];
+        /** @description 客户端操作系统平台（支持名称 android/ios/harmony/windows/macos/web 或整数 0~6；缺失或非法时不拦截，统一归为 0=unknown） */
+        'X-Device-Os'?: components['parameters']['DeviceOsHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['OAuthCallbackRequest'];
+      };
+    };
+    responses: {
+      200: components['responses']['UserOAuthBindingList'];
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  bindMyOAuthByMiniApp: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+        /** @description 客户端设备唯一标识（1~120 字符；若携带有效客户端登录 Bearer Token，则优先使用 Token 内的 deviceCode 覆盖本值） */
+        'X-Device-Code': components['parameters']['DeviceCodeHeader'];
+        /** @description 客户端操作系统平台（支持名称 android/ios/harmony/windows/macos/web 或整数 0~6；缺失或非法时不拦截，统一归为 0=unknown） */
+        'X-Device-Os'?: components['parameters']['DeviceOsHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['OAuthMiniAppLoginRequest'];
+      };
+    };
+    responses: {
+      200: components['responses']['UserOAuthBindingList'];
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  unbindMyOAuth: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+        /** @description 客户端设备唯一标识（1~120 字符；若携带有效客户端登录 Bearer Token，则优先使用 Token 内的 deviceCode 覆盖本值） */
+        'X-Device-Code': components['parameters']['DeviceCodeHeader'];
+        /** @description 客户端操作系统平台（支持名称 android/ios/harmony/windows/macos/web 或整数 0~6；缺失或非法时不拦截，统一归为 0=unknown） */
+        'X-Device-Os'?: components['parameters']['DeviceOsHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['OAuthUnbindRequest'];
+      };
+    };
+    responses: {
+      200: components['responses']['UserOAuthBindingList'];
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
   registerUser: {
     parameters: {
       query?: never;
@@ -2252,6 +4314,230 @@ export interface operations {
       401: components['responses']['Unauthorized'];
       403: components['responses']['Forbidden'];
       404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  createSlideCaptcha: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+        /** @description 客户端设备唯一标识（1~120 字符；若携带有效客户端登录 Bearer Token，则优先使用 Token 内的 deviceCode 覆盖本值） */
+        'X-Device-Code': components['parameters']['DeviceCodeHeader'];
+        /** @description 客户端操作系统平台（支持名称 android/ios/harmony/windows/macos/web 或整数 0~6；缺失或非法时不拦截，统一归为 0=unknown） */
+        'X-Device-Os'?: components['parameters']['DeviceOsHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components['responses']['SlideCaptchaChallenge'];
+      400: components['responses']['BadRequest'];
+      404: components['responses']['NotFound'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  verifySlideCaptcha: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+        /** @description 客户端设备唯一标识（1~120 字符；若携带有效客户端登录 Bearer Token，则优先使用 Token 内的 deviceCode 覆盖本值） */
+        'X-Device-Code': components['parameters']['DeviceCodeHeader'];
+        /** @description 客户端操作系统平台（支持名称 android/ios/harmony/windows/macos/web 或整数 0~6；缺失或非法时不拦截，统一归为 0=unknown） */
+        'X-Device-Os'?: components['parameters']['DeviceOsHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SlideCaptchaVerifyRequest'];
+      };
+    };
+    responses: {
+      200: components['responses']['SlideCaptchaVerify'];
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      404: components['responses']['NotFound'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  sendSmsCode: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+        /** @description 客户端设备唯一标识（1~120 字符；若携带有效客户端登录 Bearer Token，则优先使用 Token 内的 deviceCode 覆盖本值） */
+        'X-Device-Code': components['parameters']['DeviceCodeHeader'];
+        /** @description 客户端操作系统平台（支持名称 android/ios/harmony/windows/macos/web 或整数 0~6；缺失或非法时不拦截，统一归为 0=unknown） */
+        'X-Device-Os'?: components['parameters']['DeviceOsHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SmsSendRequest'];
+      };
+    };
+    responses: {
+      200: components['responses']['SmsSend'];
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  sendEmailCode: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+        /** @description 客户端设备唯一标识（1~120 字符；若携带有效客户端登录 Bearer Token，则优先使用 Token 内的 deviceCode 覆盖本值） */
+        'X-Device-Code': components['parameters']['DeviceCodeHeader'];
+        /** @description 客户端操作系统平台（支持名称 android/ios/harmony/windows/macos/web 或整数 0~6；缺失或非法时不拦截，统一归为 0=unknown） */
+        'X-Device-Os'?: components['parameters']['DeviceOsHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['EmailSendRequest'];
+      };
+    };
+    responses: {
+      202: components['responses']['EmailSend'];
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  loginUserByPhone: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+        /** @description 客户端设备唯一标识（1~120 字符；若携带有效客户端登录 Bearer Token，则优先使用 Token 内的 deviceCode 覆盖本值） */
+        'X-Device-Code': components['parameters']['DeviceCodeHeader'];
+        /** @description 客户端操作系统平台（支持名称 android/ios/harmony/windows/macos/web 或整数 0~6；缺失或非法时不拦截，统一归为 0=unknown） */
+        'X-Device-Os'?: components['parameters']['DeviceOsHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UserPhoneLoginRequest'];
+      };
+    };
+    responses: {
+      200: components['responses']['UserLogin'];
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  loginUserByEmail: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+        /** @description 客户端设备唯一标识（1~120 字符；若携带有效客户端登录 Bearer Token，则优先使用 Token 内的 deviceCode 覆盖本值） */
+        'X-Device-Code': components['parameters']['DeviceCodeHeader'];
+        /** @description 客户端操作系统平台（支持名称 android/ios/harmony/windows/macos/web 或整数 0~6；缺失或非法时不拦截，统一归为 0=unknown） */
+        'X-Device-Os'?: components['parameters']['DeviceOsHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UserEmailLoginRequest'];
+      };
+    };
+    responses: {
+      200: components['responses']['UserLogin'];
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  refreshUserToken: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+        /** @description 客户端设备唯一标识（1~120 字符；若携带有效客户端登录 Bearer Token，则优先使用 Token 内的 deviceCode 覆盖本值） */
+        'X-Device-Code': components['parameters']['DeviceCodeHeader'];
+        /** @description 客户端操作系统平台（支持名称 android/ios/harmony/windows/macos/web 或整数 0~6；缺失或非法时不拦截，统一归为 0=unknown） */
+        'X-Device-Os'?: components['parameters']['DeviceOsHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UserRefreshTokenRequest'];
+      };
+    };
+    responses: {
+      200: components['responses']['UserTokenPair'];
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  logoutUser: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+        /** @description 客户端设备唯一标识（1~120 字符；若携带有效客户端登录 Bearer Token，则优先使用 Token 内的 deviceCode 覆盖本值） */
+        'X-Device-Code': components['parameters']['DeviceCodeHeader'];
+        /** @description 客户端操作系统平台（支持名称 android/ios/harmony/windows/macos/web 或整数 0~6；缺失或非法时不拦截，统一归为 0=unknown） */
+        'X-Device-Os'?: components['parameters']['DeviceOsHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components['responses']['Empty'];
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
       500: components['responses']['InternalError'];
       503: components['responses']['ServiceUnavailable'];
     };
@@ -2277,6 +4563,120 @@ export interface operations {
       401: components['responses']['Unauthorized'];
       403: components['responses']['Forbidden'];
       404: components['responses']['NotFound'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  updateCurrentUserProfile: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+        /** @description 客户端设备唯一标识（1~120 字符；若携带有效客户端登录 Bearer Token，则优先使用 Token 内的 deviceCode 覆盖本值） */
+        'X-Device-Code': components['parameters']['DeviceCodeHeader'];
+        /** @description 客户端操作系统平台（支持名称 android/ios/harmony/windows/macos/web 或整数 0~6；缺失或非法时不拦截，统一归为 0=unknown） */
+        'X-Device-Os'?: components['parameters']['DeviceOsHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UserUpdateProfileRequest'];
+      };
+    };
+    responses: {
+      200: components['responses']['PublicUser'];
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      409: components['responses']['Conflict'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  cancelCurrentUser: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+        /** @description 客户端设备唯一标识（1~120 字符；若携带有效客户端登录 Bearer Token，则优先使用 Token 内的 deviceCode 覆盖本值） */
+        'X-Device-Code': components['parameters']['DeviceCodeHeader'];
+        /** @description 客户端操作系统平台（支持名称 android/ios/harmony/windows/macos/web 或整数 0~6；缺失或非法时不拦截，统一归为 0=unknown） */
+        'X-Device-Os'?: components['parameters']['DeviceOsHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UserCancelSelfRequest'];
+      };
+    };
+    responses: {
+      200: components['responses']['Empty'];
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      409: components['responses']['Conflict'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  bindCurrentUserEmail: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+        /** @description 客户端设备唯一标识（1~120 字符；若携带有效客户端登录 Bearer Token，则优先使用 Token 内的 deviceCode 覆盖本值） */
+        'X-Device-Code': components['parameters']['DeviceCodeHeader'];
+        /** @description 客户端操作系统平台（支持名称 android/ios/harmony/windows/macos/web 或整数 0~6；缺失或非法时不拦截，统一归为 0=unknown） */
+        'X-Device-Os'?: components['parameters']['DeviceOsHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UserEmailBindRequest'];
+      };
+    };
+    responses: {
+      200: components['responses']['PublicUser'];
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  changeCurrentUserPassword: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+        /** @description 客户端设备唯一标识（1~120 字符；若携带有效客户端登录 Bearer Token，则优先使用 Token 内的 deviceCode 覆盖本值） */
+        'X-Device-Code': components['parameters']['DeviceCodeHeader'];
+        /** @description 客户端操作系统平台（支持名称 android/ios/harmony/windows/macos/web 或整数 0~6；缺失或非法时不拦截，统一归为 0=unknown） */
+        'X-Device-Os'?: components['parameters']['DeviceOsHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UserChangePasswordRequest'];
+      };
+    };
+    responses: {
+      200: components['responses']['Empty'];
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      409: components['responses']['Conflict'];
       500: components['responses']['InternalError'];
       503: components['responses']['ServiceUnavailable'];
     };
@@ -2337,6 +4737,40 @@ export interface operations {
       503: components['responses']['ServiceUnavailable'];
     };
   };
+  createStorageUploadSign: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+        /** @description 客户端设备唯一标识（1~120 字符；若携带有效客户端登录 Bearer Token，则优先使用 Token 内的 deviceCode 覆盖本值） */
+        'X-Device-Code': components['parameters']['DeviceCodeHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['StorageUploadSignRequest'];
+      };
+    };
+    responses: {
+      /** @description 成功签发限时 PUT 直传地址与对象 Key */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['StorageUploadSignEnvelope'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
   apiBatchQuery: {
     parameters: {
       query?: never;
@@ -2362,6 +4796,48 @@ export interface operations {
       401: components['responses']['Unauthorized'];
       403: components['responses']['Forbidden'];
       404: components['responses']['NotFound'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  encryptCryptoPayload: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AdminCryptoEncryptRequest'];
+      };
+    };
+    responses: {
+      200: components['responses']['AdminCryptoEncrypt'];
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  decryptCryptoPayload: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AdminCryptoDecryptRequest'];
+      };
+    };
+    responses: {
+      200: components['responses']['AdminCryptoDecrypt'];
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
       500: components['responses']['InternalError'];
       503: components['responses']['ServiceUnavailable'];
     };

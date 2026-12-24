@@ -6,6 +6,8 @@ import {
   DataAnalysis,
   Document,
   Grid,
+  Lock,
+  Connection,
   Promotion,
   Setting,
   Tickets,
@@ -19,10 +21,13 @@ export type AdminRouteKey =
   | 'products'
   | 'maintenanceNotices'
   | 'productUsers'
+  | 'productOAuthSettings'
   | 'sources'
   | 'sourceAnalytics'
   | 'admins'
   | 'groups'
+  | 'oauthApps'
+  | 'cryptoDebug'
   | 'operationLogs'
   | 'loginLogs'
   | 'forbidden'
@@ -83,6 +88,15 @@ export const ADMIN_ROUTE_MANIFEST: Record<AdminRouteKey, AdminRouteManifestEntry
     title: '产品用户',
     meta: { requiresAuth: true, requiredPermissions: ['product.user.read'] },
   },
+  productOAuthSettings: {
+    key: 'productOAuthSettings',
+    component: () => import('../modules/oauth/ProductOAuthSettingsPage.vue'),
+    menu: { group: '产品', icon: Connection },
+    name: 'productOAuthSettings',
+    path: '/product-oauth-settings',
+    title: '第三方登录',
+    meta: { requiresAuth: true, requiredPermissions: ['product.setting.read'] },
+  },
   sources: {
     key: 'sources',
     component: () => import('../modules/source/SourcesPage.vue'),
@@ -118,6 +132,24 @@ export const ADMIN_ROUTE_MANIFEST: Record<AdminRouteKey, AdminRouteManifestEntry
     path: '/groups',
     title: '管理员组',
     meta: { requiresAuth: true, requiredPermissions: ['system.admin-group.read'] },
+  },
+  oauthApps: {
+    key: 'oauthApps',
+    component: () => import('../modules/oauth/OAuthAppsPage.vue'),
+    menu: { group: '系统', icon: Connection },
+    name: 'oauthApps',
+    path: '/oauth-apps',
+    title: '第三方账号池',
+    meta: { requiresAuth: true, requiredPermissions: ['system.oauth-app.read'] },
+  },
+  cryptoDebug: {
+    key: 'cryptoDebug',
+    component: () => import('../modules/crypto/CryptoDebugPage.vue'),
+    menu: { group: '系统', icon: Lock },
+    name: 'cryptoDebug',
+    path: '/crypto-debug',
+    title: '加解密调试',
+    meta: { requiresAuth: true, requiredPermissions: ['system.crypto.debug'] },
   },
   operationLogs: {
     key: 'operationLogs',

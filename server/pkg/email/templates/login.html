@@ -1,0 +1,28 @@
+<!-- subject: 【{{.BrandName}}】登录验证码：{{.Code}} -->
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{.BrandName}} - 登录验证</title>
+</head>
+<body style="margin:0;padding:24px;background-color:#f5f7fa;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'PingFang SC','Microsoft YaHei',sans-serif;color:#1f2937;">
+  <div style="max-width:520px;margin:0 auto;background:#ffffff;border-radius:12px;overflow:hidden;border:1px solid #e5e7eb;">
+    <div style="background:#1677ff;padding:20px 28px;color:#ffffff;">
+      <div style="font-size:18px;font-weight:700;letter-spacing:0.5px;">{{.BrandName}}</div>
+      <div style="font-size:13px;opacity:0.9;margin-top:4px;">账号登录 / 注册邮箱验证</div>
+    </div>
+    <div style="padding:28px;">
+      <p style="margin:0 0 14px;font-size:15px;line-height:1.6;">您好，您正在使用邮箱 <strong>{{.Email}}</strong> 进行<strong>{{.ActionText}}</strong>，本次验证码为：</p>
+      <div style="margin:20px 0;padding:16px 20px;background:#f0f7ff;border:1px dashed #91caff;border-radius:8px;text-align:center;">
+        <span style="font-size:30px;font-weight:700;letter-spacing:6px;color:#1677ff;">{{.Code}}</span>
+      </div>
+      <p style="margin:0 0 8px;font-size:14px;color:#4b5563;line-height:1.6;">验证码有效期 <strong>{{.ExpireMinutes}} 分钟</strong>，仅限本次操作使用，请勿向任何人泄露。</p>
+      <p style="margin:0;font-size:13px;color:#9ca3af;line-height:1.6;">如果这不是您本人的操作，请忽略此邮件，您的账号不会受到影响。</p>
+    </div>
+    <div style="padding:14px 28px;background:#f9fafb;border-top:1px solid #f3f4f6;font-size:12px;color:#9ca3af;text-align:center;">
+      本邮件由系统自动发送，请勿直接回复 · © {{.Year}} {{.BrandName}}
+    </div>
+  </div>
+</body>
+</html>

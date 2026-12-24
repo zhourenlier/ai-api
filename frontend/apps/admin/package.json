@@ -13,7 +13,7 @@
     "format:check": "prettier --check .",
     "api:generate": "openapi-typescript ../../../server/third_party/openapi/openapi.yaml -o packages/api-client/src/generated.ts && prettier --write packages/api-client/src/generated.ts",
     "api:check": "node scripts/validation/check-openapi.mjs",
-    "api:no-manual-request:check": "node scripts/validation/check-no-manual-request.mjs",
+    "api:no-manual-request:check": "node scripts/validation/check-no-manual-request.mjs && node scripts/validation/check-sdk.mjs",
     "isolation:check": "node scripts/validation/check-isolation.mjs",
     "check": "npm run format:check && npm run lint && npm run typecheck && npm run api:check && npm run api:no-manual-request:check && npm run isolation:check && npm run test && npm run build"
   },

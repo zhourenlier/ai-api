@@ -6,4 +6,8 @@ import "github.com/google/wire"
 // ProviderSet 聚合用户端仓储供 Wire 依赖注入使用。
 var ProviderSet = wire.NewSet(
 	NewUserRepository,
+	NewSettingRepository,
+	NewUserSessionRepository,
+	NewUserAuthStateLoader,
+	NewOAuthRepository,
 )

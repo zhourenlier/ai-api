@@ -27,7 +27,14 @@ func NewHTTPApplication(config *conf.Configs, engine *gin.Engine, logger *slog.L
 		return nil, nil, fmt.Errorf("http server port must be positive")
 	}
 	application := &HTTPApplication{
-		server: &http.Server{Addr: config.Server.Address(), Handler: engine, ReadHeaderTimeout: 5 * time.Second},
+		server: &http.Server{
+			Addr:              config.Server.Address(),
+			Handler:           engine,
+			ReadHeaderTimeout: 5 * time.Second,
+			ReadTimeout:       15 * time.Second,
+			WriteTimeout:      30 * time.Second,
+			IdleTimeout:       60 * time.Second,
+		},
 		logger: logger,
 	}
 	return application, func() {}, nil

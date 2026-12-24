@@ -29,6 +29,20 @@ var (
 			},
 		},
 	}
+	// SettingsColumns holds the columns for the "settings" table.
+	SettingsColumns = []*schema.Column{
+		{Name: "key", Type: field.TypeString, Size: 64},
+		{Name: "value", Type: field.TypeJSON, SchemaType: map[string]string{"postgres": "jsonb"}},
+		{Name: "updated_by", Type: field.TypeInt, Nullable: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+	}
+	// SettingsTable holds the schema information for the "settings" table.
+	SettingsTable = &schema.Table{
+		Name:       "settings",
+		Columns:    SettingsColumns,
+		PrimaryKey: []*schema.Column{SettingsColumns[0]},
+	}
 	// SourcesColumns holds the columns for the "sources" table.
 	SourcesColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
@@ -114,11 +128,18 @@ var (
 	// UsersColumns holds the columns for the "users" table.
 	UsersColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
-		{Name: "username", Type: field.TypeString, Unique: true},
-		{Name: "nickname", Type: field.TypeString},
-		{Name: "phone", Type: field.TypeString, Unique: true, Nullable: true},
-		{Name: "password_hash", Type: field.TypeString},
+		{Name: "username", Type: field.TypeString, Unique: true, Size: 64},
+		{Name: "nickname", Type: field.TypeString, Size: 64},
+		{Name: "avatar", Type: field.TypeString, Size: 255, Default: ""},
+		{Name: "phone", Type: field.TypeString, Unique: true, Nullable: true, Size: 32},
+		{Name: "email", Type: field.TypeString, Unique: true, Nullable: true, Size: 128},
+		{Name: "password_hash", Type: field.TypeString, Default: ""},
+		{Name: "register_way", Type: field.TypeInt, Default: 0, SchemaType: map[string]string{"postgres": "smallint"}},
+		{Name: "remark", Type: field.TypeString, Nullable: true, Size: 600},
+		{Name: "last_login_at", Type: field.TypeTime, Nullable: true},
 		{Name: "status", Type: field.TypeInt, Default: 1, SchemaType: map[string]string{"postgres": "smallint"}},
+		{Name: "params", Type: field.TypeJSON, Nullable: true, SchemaType: map[string]string{"postgres": "jsonb"}},
+		{Name: "cancelled_at", Type: field.TypeTime, Nullable: true},
 		{Name: "created_at", Type: field.TypeTime},
 		{Name: "updated_at", Type: field.TypeTime},
 	}
@@ -131,17 +152,141 @@ var (
 			{
 				Name:    "user_status",
 				Unique:  false,
-				Columns: []*schema.Column{UsersColumns[5]},
+				Columns: []*schema.Column{UsersColumns[10]},
+			},
+			{
+				Name:    "user_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{UsersColumns[13]},
+			},
+		},
+	}
+	// UserOauthBindingsColumns holds the columns for the "user_oauth_bindings" table.
+	UserOauthBindingsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "user_id", Type: field.TypeInt},
+		{Name: "provider", Type: field.TypeInt, SchemaType: map[string]string{"postgres": "smallint"}},
+		{Name: "app_type", Type: field.TypeInt, Default: 1, SchemaType: map[string]string{"postgres": "smallint"}},
+		{Name: "subject_id", Type: field.TypeInt, Default: 0},
+		{Name: "oauth_app_id", Type: field.TypeInt, Default: 0},
+		{Name: "app_id", Type: field.TypeString, Size: 128},
+		{Name: "open_id", Type: field.TypeString, Size: 191},
+		{Name: "union_id", Type: field.TypeString, Nullable: true, Size: 191},
+		{Name: "nickname", Type: field.TypeString, Size: 128, Default: ""},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+	}
+	// UserOauthBindingsTable holds the schema information for the "user_oauth_bindings" table.
+	UserOauthBindingsTable = &schema.Table{
+		Name:       "user_oauth_bindings",
+		Columns:    UserOauthBindingsColumns,
+		PrimaryKey: []*schema.Column{UserOauthBindingsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "useroauthbinding_provider_oauth_app_id_open_id",
+				Unique:  true,
+				Columns: []*schema.Column{UserOauthBindingsColumns[2], UserOauthBindingsColumns[5], UserOauthBindingsColumns[7]},
+			},
+			{
+				Name:    "useroauthbinding_user_id_provider_oauth_app_id",
+				Unique:  true,
+				Columns: []*schema.Column{UserOauthBindingsColumns[1], UserOauthBindingsColumns[2], UserOauthBindingsColumns[5]},
+			},
+			{
+				Name:    "useroauthbinding_provider_subject_id_union_id",
+				Unique:  false,
+				Columns: []*schema.Column{UserOauthBindingsColumns[2], UserOauthBindingsColumns[4], UserOauthBindingsColumns[8]},
+			},
+			{
+				Name:    "useroauthbinding_user_id_provider",
+				Unique:  false,
+				Columns: []*schema.Column{UserOauthBindingsColumns[1], UserOauthBindingsColumns[2]},
+			},
+		},
+	}
+	// UserOperationLogsColumns holds the columns for the "user_operation_logs" table.
+	UserOperationLogsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "user_id", Type: field.TypeInt},
+		{Name: "type", Type: field.TypeInt, SchemaType: map[string]string{"postgres": "smallint"}},
+		{Name: "operator_type", Type: field.TypeInt, SchemaType: map[string]string{"postgres": "smallint"}},
+		{Name: "operator_id", Type: field.TypeInt},
+		{Name: "params", Type: field.TypeJSON, Nullable: true, SchemaType: map[string]string{"postgres": "jsonb"}},
+		{Name: "ip", Type: field.TypeString, Nullable: true, Size: 64},
+		{Name: "created_at", Type: field.TypeTime},
+	}
+	// UserOperationLogsTable holds the schema information for the "user_operation_logs" table.
+	UserOperationLogsTable = &schema.Table{
+		Name:       "user_operation_logs",
+		Columns:    UserOperationLogsColumns,
+		PrimaryKey: []*schema.Column{UserOperationLogsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "useroperationlog_user_id_id",
+				Unique:  false,
+				Columns: []*schema.Column{UserOperationLogsColumns[1], UserOperationLogsColumns[0]},
+			},
+		},
+	}
+	// UserSessionsColumns holds the columns for the "user_sessions" table.
+	UserSessionsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString, Size: 64},
+		{Name: "user_id", Type: field.TypeInt},
+		{Name: "device_code", Type: field.TypeString, Size: 128},
+		{Name: "os", Type: field.TypeInt, Default: 0, SchemaType: map[string]string{"postgres": "smallint"}},
+		{Name: "ip", Type: field.TypeString, Nullable: true, Size: 64},
+		{Name: "user_agent", Type: field.TypeString, Size: 512, Default: ""},
+		{Name: "login_way", Type: field.TypeInt, Default: 1, SchemaType: map[string]string{"postgres": "smallint"}},
+		{Name: "token_gen", Type: field.TypeInt, Default: 1},
+		{Name: "refresh_hash", Type: field.TypeString, Size: 64},
+		{Name: "prev_refresh_hash", Type: field.TypeString, Nullable: true, Size: 64},
+		{Name: "prev_valid_until", Type: field.TypeTime, Nullable: true},
+		{Name: "refresh_expires_at", Type: field.TypeTime},
+		{Name: "last_refreshed_at", Type: field.TypeTime, Nullable: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "revoked_at", Type: field.TypeTime, Nullable: true},
+		{Name: "revoke_reason", Type: field.TypeInt, Nullable: true, SchemaType: map[string]string{"postgres": "smallint"}},
+	}
+	// UserSessionsTable holds the schema information for the "user_sessions" table.
+	UserSessionsTable = &schema.Table{
+		Name:       "user_sessions",
+		Columns:    UserSessionsColumns,
+		PrimaryKey: []*schema.Column{UserSessionsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "idx_user_sessions_active_user_created",
+				Unique:  false,
+				Columns: []*schema.Column{UserSessionsColumns[1], UserSessionsColumns[13]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "revoked_at IS NULL",
+				},
+			},
+			{
+				Name:    "idx_user_sessions_user_created",
+				Unique:  false,
+				Columns: []*schema.Column{UserSessionsColumns[1], UserSessionsColumns[13]},
+			},
+			{
+				Name:    "usersession_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{UserSessionsColumns[13]},
+				Annotation: &entsql.IndexAnnotation{
+					Type: "BRIN",
+				},
 			},
 		},
 	}
 	// Tables holds all the tables in the schema.
 	Tables = []*schema.Table{
 		ProcessedMessagesTable,
+		SettingsTable,
 		SourcesTable,
 		SourceDailyStatsTable,
 		SourceEventLogsTable,
 		UsersTable,
+		UserOauthBindingsTable,
+		UserOperationLogsTable,
+		UserSessionsTable,
 	}
 )
 

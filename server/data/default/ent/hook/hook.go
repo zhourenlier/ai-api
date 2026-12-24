@@ -81,6 +81,30 @@ func (f MaintenanceNoticeFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.MaintenanceNoticeMutation", m)
 }
 
+// The OAuthAppFunc type is an adapter to allow the use of ordinary
+// function as OAuthApp mutator.
+type OAuthAppFunc func(context.Context, *ent.OAuthAppMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f OAuthAppFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.OAuthAppMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.OAuthAppMutation", m)
+}
+
+// The OAuthSubjectFunc type is an adapter to allow the use of ordinary
+// function as OAuthSubject mutator.
+type OAuthSubjectFunc func(context.Context, *ent.OAuthSubjectMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f OAuthSubjectFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.OAuthSubjectMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.OAuthSubjectMutation", m)
+}
+
 // The OutboxEventFunc type is an adapter to allow the use of ordinary
 // function as OutboxEvent mutator.
 type OutboxEventFunc func(context.Context, *ent.OutboxEventMutation) (ent.Value, error)
@@ -127,6 +151,18 @@ func (f ProductFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, err
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ProductMutation", m)
+}
+
+// The ProductOAuthAppFunc type is an adapter to allow the use of ordinary
+// function as ProductOAuthApp mutator.
+type ProductOAuthAppFunc func(context.Context, *ent.ProductOAuthAppMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f ProductOAuthAppFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.ProductOAuthAppMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ProductOAuthAppMutation", m)
 }
 
 // Condition is a hook condition function.

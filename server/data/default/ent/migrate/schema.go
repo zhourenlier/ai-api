@@ -195,6 +195,71 @@ var (
 			},
 		},
 	}
+	// OauthAppsColumns holds the columns for the "oauth_apps" table.
+	OauthAppsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "provider", Type: field.TypeInt, SchemaType: map[string]string{"postgres": "smallint"}},
+		{Name: "app_type", Type: field.TypeInt, Default: 1, SchemaType: map[string]string{"postgres": "smallint"}},
+		{Name: "subject_id", Type: field.TypeInt, Nullable: true},
+		{Name: "name", Type: field.TypeString, Unique: true, Size: 100},
+		{Name: "app_id", Type: field.TypeString, Size: 128},
+		{Name: "config", Type: field.TypeJSON, SchemaType: map[string]string{"postgres": "jsonb"}},
+		{Name: "status", Type: field.TypeInt, Default: 1, SchemaType: map[string]string{"postgres": "smallint"}},
+		{Name: "remark", Type: field.TypeString, Size: 500, Default: ""},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+	}
+	// OauthAppsTable holds the schema information for the "oauth_apps" table.
+	OauthAppsTable = &schema.Table{
+		Name:       "oauth_apps",
+		Columns:    OauthAppsColumns,
+		PrimaryKey: []*schema.Column{OauthAppsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "oauthapp_provider_app_id",
+				Unique:  true,
+				Columns: []*schema.Column{OauthAppsColumns[1], OauthAppsColumns[5]},
+			},
+			{
+				Name:    "oauthapp_subject_id",
+				Unique:  false,
+				Columns: []*schema.Column{OauthAppsColumns[3]},
+			},
+			{
+				Name:    "oauthapp_provider_app_type_status",
+				Unique:  false,
+				Columns: []*schema.Column{OauthAppsColumns[1], OauthAppsColumns[2], OauthAppsColumns[7]},
+			},
+		},
+	}
+	// OauthSubjectsColumns holds the columns for the "oauth_subjects" table.
+	OauthSubjectsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "provider", Type: field.TypeInt, SchemaType: map[string]string{"postgres": "smallint"}},
+		{Name: "name", Type: field.TypeString, Size: 100},
+		{Name: "status", Type: field.TypeInt, Default: 1, SchemaType: map[string]string{"postgres": "smallint"}},
+		{Name: "remark", Type: field.TypeString, Size: 500, Default: ""},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+	}
+	// OauthSubjectsTable holds the schema information for the "oauth_subjects" table.
+	OauthSubjectsTable = &schema.Table{
+		Name:       "oauth_subjects",
+		Columns:    OauthSubjectsColumns,
+		PrimaryKey: []*schema.Column{OauthSubjectsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "oauthsubject_provider_name",
+				Unique:  true,
+				Columns: []*schema.Column{OauthSubjectsColumns[1], OauthSubjectsColumns[2]},
+			},
+			{
+				Name:    "oauthsubject_provider_status",
+				Unique:  false,
+				Columns: []*schema.Column{OauthSubjectsColumns[1], OauthSubjectsColumns[3]},
+			},
+		},
+	}
 	// OutboxEventsColumns holds the columns for the "outbox_events" table.
 	OutboxEventsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
@@ -309,6 +374,42 @@ var (
 			},
 		},
 	}
+	// ProductOauthAppsColumns holds the columns for the "product_oauth_apps" table.
+	ProductOauthAppsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "product_id", Type: field.TypeInt},
+		{Name: "provider", Type: field.TypeInt, SchemaType: map[string]string{"postgres": "smallint"}},
+		{Name: "app_type", Type: field.TypeInt, SchemaType: map[string]string{"postgres": "smallint"}},
+		{Name: "oauth_app_id", Type: field.TypeInt},
+		{Name: "is_default", Type: field.TypeBool, Default: true},
+		{Name: "enabled", Type: field.TypeBool, Default: true},
+		{Name: "updated_by", Type: field.TypeInt, Nullable: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+	}
+	// ProductOauthAppsTable holds the schema information for the "product_oauth_apps" table.
+	ProductOauthAppsTable = &schema.Table{
+		Name:       "product_oauth_apps",
+		Columns:    ProductOauthAppsColumns,
+		PrimaryKey: []*schema.Column{ProductOauthAppsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "productoauthapp_product_id_oauth_app_id",
+				Unique:  true,
+				Columns: []*schema.Column{ProductOauthAppsColumns[1], ProductOauthAppsColumns[4]},
+			},
+			{
+				Name:    "productoauthapp_product_id_provider_app_type_enabled",
+				Unique:  false,
+				Columns: []*schema.Column{ProductOauthAppsColumns[1], ProductOauthAppsColumns[2], ProductOauthAppsColumns[3], ProductOauthAppsColumns[6]},
+			},
+			{
+				Name:    "productoauthapp_oauth_app_id",
+				Unique:  false,
+				Columns: []*schema.Column{ProductOauthAppsColumns[4]},
+			},
+		},
+	}
 	// AdminGroupsColumns holds the columns for the "admin_groups" table.
 	AdminGroupsColumns = []*schema.Column{
 		{Name: "admin_id", Type: field.TypeInt},
@@ -367,10 +468,13 @@ var (
 		AdminOperationLogsTable,
 		AdminSessionsTable,
 		MaintenanceNoticesTable,
+		OauthAppsTable,
+		OauthSubjectsTable,
 		OutboxEventsTable,
 		PermissionsTable,
 		ProcessedMessagesTable,
 		ProductsTable,
+		ProductOauthAppsTable,
 		AdminGroupsTable,
 		AdminGroupPermissionsTable,
 	}

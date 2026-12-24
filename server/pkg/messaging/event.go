@@ -19,6 +19,10 @@ const (
 	EventProductUserRegistered = "product.user.registered"
 	// EventProductSourceEventReported 表示客户端或业务服务上报了单条推广渠道闭环事件。
 	EventProductSourceEventReported = "product.source.event_reported"
+	// EventSMSSendRequested 表示请求经独立 sms 队列异步下发单条短信验证码。
+	EventSMSSendRequested = "sms.message.send_requested"
+	// EventEmailSendRequested 表示请求经独立 email 队列异步下发单条邮件验证码。
+	EventEmailSendRequested = "email.message.send_requested"
 )
 
 const (
@@ -78,6 +82,24 @@ type ProductSourceEventPayload struct {
 	Os         int    `json:"os,omitempty"`
 }
 
+// SMSSendPayload 描述投递至独立 sms 队列的短信验证码下发载荷。
+type SMSSendPayload struct {
+	ProductKey    string `json:"productKey,omitempty"`
+	Phone         string `json:"phone"`
+	Scene         string `json:"scene"`
+	Code          string `json:"code"`
+	ExpireSeconds int    `json:"expireSeconds"`
+}
+
+// EmailSendPayload 描述投递至独立 email 队列的邮件验证码下发载荷。
+type EmailSendPayload struct {
+	ProductKey    string `json:"productKey,omitempty"`
+	Email         string `json:"email"`
+	Scene         string `json:"scene"`
+	Code          string `json:"code"`
+	ExpireSeconds int    `json:"expireSeconds"`
+}
+
 // Event 是通过 RabbitMQ 交换的统一稳定事件信封。
 type Event struct {
 	ID            string          `json:"id"`
@@ -89,7 +111,7 @@ type Event struct {
 	Payload       json.RawMessage `json:"payload"`
 }
 
-// Validate 校验事件信封完整性；product.* 事件必须携带大于 0 的整数 productId，platform.* 事件不得携带 productId。
+// Validate 校验事件信封完整性；product.* 事件必须携带正整数 productId，platform.* 不得携带 productId，sms.* 允许可选非负 productId。
 func (event Event) Validate() error {
 	if event.ID == "" || event.Type == "" || event.Version <= 0 || event.OccurredAt.IsZero() {
 		return fmt.Errorf("event id, type, positive version, and occurredAt are required")
@@ -99,6 +121,9 @@ func (event Event) Validate() error {
 	}
 	if strings.HasPrefix(event.Type, "platform.") && event.ProductID != 0 {
 		return fmt.Errorf("platform event %q must not carry productId", event.Type)
+	}
+	if (strings.HasPrefix(event.Type, "sms.") || strings.HasPrefix(event.Type, "email.")) && event.ProductID < 0 {
+		return fmt.Errorf("notification event %q must not carry negative productId", event.Type)
 	}
 	return nil
 }

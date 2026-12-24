@@ -66,14 +66,43 @@ function apiMock(overrides: Partial<AdminClient> = {}): AdminClient {
     updateMaintenanceNotice: vi.fn(),
     deleteMaintenanceNotice: vi.fn(),
     listProductUsers: vi.fn().mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 20 }),
+    createProductUser: vi.fn(),
     getProductUser: vi.fn(),
     updateProductUser: vi.fn(),
+    resetProductUserPassword: vi.fn(),
+    cancelProductUser: vi.fn(),
+    listProductUserOperationLogs: vi
+      .fn()
+      .mockResolvedValue({ items: [], nextCursor: 0, hasMore: false }),
+    listProductUserSessions: vi
+      .fn()
+      .mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 20 }),
+    revokeProductUserSessions: vi.fn(),
+    getProductAuthSetting: vi.fn().mockResolvedValue({
+      passwordRegisterEnabled: true,
+      passwordLoginEnabled: true,
+      maxDevices: 3,
+    }),
+    updateProductAuthSetting: vi.fn(),
     listSources: vi.fn().mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 20 }),
     createSource: vi.fn(),
     deleteSource: vi.fn(),
     listSourceDailyStats: vi.fn().mockResolvedValue([]),
     listSourceEventLogs: vi.fn().mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 20 }),
     batchQuery: vi.fn().mockResolvedValue({ results: {} }),
+    encryptCryptoPayload: vi.fn(),
+    decryptCryptoPayload: vi.fn(),
+    listOAuthSubjects: vi.fn().mockResolvedValue([]),
+    createOAuthSubject: vi.fn(),
+    updateOAuthSubject: vi.fn(),
+    deleteOAuthSubject: vi.fn(),
+    listOAuthApps: vi.fn().mockResolvedValue([]),
+    listOAuthAppOptions: vi.fn().mockResolvedValue({ subjects: [], apps: [] }),
+    createOAuthApp: vi.fn(),
+    updateOAuthApp: vi.fn(),
+    deleteOAuthApp: vi.fn(),
+    getProductOAuthSetting: vi.fn().mockResolvedValue({ productId: 1, items: [] }),
+    updateProductOAuthSetting: vi.fn(),
     ...overrides,
   };
 }

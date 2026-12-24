@@ -12,8 +12,10 @@ import (
 	productdata "project.com/data/product"
 	"project.com/pkg/app"
 	"project.com/pkg/auth"
+	"project.com/pkg/cryptox"
 	"project.com/pkg/logging"
 	"project.com/pkg/messaging"
+	"project.com/pkg/oauthx"
 	"project.com/pkg/observability"
 	"project.com/pkg/redisx"
 	v1 "project.com/services/admin/api/v1"
@@ -35,7 +37,9 @@ func wireApp() (*app.HTTPApplication, func(), error) {
 		logging.New,
 		observability.NewMetrics,
 		redisx.ProviderSet,
+		oauthx.ProviderSet,
 		auth.New,
+		provideCryptoCipher,
 		provideProductDBManager,
 		common.NewCachedProductResolver,
 		provideCacheInvalidator,
@@ -52,20 +56,33 @@ func wireApp() (*app.HTTPApplication, func(), error) {
 		wire.Bind(new(v1.ProductService), new(*biz.ProductUsecase)),
 		wire.Bind(new(v1.MaintenanceNoticeService), new(*biz.MaintenanceNoticeUsecase)),
 		wire.Bind(new(v1.ProductUserService), new(*biz.ProductUserUsecase)),
+		wire.Bind(new(v1.ProductSettingService), new(*biz.ProductSettingUsecase)),
 		wire.Bind(new(v1.SourceService), new(*biz.SourceUsecase)),
+		wire.Bind(new(v1.OAuthAppService), new(*biz.OAuthAppUsecase)),
 		appserver.ProviderSet,
 		app.NewHTTPApplication,
 	))
 }
 
-// provideAdminConfig 加载配置并将服务标识与监听端口切换为管理端配置。
-func provideAdminConfig() *conf.Configs {
+// provideAdminConfig 加载配置、校验安全配置并将服务标识与监听端口切换为管理端配置。
+func provideAdminConfig() (*conf.Configs, error) {
 	config := conf.NewConfig()
 	config.Server.Service = "admin"
 	if config.Admin.Http.Port != 0 {
 		config.Server.Http = config.Admin.Http
 	}
-	return config
+	if err := config.ValidateSecurityConfigs(); err != nil {
+		return nil, err
+	}
+	return config, nil
+}
+
+// provideCryptoCipher 按全局加密配置加载 RSA 私钥供管理端加解密调试接口使用；未配私钥时返回 nil。
+func provideCryptoCipher(config *conf.Configs) (*cryptox.Cipher, error) {
+	if config.Crypto.PrivateKeyFile == "" {
+		return nil, nil
+	}
+	return cryptox.NewFromPrivateKeyFile(config.Crypto.PrivateKeyFile)
 }
 
 // provideProductDBManager 创建管理端多产品连接池管理器、挂载 Redis 共享缓存并注册进程退出清理回调。

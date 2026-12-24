@@ -1,0 +1,28 @@
+<!-- subject: 【{{.BrandName}}】绑定邮箱验证码：{{.Code}} -->
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{.BrandName}} - 绑定邮箱验证</title>
+</head>
+<body style="margin:0;padding:24px;background-color:#f5f7fa;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'PingFang SC','Microsoft YaHei',sans-serif;color:#1f2937;">
+  <div style="max-width:520px;margin:0 auto;background:#ffffff;border-radius:12px;overflow:hidden;border:1px solid #e5e7eb;">
+    <div style="background:#0f766e;padding:20px 28px;color:#ffffff;">
+      <div style="font-size:18px;font-weight:700;letter-spacing:0.5px;">{{.BrandName}}</div>
+      <div style="font-size:13px;opacity:0.9;margin-top:4px;">个人中心邮箱绑定 / 换绑验证</div>
+    </div>
+    <div style="padding:28px;">
+      <p style="margin:0 0 14px;font-size:15px;line-height:1.6;">您好，您正在将邮箱 <strong>{{.Email}}</strong> 绑定到您的账号，请使用以下验证码完成<strong>{{.ActionText}}</strong>：</p>
+      <div style="margin:20px 0;padding:16px 20px;background:#f0fdfa;border:1px dashed #5eead4;border-radius:8px;text-align:center;">
+        <span style="font-size:30px;font-weight:700;letter-spacing:6px;color:#0f766e;">{{.Code}}</span>
+      </div>
+      <p style="margin:0 0 8px;font-size:14px;color:#4b5563;line-height:1.6;">验证码有效期 <strong>{{.ExpireMinutes}} 分钟</strong>，验证通过后该邮箱将作为您的登录与安全凭据。</p>
+      <p style="margin:0;font-size:13px;color:#9ca3af;line-height:1.6;">如非本人发起的绑定或换绑请求，请忽略本邮件并及时检查账号安全。</p>
+    </div>
+    <div style="padding:14px 28px;background:#f9fafb;border-top:1px solid #f3f4f6;font-size:12px;color:#9ca3af;text-align:center;">
+      本邮件由系统自动发送，请勿直接回复 · © {{.Year}} {{.BrandName}}
+    </div>
+  </div>
+</body>
+</html>

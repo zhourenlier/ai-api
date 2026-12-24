@@ -22,6 +22,9 @@ type Middleware struct {
 
 // NewMiddleware 按配置跨域白名单与日志器创建公共 HTTP 中间件集合。
 func NewMiddleware(config *conf.Configs, logger *slog.Logger) *Middleware {
+	if logger == nil {
+		logger = slog.Default()
+	}
 	allowedOrigins := make(map[string]struct{}, len(config.Other.AllowOrigins))
 	for _, origin := range config.Other.AllowOrigins {
 		allowedOrigins[origin] = struct{}{}
@@ -29,19 +32,37 @@ func NewMiddleware(config *conf.Configs, logger *slog.Logger) *Middleware {
 	return &Middleware{allowedOrigins: allowedOrigins, logger: logger, service: config.Server.Service}
 }
 
-// Common 返回所有 HTTP 服务默认挂载的恢复、请求追踪日志与跨域中间件链。
+// Common 返回所有 HTTP 服务默认挂载的请求追踪日志、统一信封 Panic 恢复与跨域中间件链。
 func (m *Middleware) Common() []gin.HandlerFunc {
-	return []gin.HandlerFunc{gin.Recovery(), m.requestLogger(), m.cors()}
+	return []gin.HandlerFunc{m.requestLogger(), m.recovery(), m.cors()}
 }
 
-// cors 按配置白名单设置跨域响应头（放行 Authorization、Content-Type、X-Request-ID、X-Product-Key、X-Device-Code 与 X-Device-Os）并处理预检请求。
+// recovery 捕获未处理 Panic，输出结构化错误日志并返回标准 500 JSON 信封。
+func (m *Middleware) recovery() gin.HandlerFunc {
+	return gin.CustomRecovery(func(ctx *gin.Context, recovered any) {
+		requestID, _ := ctx.Get(httpx.RequestIDKey)
+		if m.logger != nil {
+			m.logger.Error("http panic recovered",
+				"request_id", requestID,
+				"action", ctx.FullPath(),
+				"method", ctx.Request.Method,
+				"panic", recovered,
+			)
+		}
+		httpx.Failure(ctx, http.StatusInternalServerError, "INTERNAL_ERROR", "服务暂时不可用")
+		ctx.Abort()
+	})
+}
+
+// cors 按配置白名单设置跨域响应头（含加密传输头 X-Encrypt / X-Encrypt-Key 与响应暴露头 X-Encrypted）并处理预检请求。
 func (m *Middleware) cors() gin.HandlerFunc {
 	return func(ctx *gin.Context) {
 		origin := ctx.GetHeader("Origin")
 		if _, ok := m.allowedOrigins[origin]; ok {
 			ctx.Header("Access-Control-Allow-Origin", origin)
 			ctx.Header("Vary", "Origin")
-			ctx.Header("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Request-ID, X-Product-Key, X-Device-Code, X-Device-Os")
+			ctx.Header("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Request-ID, X-Product-Key, X-Device-Code, X-Device-Os, X-Encrypt, X-Encrypt-Key")
+			ctx.Header("Access-Control-Expose-Headers", "X-Request-ID, X-Encrypted")
 			ctx.Header("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
 		}
 		if ctx.Request.Method == http.MethodOptions {

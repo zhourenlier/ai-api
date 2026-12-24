@@ -57,6 +57,10 @@ func RegisterRoutes(
 	authenticated.GET("/operation-logs", authorize("system.audit-log.read"), servers.AuditLog.ListOperations)
 	authenticated.GET("/operation-logs/:id", authorize("system.audit-log.read"), servers.AuditLog.GetOperation)
 	authenticated.GET("/login-logs", authorize("system.audit-log.read"), servers.AuditLog.ListLogins)
+	if servers.Crypto != nil {
+		authenticated.POST("/crypto/encrypt", audit("system.crypto.debug", "crypto.encrypt", "crypto"), authorize("system.crypto.debug"), servers.Crypto.Encrypt)
+		authenticated.POST("/crypto/decrypt", audit("system.crypto.debug", "crypto.decrypt", "crypto"), authorize("system.crypto.debug"), servers.Crypto.Decrypt)
+	}
 
 	// 平台级主库接口：产品管理与单产品维护通知（不受产品子库状态或维护模式拦截）
 	authenticated.GET("/products", authorize("system.product.read"), servers.Product.List)
@@ -71,14 +75,41 @@ func RegisterRoutes(
 	authenticated.PATCH("/maintenance-notices/:id", audit("system.maintenance.update", "maintenance-notice.update", "maintenance_notice"), authorize("system.maintenance.update"), servers.MaintenanceNotice.Update)
 	authenticated.DELETE("/maintenance-notices/:id", audit("system.maintenance.delete", "maintenance-notice.delete", "maintenance_notice"), authorize("system.maintenance.delete"), servers.MaintenanceNotice.Delete)
 
+	if servers.OAuthApp != nil {
+		authenticated.GET("/oauth-subjects", authorize("system.oauth-app.read"), servers.OAuthApp.ListSubjects)
+		authenticated.POST("/oauth-subjects", audit("system.oauth-app.create", "oauth-subject.create", "oauth_subject"), authorize("system.oauth-app.create"), servers.OAuthApp.CreateSubject)
+		authenticated.PATCH("/oauth-subjects/:id", audit("system.oauth-app.update", "oauth-subject.update", "oauth_subject"), authorize("system.oauth-app.update"), servers.OAuthApp.UpdateSubject)
+		authenticated.DELETE("/oauth-subjects/:id", audit("system.oauth-app.delete", "oauth-subject.delete", "oauth_subject"), authorize("system.oauth-app.delete"), servers.OAuthApp.DeleteSubject)
+
+		authenticated.GET("/oauth-apps", authorize("system.oauth-app.read"), servers.OAuthApp.ListApps)
+		authenticated.POST("/oauth-apps", audit("system.oauth-app.create", "oauth-app.create", "oauth_app"), authorize("system.oauth-app.create"), servers.OAuthApp.CreateApp)
+		authenticated.GET("/oauth-apps/options", authorize("product.setting.read"), servers.OAuthApp.ListOptions)
+		authenticated.PATCH("/oauth-apps/:id", audit("system.oauth-app.update", "oauth-app.update", "oauth_app"), authorize("system.oauth-app.update"), servers.OAuthApp.UpdateApp)
+		authenticated.DELETE("/oauth-apps/:id", audit("system.oauth-app.delete", "oauth-app.delete", "oauth_app"), authorize("system.oauth-app.delete"), servers.OAuthApp.DeleteApp)
+	}
+
 	// 产品域子库接口：严格按 Authenticate -> ResolveProduct -> Authorize 顺序挂载
 	productScoped := authenticated.Group("")
 	if resolveProduct != nil {
 		productScoped.Use(resolveProduct)
 	}
 	productScoped.GET("/product-users", authorize("product.user.read"), servers.ProductUser.List)
+	productScoped.POST("/product-users", audit("product.user.create", "product-user.create", "product_user"), authorize("product.user.create"), servers.ProductUser.Create)
 	productScoped.GET("/product-users/:id", authorize("product.user.read"), servers.ProductUser.Get)
 	productScoped.PATCH("/product-users/:id", audit("product.user.update", "product-user.update", "product_user"), authorize("product.user.update"), servers.ProductUser.Update)
+	productScoped.POST("/product-users/:id/reset-password", audit("product.user.reset-password", "product-user.reset-password", "product_user"), authorize("product.user.reset-password"), servers.ProductUser.ResetPassword)
+	productScoped.POST("/product-users/:id/cancel", audit("product.user.cancel", "product-user.cancel", "product_user"), authorize("product.user.cancel"), servers.ProductUser.Cancel)
+	productScoped.GET("/product-users/:id/operation-logs", authorize("product.user-log.read"), servers.ProductUser.ListOperationLogs)
+	productScoped.GET("/product-users/:id/sessions", authorize("product.user-log.read"), servers.ProductUser.ListSessions)
+	productScoped.POST("/product-users/:id/sessions/revoke", audit("product.user.kick", "product-user.sessions-revoke", "product_user"), authorize("product.user.kick"), servers.ProductUser.RevokeSessions)
+	if servers.ProductSetting != nil {
+		productScoped.GET("/product-settings/auth", authorize("product.setting.read"), servers.ProductSetting.GetAuth)
+		productScoped.PATCH("/product-settings/auth", audit("product.setting.update", "product-setting.update", "product_setting"), authorize("product.setting.update"), servers.ProductSetting.UpdateAuth)
+	}
+	if servers.OAuthApp != nil {
+		productScoped.GET("/product-settings/oauth", authorize("product.setting.read"), servers.OAuthApp.GetProductSetting)
+		productScoped.PATCH("/product-settings/oauth", audit("product.setting.update", "product-oauth-setting.update", "product_oauth_setting"), authorize("product.setting.update"), servers.OAuthApp.UpdateProductSetting)
+	}
 
 	if servers.Source != nil {
 		productScoped.GET("/sources", authorize("product.source.read"), servers.Source.ListSources)

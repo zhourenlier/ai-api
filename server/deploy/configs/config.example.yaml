@@ -51,6 +51,16 @@ rabbitmq:
       consumers: 4
       retry_ttl: 30s
       max_attempts: 5
+    sms:
+      qos: 10
+      consumers: 2
+      retry_ttl: 15s
+      max_attempts: 3
+    email:
+      qos: 10
+      consumers: 2
+      retry_ttl: 15s
+      max_attempts: 3
 outbox:
   relay_enabled: true
   poll_interval: 2s
@@ -65,6 +75,11 @@ outbox:
 jwt_auth:
   key: replace-in-deployment
   expire_timeout: 24h
+user_token:
+  access_ttl: 2h
+  refresh_ttl: 720h
+  refresh_grace: 10m
+  session_max_lifetime: 0s
 worker:
   enabled: false
   max_attempts: 3
@@ -85,9 +100,110 @@ worker:
         enabled: true
         operation_days: 365
         login_days: 180
+      user_sessions:
+        enabled: true
+        retention_days: 180
 analytics:
   timezone: Asia/Shanghai
   event_delays:
     online: 60s
 other:
   allow_origins: ["http://localhost:5173", "http://localhost:5174"]
+
+internal_auth:
+  enabled: false
+  max_ttl: 300s
+  clock_skew: 30s
+  denied_routes: []
+  clients:
+    - client_id: crm_system
+      name: CRM 子系统
+      status: 1
+      secrets: ["replace-with-at-least-32-bytes-secret"]
+      allowed_products: ["*"]
+      ip_whitelist: ["127.0.0.1", "10.0.0.0/8"]
+      encrypt_required: false
+
+crypto:
+  mode: "off"                # off | optional | required
+  private_key_file: ""       # 示例: deploy/keys/crypto_private.pem（严禁提交至 Git）
+
+sms:
+  provider: "log"            # 当前默认 log（不调外部接口，结构化日志输出验证码，便于手动拿取）
+  code_length: 6
+  code_ttl: 5m
+  resend_cooldown: 60s
+  max_verify_attempts: 5
+  daily_limit_per_phone: 20
+  log_code_enabled: true
+
+email:
+  provider: "log"            # log（日志桩）| smtp（真实 SMTP 发信）
+  brand_name: ""             # 可选：邮件模板品牌名（留空时自动提取 smtp.from 显示名）
+  template_dir: ""           # 可选：外部 HTML 模板覆盖目录（含 login.html / bind.html），留空使用内置模板
+  code_length: 6
+  code_ttl: 10m
+  resend_cooldown: 60s
+  max_verify_attempts: 5
+  daily_limit_per_email: 20
+  log_code_enabled: true
+  smtp:
+    host: ""                 # 示例: smtp.qq.com
+    port: 465                # 465（隐式 SSL/TLS）或 587（STARTTLS）
+    tls: true
+    identity: ""
+    from: ""                 # 示例: "应用名称 <noreply@example.com>"
+    username: ""
+    password: ""             # 仅填写在本地私有 config.yaml，严禁提交至 Git
+    timeout: 10s
+
+captcha:
+  enabled: true              # 发短信前强制校验滑动拼图一次性票据（合法 sysKey 内部调用自动豁免）
+  challenge_ttl: 2m
+  ticket_ttl: 2m
+  tolerance_px: 5
+
+oauth:
+  secret_key: ""             # 第三方 AppSecret 与小程序 session_key 加密主密钥（留空时回退 jwt_auth.key，生产建议独立配置 >= 32 字节）
+  state_ttl: 5m              # 网页扫码与公众号 H5 授权 state 一次性票据有效期
+  http_timeout: 8s           # 调用第三方平台换票/用户信息接口的 HTTP 超时
+  session_key_ttl: 2h        # 微信小程序 session_key 后端 Redis 密文缓存时长
+  allowed_redirect_hosts: [] # 可选：允许前端覆盖回调地址的白名单主机列表
+
+# 全局 URL 模板变量表：可在 OAuth 回调地址等配置中通过 {var_name} 引用（如 {web_url}/oauth/{product_key}/callback）
+url_vars: {}
+
+# 厂商无关的对象存储与 CDN 分发业务策略
+storage:
+  enabled: false
+  provider: "aliyun"         # 当前激活的存储驱动：aliyun | volcengine（预留字节火山 TOS）
+  cdn_provider: "aliyun"     # 当前激活的 CDN 域名来源：aliyun | volcengine（可与存储跨云组合）
+  key_prefix: ""             # 可选：全局对象路径前缀（如 dev / prod）
+  sign_expire: 10m           # 客户端直传预签名 PUT URL 有效期
+  max_upload_size: 5242880   # 单文件上传大小上限（字节，默认 5MB）
+
+# 一级云厂商配置：阿里云（公共 AK/SK 可配置在此级，子服务留空时自动继承；oss 与 cdn 职责解耦）
+aliyun:
+  access_key_id: ""          # 仅填写在本地私有 config.yaml，严禁提交至 Git
+  access_key_secret: ""      # 仅填写在本地私有 config.yaml，严禁提交至 Git
+  oss:
+    region: "cn-hangzhou"
+    endpoint: ""             # 可选：自定义源站 Endpoint，留空按 region 自动推导
+    internal: false          # 仅服务端 PutObject 使用内网；客户端直传始终走公网
+    bucket: ""
+    access_key_id: ""        # 可选：单独覆盖 OSS 子账号 AK
+    access_key_secret: ""
+  cdn:
+    domain: ""               # 公开读 CDN 加速域名（如 https://cdn.example.com）
+    auth_key: ""             # 预留：CDN URL 鉴权密钥
+
+# 一级云厂商配置预留：字节跳动火山引擎（后续接入 TOS 与火山 CDN 时直接启用）
+volcengine:
+  access_key_id: ""
+  access_key_secret: ""
+  tos:
+    region: ""
+    endpoint: ""
+    bucket: ""
+  cdn:
+    domain: ""

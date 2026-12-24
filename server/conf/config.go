@@ -102,10 +102,12 @@ type QueueConfig struct {
 	MaxAttempts int           `yaml:"max_attempts" mapstructure:"max_attempts"`
 }
 
-// RabbitMQQueues 聚合平台队列与产品共用队列的独立参数。
+// RabbitMQQueues 聚合平台队列、产品共用队列、独立短信队列与独立邮件队列的参数。
 type RabbitMQQueues struct {
 	Platform QueueConfig `yaml:"platform" mapstructure:"platform"`
 	Product  QueueConfig `yaml:"product" mapstructure:"product"`
+	SMS      QueueConfig `yaml:"sms" mapstructure:"sms"`
+	Email    QueueConfig `yaml:"email" mapstructure:"email"`
 }
 
 // RabbitMQ 描述 RabbitMQ 连接地址、前缀、延迟交换机开关与队列参数。
@@ -134,10 +136,18 @@ type Outbox struct {
 	Purge        OutboxPurge   `yaml:"purge" mapstructure:"purge"`
 }
 
-// JwtAuth 描述管理员 JWT 签发密钥与有效期。
+// JwtAuth 描述管理员与用户端共享的 JWT 签发密钥与默认有效期。
 type JwtAuth struct {
 	Key           string        `yaml:"key" mapstructure:"key"`
 	ExpireTimeout time.Duration `yaml:"expire_timeout" mapstructure:"expire_timeout"`
+}
+
+// UserToken 描述客户端用户双 Token 主动刷新的有效期、宽限期与会话最长寿命配置。
+type UserToken struct {
+	AccessTTL          time.Duration `yaml:"access_ttl" mapstructure:"access_ttl"`
+	RefreshTTL         time.Duration `yaml:"refresh_ttl" mapstructure:"refresh_ttl"`
+	RefreshGrace       time.Duration `yaml:"refresh_grace" mapstructure:"refresh_grace"`
+	SessionMaxLifetime time.Duration `yaml:"session_max_lifetime" mapstructure:"session_max_lifetime"`
 }
 
 // HousekeepingTaskToggle 描述单个清理任务的独立开关与保留天数配置。
@@ -168,6 +178,7 @@ type HousekeepingTasks struct {
 	OutboxSent      HousekeepingTaskToggle `yaml:"outbox_sent" mapstructure:"outbox_sent"`
 	SourceAnalytics HousekeepingTaskToggle `yaml:"source_analytics" mapstructure:"source_analytics"`
 	AdminAuditLogs  AuditLogPurgeTask      `yaml:"admin_audit_logs" mapstructure:"admin_audit_logs"`
+	UserSessions    HousekeepingTaskToggle `yaml:"user_sessions" mapstructure:"user_sessions"`
 }
 
 // Housekeeping 描述 Worker 公共串行定时清理服务的调度周期与任务配置。
@@ -230,15 +241,26 @@ func (a Analytics) Location() *time.Location {
 
 // Configs 为全服务统一配置根对象。
 type Configs struct {
-	Server    Server    `yaml:"server" mapstructure:"server"`
-	Admin     Admin     `yaml:"admin" mapstructure:"admin"`
-	Data      Data      `yaml:"data" mapstructure:"data"`
-	RabbitMQ  RabbitMQ  `yaml:"rabbitmq" mapstructure:"rabbitmq"`
-	Outbox    Outbox    `yaml:"outbox" mapstructure:"outbox"`
-	Other     Other     `yaml:"other" mapstructure:"other"`
-	JwtAuth   JwtAuth   `yaml:"jwt_auth" mapstructure:"jwt_auth"`
-	Worker    Worker    `yaml:"worker" mapstructure:"worker"`
-	Analytics Analytics `yaml:"analytics" mapstructure:"analytics"`
+	Server       Server            `yaml:"server" mapstructure:"server"`
+	Admin        Admin             `yaml:"admin" mapstructure:"admin"`
+	Data         Data              `yaml:"data" mapstructure:"data"`
+	RabbitMQ     RabbitMQ          `yaml:"rabbitmq" mapstructure:"rabbitmq"`
+	Outbox       Outbox            `yaml:"outbox" mapstructure:"outbox"`
+	Other        Other             `yaml:"other" mapstructure:"other"`
+	JwtAuth      JwtAuth           `yaml:"jwt_auth" mapstructure:"jwt_auth"`
+	UserToken    UserToken         `yaml:"user_token" mapstructure:"user_token"`
+	InternalAuth InternalAuth      `yaml:"internal_auth" mapstructure:"internal_auth"`
+	Crypto       Crypto            `yaml:"crypto" mapstructure:"crypto"`
+	Worker       Worker            `yaml:"worker" mapstructure:"worker"`
+	Analytics    Analytics         `yaml:"analytics" mapstructure:"analytics"`
+	SMS          SMS               `yaml:"sms" mapstructure:"sms"`
+	Email        Email             `yaml:"email" mapstructure:"email"`
+	Captcha      Captcha           `yaml:"captcha" mapstructure:"captcha"`
+	OAuth        OAuth             `yaml:"oauth" mapstructure:"oauth"`
+	URLVars      map[string]string `yaml:"url_vars" mapstructure:"url_vars"`
+	Storage      Storage           `yaml:"storage" mapstructure:"storage"`
+	Aliyun       Aliyun            `yaml:"aliyun" mapstructure:"aliyun"`
+	Volcengine   Volcengine        `yaml:"volcengine" mapstructure:"volcengine"`
 }
 
 var configPath string
@@ -284,6 +306,18 @@ func applyDefaults(config *Configs) {
 	if config.Worker.MaxAttempts <= 0 {
 		config.Worker.MaxAttempts = 3
 	}
+	if config.UserToken.AccessTTL <= 0 {
+		config.UserToken.AccessTTL = 2 * time.Hour
+	}
+	if config.UserToken.RefreshTTL <= 0 {
+		config.UserToken.RefreshTTL = 30 * 24 * time.Hour
+	}
+	if config.UserToken.RefreshGrace <= 0 {
+		config.UserToken.RefreshGrace = 10 * time.Minute
+	}
+	if config.Worker.Housekeeping.Tasks.UserSessions.RetentionDays <= 0 {
+		config.Worker.Housekeeping.Tasks.UserSessions.RetentionDays = 180
+	}
 	if config.RabbitMQ.Prefix == "" {
 		config.RabbitMQ.Prefix = "project"
 	}
@@ -310,6 +344,30 @@ func applyDefaults(config *Configs) {
 	}
 	if config.RabbitMQ.Queues.Product.MaxAttempts <= 0 {
 		config.RabbitMQ.Queues.Product.MaxAttempts = 5
+	}
+	if config.RabbitMQ.Queues.SMS.QoS <= 0 {
+		config.RabbitMQ.Queues.SMS.QoS = 10
+	}
+	if config.RabbitMQ.Queues.SMS.Consumers <= 0 {
+		config.RabbitMQ.Queues.SMS.Consumers = 2
+	}
+	if config.RabbitMQ.Queues.SMS.RetryTTL <= 0 {
+		config.RabbitMQ.Queues.SMS.RetryTTL = 15 * time.Second
+	}
+	if config.RabbitMQ.Queues.SMS.MaxAttempts <= 0 {
+		config.RabbitMQ.Queues.SMS.MaxAttempts = 3
+	}
+	if config.RabbitMQ.Queues.Email.QoS <= 0 {
+		config.RabbitMQ.Queues.Email.QoS = 10
+	}
+	if config.RabbitMQ.Queues.Email.Consumers <= 0 {
+		config.RabbitMQ.Queues.Email.Consumers = 2
+	}
+	if config.RabbitMQ.Queues.Email.RetryTTL <= 0 {
+		config.RabbitMQ.Queues.Email.RetryTTL = 15 * time.Second
+	}
+	if config.RabbitMQ.Queues.Email.MaxAttempts <= 0 {
+		config.RabbitMQ.Queues.Email.MaxAttempts = 3
 	}
 	if config.Outbox.PollInterval <= 0 {
 		config.Outbox.PollInterval = 2 * time.Second
@@ -352,6 +410,12 @@ func applyDefaults(config *Configs) {
 	}
 	applyHousekeepingDefaults(config)
 	applyProductDefaults(&config.Data.Product)
+	applySecurityDefaults(config)
+	applySMSDefaults(&config.SMS)
+	applyEmailDefaults(&config.Email)
+	applyCaptchaDefaults(&config.Captcha)
+	applyOAuthDefaults(&config.OAuth)
+	applyStorageAndCloudDefaults(config)
 }
 
 // applyHousekeepingDefaults 填充公共清理服务默认值，并向后兼容旧 outbox.purge 配置项。

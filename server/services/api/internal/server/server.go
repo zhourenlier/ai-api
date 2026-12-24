@@ -9,7 +9,7 @@ import (
 	"project.com/services/common"
 )
 
-// New 创建用户端 Gin engine，并按 ResolveProduct -> CheckProductMaintenance -> OptionalUserAuth -> ResolveDevice 顺序挂载业务路由保护链。
+// New 创建用户端 Gin engine，并按 ResolveProduct -> CheckProductMaintenance -> OptionalUserAuth -> ResolveDevice -> CryptoTransport 顺序挂载业务路由保护链。
 func New(
 	config *conf.Configs,
 	health *common.Health,
@@ -19,6 +19,7 @@ func New(
 	maintenance *common.ProductMaintenanceMiddleware,
 	optionalAuth *common.OptionalUserAuthMiddleware,
 	deviceResolver *common.DeviceResolverMiddleware,
+	cryptoTransport *common.CryptoTransportMiddleware,
 ) *gin.Engine {
 	engine := gin.New()
 	engine.Use(middleware.Common()...)
@@ -34,6 +35,9 @@ func New(
 	}
 	if deviceResolver != nil {
 		middlewares.ResolveDevice = deviceResolver.Handler()
+	}
+	if cryptoTransport != nil {
+		middlewares.CryptoTransport = cryptoTransport.Handler()
 	}
 	middlewares.RequireUserAuth = common.RequireUserAuth()
 	api.RegisterRoutes(engine, health, servers, middlewares)

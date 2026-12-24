@@ -20,7 +20,9 @@ func TestSharedModelIntStatusCatalog(t *testing.T) {
 
 	if !sharedmodel.IsValidUserStatus(sharedmodel.UserStatusDisabled) ||
 		!sharedmodel.IsValidUserStatus(sharedmodel.UserStatusEnabled) ||
-		sharedmodel.IsValidUserStatus(2) {
+		!sharedmodel.IsValidUserStatus(sharedmodel.UserStatusCancelled) ||
+		sharedmodel.IsValidUserStatus(99) ||
+		sharedmodel.IsValidUserManageStatus(sharedmodel.UserStatusCancelled) {
 		t.Fatal("unexpected IsValidUserStatus matrix")
 	}
 

@@ -27,7 +27,20 @@ export type MaintenanceNoticeUpdateInput = components['schemas']['MaintenanceNot
 export type ProductUser = components['schemas']['ProductUser'];
 export type ProductUserStatus = components['schemas']['ProductUserStatus'];
 export type ProductUserPage = components['schemas']['ProductUserPage'];
+export type ProductUserCreateInput = components['schemas']['ProductUserCreateRequest'];
 export type ProductUserUpdateInput = components['schemas']['ProductUserUpdateRequest'];
+export type ProductUserResetPasswordInput =
+  components['schemas']['ProductUserResetPasswordRequest'];
+export type ProductUserCancelInput = components['schemas']['ProductUserCancelRequest'];
+export type ProductUserRevokeSessionsInput =
+  components['schemas']['ProductUserRevokeSessionsRequest'];
+export type ProductUserOperationLog = components['schemas']['ProductUserOperationLog'];
+export type ProductUserOperationLogPage = components['schemas']['ProductUserOperationLogPage'];
+export type ProductUserSession = components['schemas']['ProductUserSession'];
+export type ProductUserSessionPage = components['schemas']['ProductUserSessionPage'];
+export type ProductAuthSetting = components['schemas']['ProductAuthSetting'];
+export type ProductAuthSettingUpdateInput =
+  components['schemas']['ProductAuthSettingUpdateRequest'];
 export type BatchSubRequest = components['schemas']['BatchSubRequest'];
 export type BatchQueryInput = components['schemas']['BatchQueryRequest'];
 export type BatchSubResult = components['schemas']['BatchSubResult'];
@@ -40,6 +53,39 @@ export type SourcePage = components['schemas']['SourcePage'];
 export type SourceDailyStatItem = components['schemas']['SourceDailyStatItem'];
 export type SourceEventLogItem = components['schemas']['SourceEventLogItem'];
 export type SourceEventLogPage = components['schemas']['SourceEventLogPage'];
+export type CryptoMode = components['schemas']['CryptoMode'];
+export type CryptoRequestEnvelope = components['schemas']['CryptoRequestEnvelope'];
+export type CryptoResponseData = components['schemas']['CryptoResponseData'];
+export type AdminCryptoEncryptInput = components['schemas']['AdminCryptoEncryptRequest'];
+export type AdminCryptoEncryptResult = components['schemas']['AdminCryptoEncryptData'];
+export type AdminCryptoDecryptInput = components['schemas']['AdminCryptoDecryptRequest'];
+export type AdminCryptoDecryptResult = components['schemas']['AdminCryptoDecryptData'];
+export type OAuthProviderInt = components['schemas']['OAuthProviderInt'];
+export type OAuthProviderCode = components['schemas']['OAuthProviderCode'];
+export type OAuthAppTypeInt = components['schemas']['OAuthAppTypeInt'];
+export type OAuthAppTypeCode = components['schemas']['OAuthAppTypeCode'];
+export type OAuthStatus = components['schemas']['OAuthStatus'];
+export type OAuthWeChatMPScope = components['schemas']['OAuthWeChatMPScope'];
+export type OAuthSubject = components['schemas']['OAuthSubject'];
+export type OAuthSubjectCreateInput = components['schemas']['OAuthSubjectCreateRequest'];
+export type OAuthSubjectUpdateInput = components['schemas']['OAuthSubjectUpdateRequest'];
+export type OAuthAppConfigView = components['schemas']['OAuthAppConfigView'];
+export type OAuthAppConfigInput = components['schemas']['OAuthAppConfigInput'];
+export type OAuthApp = components['schemas']['OAuthApp'];
+export type OAuthAppCreateInput = components['schemas']['OAuthAppCreateRequest'];
+export type OAuthAppUpdateInput = components['schemas']['OAuthAppUpdateRequest'];
+export type OAuthAppOptions = components['schemas']['OAuthAppOptionListData'];
+export type ProductOAuthAppItem = components['schemas']['ProductOAuthAppItem'];
+export type ProductOAuthSetting = components['schemas']['ProductOAuthSetting'];
+export type ProductOAuthAppBindingInput = components['schemas']['ProductOAuthAppBindingInput'];
+export type ProductOAuthSettingUpdateInput =
+  components['schemas']['ProductOAuthSettingUpdateRequest'];
+export type ListOAuthSubjectsQuery = NonNullable<
+  operations['listAdminOAuthSubjects']['parameters']['query']
+>;
+export type ListOAuthAppsQuery = NonNullable<
+  operations['listAdminOAuthApps']['parameters']['query']
+>;
 
 export type LoginInput = operations['loginAdmin']['requestBody']['content']['application/json'];
 export type LoginResult = components['schemas']['LoginResponse']['data'];
@@ -63,6 +109,12 @@ export type ListMaintenanceNoticesQuery = NonNullable<
 >;
 export type ListProductUsersQuery = NonNullable<
   operations['listAdminProductUsers']['parameters']['query']
+>;
+export type ListProductUserOperationLogsQuery = NonNullable<
+  operations['listAdminProductUserOperationLogs']['parameters']['query']
+>;
+export type ListProductUserSessionsQuery = NonNullable<
+  operations['listAdminProductUserSessions']['parameters']['query']
 >;
 export type ListSourcesQuery = NonNullable<operations['listAdminSources']['parameters']['query']>;
 export type ListSourceDailyStatsQuery = NonNullable<
@@ -147,12 +199,43 @@ export interface AdminClient {
     query?: ListProductUsersQuery,
     options?: RequestOptions,
   ): Promise<ProductUserPage>;
+  createProductUser(input: ProductUserCreateInput, options?: RequestOptions): Promise<ProductUser>;
   getProductUser(id: number, options?: RequestOptions): Promise<ProductUser>;
   updateProductUser(
     id: number,
     input: ProductUserUpdateInput,
     options?: RequestOptions,
   ): Promise<ProductUser>;
+  resetProductUserPassword(
+    id: number,
+    input: ProductUserResetPasswordInput,
+    options?: RequestOptions,
+  ): Promise<Record<string, never>>;
+  cancelProductUser(
+    id: number,
+    input?: ProductUserCancelInput,
+    options?: RequestOptions,
+  ): Promise<ProductUser>;
+  listProductUserOperationLogs(
+    id: number,
+    query?: ListProductUserOperationLogsQuery,
+    options?: RequestOptions,
+  ): Promise<ProductUserOperationLogPage>;
+  listProductUserSessions(
+    id: number,
+    query?: ListProductUserSessionsQuery,
+    options?: RequestOptions,
+  ): Promise<ProductUserSessionPage>;
+  revokeProductUserSessions(
+    id: number,
+    input?: ProductUserRevokeSessionsInput,
+    options?: RequestOptions,
+  ): Promise<Record<string, never>>;
+  getProductAuthSetting(options?: RequestOptions): Promise<ProductAuthSetting>;
+  updateProductAuthSetting(
+    input: ProductAuthSettingUpdateInput,
+    options?: RequestOptions,
+  ): Promise<ProductAuthSetting>;
   listSources(query?: ListSourcesQuery, options?: RequestOptions): Promise<SourcePage>;
   createSource(input: SourceCreateInput, options?: RequestOptions): Promise<Source>;
   deleteSource(id: number, options?: RequestOptions): Promise<Record<string, never>>;
@@ -165,4 +248,40 @@ export interface AdminClient {
     options?: RequestOptions,
   ): Promise<SourceEventLogPage>;
   batchQuery(input: BatchQueryInput, options?: RequestOptions): Promise<BatchQueryData>;
+  encryptCryptoPayload(
+    input: AdminCryptoEncryptInput,
+    options?: RequestOptions,
+  ): Promise<AdminCryptoEncryptResult>;
+  decryptCryptoPayload(
+    input: AdminCryptoDecryptInput,
+    options?: RequestOptions,
+  ): Promise<AdminCryptoDecryptResult>;
+  listOAuthSubjects(
+    query?: ListOAuthSubjectsQuery,
+    options?: RequestOptions,
+  ): Promise<OAuthSubject[]>;
+  createOAuthSubject(
+    input: OAuthSubjectCreateInput,
+    options?: RequestOptions,
+  ): Promise<OAuthSubject>;
+  updateOAuthSubject(
+    id: number,
+    input: OAuthSubjectUpdateInput,
+    options?: RequestOptions,
+  ): Promise<OAuthSubject>;
+  deleteOAuthSubject(id: number, options?: RequestOptions): Promise<Record<string, never>>;
+  listOAuthApps(query?: ListOAuthAppsQuery, options?: RequestOptions): Promise<OAuthApp[]>;
+  listOAuthAppOptions(options?: RequestOptions): Promise<OAuthAppOptions>;
+  createOAuthApp(input: OAuthAppCreateInput, options?: RequestOptions): Promise<OAuthApp>;
+  updateOAuthApp(
+    id: number,
+    input: OAuthAppUpdateInput,
+    options?: RequestOptions,
+  ): Promise<OAuthApp>;
+  deleteOAuthApp(id: number, options?: RequestOptions): Promise<Record<string, never>>;
+  getProductOAuthSetting(options?: RequestOptions): Promise<ProductOAuthSetting>;
+  updateProductOAuthSetting(
+    input: ProductOAuthSettingUpdateInput,
+    options?: RequestOptions,
+  ): Promise<ProductOAuthSetting>;
 }

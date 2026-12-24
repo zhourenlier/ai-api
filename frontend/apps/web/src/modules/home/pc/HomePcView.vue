@@ -2,6 +2,7 @@
 import { computed, onMounted } from 'vue';
 import PcPageLayout from '../../../layouts/pc/PcPageLayout.vue';
 import pcBrandMark from '../../../assets/pc/brand-mark.svg';
+import SlideCaptchaModal from '../../../shared/captcha/SlideCaptchaModal.vue';
 import { useHealthStore } from '../shared/health';
 import { SOURCE_EVENT_OPTIONS, useDevSandbox } from '../shared/sandbox';
 
@@ -64,9 +65,7 @@ function retry(): void {
           <p class="pc-home__mono">X-Product-Key: {{ sandbox.productStore.productKey }}</p>
           <p class="pc-home__mono">X-Device-Code: {{ sandbox.deviceCode }}</p>
           <p class="pc-home__mono">
-            Token 状态：{{
-              sandbox.productStore.accessToken ? '已登录（按子产品独立缓存）' : '未登录'
-            }}
+            Token 状态：{{ sandbox.accessToken.value ? '已登录（按子产品独立缓存）' : '未登录' }}
           </p>
         </div>
         <button type="button" class="pc-home__secondary" @click="sandbox.refreshDeviceCode">
@@ -84,6 +83,7 @@ function retry(): void {
           </div>
           <div class="pc-home__actions">
             <button
+              v-if="sandbox.authConfig.value.passwordRegisterEnabled"
               type="button"
               :disabled="sandbox.authLoading.value"
               @click="sandbox.submitRegister"
@@ -106,12 +106,46 @@ function retry(): void {
               拉取 /users/me
             </button>
             <button
-              v-if="sandbox.productStore.accessToken"
+              v-if="sandbox.accessToken.value"
+              type="button"
+              class="pc-home__secondary"
+              :disabled="sandbox.authLoading.value"
+              @click="sandbox.refreshSession"
+            >
+              主动刷新 Token
+            </button>
+            <button
+              v-if="sandbox.accessToken.value"
               type="button"
               class="pc-home__secondary"
               @click="sandbox.logout"
             >
-              清除当前产品 Token
+              退出登录
+            </button>
+          </div>
+          <div class="pc-home__fields">
+            <input v-model="sandbox.phoneForm.phone" type="text" placeholder="手机号（短信登录）" />
+            <select v-model="sandbox.phoneForm.scene" aria-label="短信场景">
+              <option value="login">login（手机号登录）</option>
+              <option value="bind">bind（绑定手机号）</option>
+            </select>
+            <input v-model="sandbox.phoneForm.code" type="text" placeholder="短信验证码" />
+          </div>
+          <div class="pc-home__actions">
+            <button
+              type="button"
+              class="pc-home__secondary"
+              :disabled="sandbox.authLoading.value"
+              @click="sandbox.openSmsCaptcha"
+            >
+              发送短信验证码
+            </button>
+            <button
+              type="button"
+              :disabled="sandbox.authLoading.value"
+              @click="sandbox.submitPhoneLogin"
+            >
+              手机号验证码登录
             </button>
           </div>
           <p v-if="sandbox.authFeedback.value" class="pc-home__ok">
@@ -159,6 +193,11 @@ function retry(): void {
         </section>
       </div>
     </section>
+    <SlideCaptchaModal
+      :open="sandbox.captchaModalOpen.value"
+      @close="sandbox.captchaModalOpen.value = false"
+      @verified="sandbox.submitSendSmsCode"
+    />
   </PcPageLayout>
 </template>
 

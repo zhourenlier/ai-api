@@ -48,6 +48,26 @@ func (p *AdminProvider) Get(ctx context.Context, id int) (*ent.Admin, error) {
 	return p.data.client.Admin.Query().Where(admin.IDEQ(id), admin.DeletedAtIsNil()).WithGroups(func(q *ent.AdminGroupQuery) { q.WithPermissions() }).Only(ctx)
 }
 
+// FindNamesByIDs 批量按管理员主键查询显示名（优先 DisplayName，缺失时回退 Username），避免操作日志列表出现 N+1 查询。
+func (p *AdminProvider) FindNamesByIDs(ctx context.Context, ids []int) (map[int]string, error) {
+	names := make(map[int]string, len(ids))
+	if len(ids) == 0 {
+		return names, nil
+	}
+	items, err := p.data.client.Admin.Query().Where(admin.IDIn(ids...)).All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, item := range items {
+		label := item.DisplayName
+		if label == "" {
+			label = item.Username
+		}
+		names[item.ID] = label
+	}
+	return names, nil
+}
+
 // List 按筛选条件分页列出未删除管理员。
 func (p *AdminProvider) List(ctx context.Context, username string, status *int, page Page) ([]*ent.Admin, int, error) {
 	page = page.normalized()

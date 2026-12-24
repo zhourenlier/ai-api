@@ -1,30 +1,21 @@
 /**
- * 模块说明：Web 联调沙盒共享业务逻辑（设备码重置、子产品用户注册/登录/鉴权与推广事件上报）。
+ * 模块说明：Web 联调沙盒共享业务逻辑，完全经可移植 @project/api-client SDK 调用，不直接操作本地 Token 或设备码存储。
  */
-import { onScopeDispose, reactive, ref } from 'vue';
+import { onMounted, onScopeDispose, reactive, ref } from 'vue';
 import {
   ApiError,
-  type PublicApiClient,
+  SOURCE_EVENT_OPTIONS,
   type PublicUser,
+  type SmsScene,
   type SourceEventReportData,
   type SourceEventType,
+  type UserAuthConfig,
+  type WebSdk,
 } from '@project/api-client';
-import { getOrCreateDeviceCode, publicApi, regenerateDeviceCode } from '../../../app/api';
+import { lastResponseRequestId, webSdk } from '../../../app/api';
 import { onProductKeyChanged, useWebProductStore } from '../../../shared/product/product-context';
 
-/** 推广渠道闭环事件整数枚举选项（与后端 server/model/source_event.go 保持一致）。 */
-export const SOURCE_EVENT_OPTIONS: ReadonlyArray<{ label: string; value: SourceEventType }> = [
-  { label: '1 - 访问 (visit)', value: 1 },
-  { label: '2 - 下载 (download)', value: 2 },
-  { label: '3 - 启动安装 (preinstall)', value: 3 },
-  { label: '4 - 安装成功 (install)', value: 4 },
-  { label: '5 - 安装失败 (install_fail)', value: 5 },
-  { label: '6 - 上线活跃 (online)', value: 6 },
-  { label: '7 - 用户登录 (login)', value: 7 },
-  { label: '8 - 创建订单 (order)', value: 8 },
-  { label: '9 - 购买支付 (buy)', value: 9 },
-  { label: '10 - 卸载 (uninstall)', value: 10 },
-];
+export { SOURCE_EVENT_OPTIONS };
 
 /** 格式化联调异常信息，保留后端 error code 与 requestId 便于排查。 */
 function formatSandboxError(cause: unknown): string {
@@ -36,11 +27,20 @@ function formatSandboxError(cause: unknown): string {
 }
 
 /** 创建当前子产品联调沙盒状态与交互方法，供 PC 与 Mobile 首页共享。 */
-export function useDevSandbox(client: PublicApiClient = publicApi) {
+export function useDevSandbox(sdk: WebSdk = webSdk) {
   const productStore = useWebProductStore();
 
-  const deviceCode = ref<string>(getOrCreateDeviceCode());
+  const deviceCode = ref<string>('');
+  const accessToken = ref<string>('');
   const currentUser = ref<PublicUser | null>(null);
+  const authConfig = ref<UserAuthConfig>({
+    passwordRegisterEnabled: true,
+    passwordLoginEnabled: true,
+    webOAuthProviders: [],
+    mpOAuthProviders: [],
+    miniAppOAuthProviders: [],
+    cdnBaseUrl: '',
+  });
   const authLoading = ref(false);
   const authFeedback = ref('');
   const authError = ref('');
@@ -50,6 +50,17 @@ export function useDevSandbox(client: PublicApiClient = publicApi) {
     password: '',
     nickname: '',
   });
+
+  const phoneForm = reactive<{
+    phone: string;
+    scene: SmsScene;
+    code: string;
+  }>({
+    phone: '',
+    scene: 'login',
+    code: '',
+  });
+  const captchaModalOpen = ref(false);
 
   const eventForm = reactive<{
     source: string;
@@ -63,22 +74,55 @@ export function useDevSandbox(client: PublicApiClient = publicApi) {
   const eventResult = ref<{ data: SourceEventReportData; requestId: string } | null>(null);
   const eventError = ref('');
 
+  /** 同步 SDK 中的设备码与当前产品会话状态。 */
+  async function syncSdkState(): Promise<void> {
+    deviceCode.value = await sdk.device.getDeviceCode();
+    const sess = await sdk.session.hydrate(productStore.productKey);
+    accessToken.value = sess?.accessToken ?? '';
+  }
+
+  /** 拉取当前子产品的注册与登录开关配置。 */
+  async function loadAuthConfig(): Promise<void> {
+    try {
+      authConfig.value = await sdk.auth.getConfig();
+    } catch {
+      // 沙盒初始化阶段忽略非关键错误
+    }
+  }
+
+  const stopSessionSub = sdk.session.onChange((session, key) => {
+    if (key === productStore.productKey) {
+      accessToken.value = session?.accessToken ?? '';
+      if (!session) currentUser.value = null;
+    }
+  });
+
   const stopWatchProduct = onProductKeyChanged(() => {
     currentUser.value = null;
     authFeedback.value = '';
     authError.value = '';
     eventResult.value = null;
     eventError.value = '';
+    void syncSdkState();
+    void loadAuthConfig();
   });
 
-  onScopeDispose(stopWatchProduct);
+  onMounted(() => {
+    void syncSdkState();
+    void loadAuthConfig();
+  });
 
-  /** 重新生成新的 X-Device-Code，便于本地测试新设备 UV 计数。 */
-  function refreshDeviceCode(): void {
-    deviceCode.value = regenerateDeviceCode();
+  onScopeDispose(() => {
+    stopSessionSub();
+    stopWatchProduct();
+  });
+
+  /** 重新生成新的 X-Device-Code，便于本地测试新设备 UV 与多设备上限挤下线。 */
+  async function refreshDeviceCode(): Promise<void> {
+    deviceCode.value = await sdk.device.regenerateDeviceCode();
   }
 
-  /** 在当前子产品下注册新用户。 */
+  /** 在当前子产品下以账号密码注册新用户。 */
   async function submitRegister(): Promise<void> {
     if (!authForm.username.trim() || !authForm.password) {
       authError.value = '请输入用户名与密码。';
@@ -88,13 +132,13 @@ export function useDevSandbox(client: PublicApiClient = publicApi) {
     authError.value = '';
     authFeedback.value = '';
     try {
-      const resp = await client.registerUser({
+      const user = await sdk.auth.register({
         username: authForm.username.trim(),
         password: authForm.password,
-        nickname: authForm.nickname.trim() || authForm.username.trim(),
+        nickname: authForm.nickname.trim() || undefined,
       });
-      currentUser.value = resp.data;
-      authFeedback.value = `已在 [${productStore.productKey}] 注册用户 #${resp.data.id}（requestId=${resp.requestId}）`;
+      currentUser.value = user;
+      authFeedback.value = `已在 [${productStore.productKey}] 注册用户 #${user.id}（requestId=${lastResponseRequestId.value ?? '-'}）`;
     } catch (cause) {
       authError.value = formatSandboxError(cause);
     } finally {
@@ -102,7 +146,7 @@ export function useDevSandbox(client: PublicApiClient = publicApi) {
     }
   }
 
-  /** 在当前子产品下登录并按产品独立持久化客户端 JWT Token。 */
+  /** 在当前子产品下登录，双 Token 由 SDK 自动按产品隔离持久化。 */
   async function submitLogin(): Promise<void> {
     if (!authForm.username.trim() || !authForm.password) {
       authError.value = '请输入用户名与密码。';
@@ -112,13 +156,27 @@ export function useDevSandbox(client: PublicApiClient = publicApi) {
     authError.value = '';
     authFeedback.value = '';
     try {
-      const resp = await client.loginUser({
+      const data = await sdk.auth.login({
         username: authForm.username.trim(),
         password: authForm.password,
       });
-      productStore.setToken(resp.data.token);
-      currentUser.value = resp.data.user;
-      authFeedback.value = `已在 [${productStore.productKey}] 登录成功（requestId=${resp.requestId}）`;
+      currentUser.value = data.user;
+      authFeedback.value = `已在 [${productStore.productKey}] 登录成功（requestId=${lastResponseRequestId.value ?? '-'}）`;
+    } catch (cause) {
+      authError.value = formatSandboxError(cause);
+    } finally {
+      authLoading.value = false;
+    }
+  }
+
+  /** 主动调用双 Token 刷新接口轮换 Access 与 Refresh Token。 */
+  async function refreshSession(): Promise<void> {
+    authLoading.value = true;
+    authError.value = '';
+    authFeedback.value = '';
+    try {
+      await sdk.auth.refresh();
+      authFeedback.value = `已在 [${productStore.productKey}] 完成主动 Token 刷新（旧 Token 宽限 10 分钟）`;
     } catch (cause) {
       authError.value = formatSandboxError(cause);
     } finally {
@@ -132,9 +190,8 @@ export function useDevSandbox(client: PublicApiClient = publicApi) {
     authError.value = '';
     authFeedback.value = '';
     try {
-      const resp = await client.getCurrentUser();
-      currentUser.value = resp.data;
-      authFeedback.value = `已拉取 [${productStore.productKey}] 当前用户资料（requestId=${resp.requestId}）`;
+      currentUser.value = await sdk.user.me();
+      authFeedback.value = `已拉取 [${productStore.productKey}] 当前用户资料（requestId=${lastResponseRequestId.value ?? '-'}）`;
     } catch (cause) {
       authError.value = formatSandboxError(cause);
     } finally {
@@ -142,12 +199,69 @@ export function useDevSandbox(client: PublicApiClient = publicApi) {
     }
   }
 
-  /** 清除当前子产品的登录 Token（不影响其他子产品的本地登录态）。 */
-  function logout(): void {
-    productStore.clearToken();
+  /** 退出当前子产品登录：由 SDK 通知服务端吊销会话并清理本地双 Token。 */
+  async function logout(): Promise<void> {
+    await sdk.auth.logout();
     currentUser.value = null;
-    authFeedback.value = `已清除 [${productStore.productKey}] 的本地登录令牌。`;
+    authFeedback.value = `已退出 [${productStore.productKey}] 登录并清除本地令牌。`;
     authError.value = '';
+  }
+
+  /** 触发发短信前的滑动拼图验证弹窗；校验手机号非空后打开拼图。 */
+  function openSmsCaptcha(): void {
+    if (!phoneForm.phone.trim()) {
+      authError.value = '请输入手机号。';
+      return;
+    }
+    authError.value = '';
+    captchaModalOpen.value = true;
+  }
+
+  /** 发送统一幂等短信验证码（login / bind），携带滑动拼图核验签发的一次性 captchaTicket。 */
+  async function submitSendSmsCode(captchaTicket: string): Promise<void> {
+    captchaModalOpen.value = false;
+    if (!phoneForm.phone.trim()) {
+      authError.value = '请输入手机号。';
+      return;
+    }
+    authLoading.value = true;
+    authError.value = '';
+    authFeedback.value = '';
+    try {
+      const res = await sdk.auth.sendSmsCode({
+        phone: phoneForm.phone.trim(),
+        scene: phoneForm.scene,
+        captchaTicket,
+      });
+      authFeedback.value = `短信已入 sms 队列（scene=${res.scene}，messageId=${res.messageId}，冷却 ${res.cooldownSeconds}s，请从 Worker 日志获取验证码）`;
+    } catch (cause) {
+      authError.value = formatSandboxError(cause);
+    } finally {
+      authLoading.value = false;
+    }
+  }
+
+  /** 使用手机号与短信验证码登录（未注册手机号将自动创建账号并持久化双 Token）。 */
+  async function submitPhoneLogin(): Promise<void> {
+    if (!phoneForm.phone.trim() || !phoneForm.code.trim()) {
+      authError.value = '请输入手机号与短信验证码。';
+      return;
+    }
+    authLoading.value = true;
+    authError.value = '';
+    authFeedback.value = '';
+    try {
+      const data = await sdk.auth.loginByPhone({
+        phone: phoneForm.phone.trim(),
+        code: phoneForm.code.trim(),
+      });
+      currentUser.value = data.user;
+      authFeedback.value = `已在 [${productStore.productKey}] 通过手机号登录成功（requestId=${lastResponseRequestId.value ?? '-'}）`;
+    } catch (cause) {
+      authError.value = formatSandboxError(cause);
+    } finally {
+      authLoading.value = false;
+    }
   }
 
   /** 向当前子产品上报一条推广渠道闭环事件（POST /api/v1/events/report）。 */
@@ -156,11 +270,11 @@ export function useDevSandbox(client: PublicApiClient = publicApi) {
     eventError.value = '';
     eventResult.value = null;
     try {
-      const resp = await client.reportEvent({
+      const data = await sdk.event.report({
         source: eventForm.source.trim() || 'default',
         eventType: eventForm.eventType,
       });
-      eventResult.value = { data: resp.data, requestId: resp.requestId };
+      eventResult.value = { data, requestId: lastResponseRequestId.value ?? '' };
     } catch (cause) {
       eventError.value = formatSandboxError(cause);
     } finally {
@@ -171,18 +285,27 @@ export function useDevSandbox(client: PublicApiClient = publicApi) {
   return {
     productStore,
     deviceCode,
+    accessToken,
     currentUser,
+    authConfig,
     authLoading,
     authFeedback,
     authError,
     authForm,
+    phoneForm,
+    captchaModalOpen,
     eventForm,
     eventLoading,
     eventResult,
     eventError,
+    loadAuthConfig,
     refreshDeviceCode,
     submitRegister,
     submitLogin,
+    openSmsCaptcha,
+    submitSendSmsCode,
+    submitPhoneLogin,
+    refreshSession,
     loadCurrentUser,
     logout,
     submitEvent,

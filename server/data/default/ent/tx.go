@@ -24,6 +24,10 @@ type Tx struct {
 	AdminSession *AdminSessionClient
 	// MaintenanceNotice is the client for interacting with the MaintenanceNotice builders.
 	MaintenanceNotice *MaintenanceNoticeClient
+	// OAuthApp is the client for interacting with the OAuthApp builders.
+	OAuthApp *OAuthAppClient
+	// OAuthSubject is the client for interacting with the OAuthSubject builders.
+	OAuthSubject *OAuthSubjectClient
 	// OutboxEvent is the client for interacting with the OutboxEvent builders.
 	OutboxEvent *OutboxEventClient
 	// Permission is the client for interacting with the Permission builders.
@@ -32,6 +36,8 @@ type Tx struct {
 	ProcessedMessage *ProcessedMessageClient
 	// Product is the client for interacting with the Product builders.
 	Product *ProductClient
+	// ProductOAuthApp is the client for interacting with the ProductOAuthApp builders.
+	ProductOAuthApp *ProductOAuthAppClient
 
 	// lazily loaded.
 	client     *Client
@@ -169,10 +175,13 @@ func (tx *Tx) init() {
 	tx.AdminOperationLog = NewAdminOperationLogClient(tx.config)
 	tx.AdminSession = NewAdminSessionClient(tx.config)
 	tx.MaintenanceNotice = NewMaintenanceNoticeClient(tx.config)
+	tx.OAuthApp = NewOAuthAppClient(tx.config)
+	tx.OAuthSubject = NewOAuthSubjectClient(tx.config)
 	tx.OutboxEvent = NewOutboxEventClient(tx.config)
 	tx.Permission = NewPermissionClient(tx.config)
 	tx.ProcessedMessage = NewProcessedMessageClient(tx.config)
 	tx.Product = NewProductClient(tx.config)
+	tx.ProductOAuthApp = NewProductOAuthAppClient(tx.config)
 }
 
 // txDriver wraps the given dialect.Tx with a nop dialect.Driver implementation.

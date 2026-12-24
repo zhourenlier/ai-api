@@ -20,7 +20,7 @@ func main() {
 	var concurrency int
 	var auxiliaryFlag string
 	var runOnce string
-	flag.StringVar(&queueName, "queue", "all", "目标消费队列（all、platform、product 或完整工作队列名）")
+	flag.StringVar(&queueName, "queue", "all", "目标消费队列（all、platform、product、sms、逗号组合或完整工作队列名）")
 	flag.IntVar(&concurrency, "concurrency", 0, "覆盖目标队列的消费并发协程数（0 表示沿用配置）")
 	flag.StringVar(&auxiliaryFlag, "auxiliary", "", "是否附带运行主库 Outbox 补发与清理（true/false，留空按队列自动决策）")
 	flag.StringVar(&runOnce, "run-once", "", "单次执行内置运维任务后退出（如 housekeeping 或 housekeeping:outbox_sent）")

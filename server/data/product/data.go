@@ -39,6 +39,26 @@ func (d *ProductData) Users() *UserProvider {
 	return &UserProvider{client: d.client}
 }
 
+// Settings 返回当前产品子库 settings 产品级配置表级 Provider。
+func (d *ProductData) Settings() *SettingProvider {
+	return &SettingProvider{client: d.client}
+}
+
+// UserOperationLogs 返回当前产品子库 user_operation_logs 操作日志表级 Provider。
+func (d *ProductData) UserOperationLogs() *UserOperationLogProvider {
+	return &UserOperationLogProvider{client: d.client}
+}
+
+// UserSessions 返回当前产品子库 user_sessions 登录会话表级 Provider。
+func (d *ProductData) UserSessions() *UserSessionProvider {
+	return &UserSessionProvider{client: d.client, sqlDB: d.sqlDB}
+}
+
+// UserOAuthBindings 返回当前产品子库 user_oauth_bindings 第三方绑定表级 Provider。
+func (d *ProductData) UserOAuthBindings() *UserOAuthBindingProvider {
+	return &UserOAuthBindingProvider{client: d.client}
+}
+
 // ProcessedMessages 返回当前产品子库 processed_messages 幂等表级 Provider。
 func (d *ProductData) ProcessedMessages() *ProcessedMessageProvider {
 	return &ProcessedMessageProvider{client: d.client}

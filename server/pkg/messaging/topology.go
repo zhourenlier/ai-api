@@ -28,11 +28,13 @@ type TopologyConfig struct {
 	DelayedExchangeEnabled bool
 	Platform               QueueSpec
 	Product                QueueSpec
+	SMS                    QueueSpec
+	Email                  QueueSpec
 }
 
 // AllQueues 返回当前拓扑中注册的全部工作队列规格列表。
 func (t TopologyConfig) AllQueues() []QueueSpec {
-	return []QueueSpec{t.Platform, t.Product}
+	return []QueueSpec{t.Platform, t.Product, t.SMS, t.Email}
 }
 
 // QueueByName 按队列领域别名（platform/product）或完整工作队列名解析目标队列规格。
@@ -45,71 +47,57 @@ func (t TopologyConfig) QueueByName(target string) (QueueSpec, bool) {
 	return QueueSpec{}, false
 }
 
-// BuildTopology 根据配置生成标准化的双共用队列拓扑规格。
+// buildQueueSpec 根据配置与默认值构建单个工作/重试/死信队列拓扑规格。
+func buildQueueSpec(prefix, domain, bindingKey string, cfg, defaults conf.QueueConfig) QueueSpec {
+	workQueue := WorkQueueName(prefix, domain)
+	retryTTL := cfg.RetryTTL
+	if retryTTL <= 0 {
+		retryTTL = defaults.RetryTTL
+	}
+	qos := cfg.QoS
+	if qos <= 0 {
+		qos = defaults.QoS
+	}
+	consumers := cfg.Consumers
+	if consumers <= 0 {
+		consumers = defaults.Consumers
+	}
+	maxAttempts := cfg.MaxAttempts
+	if maxAttempts <= 0 {
+		maxAttempts = defaults.MaxAttempts
+	}
+	return QueueSpec{
+		Domain:      domain,
+		WorkQueue:   workQueue,
+		RetryQueue:  RetryQueueName(workQueue),
+		DeadQueue:   DeadQueueName(workQueue),
+		BindingKey:  bindingKey,
+		QoS:         qos,
+		Consumers:   consumers,
+		RetryTTL:    retryTTL,
+		MaxAttempts: maxAttempts,
+	}
+}
+
+// BuildTopology 根据配置生成标准化的多通道工作队列拓扑规格（platform / product / sms / email）。
 func BuildTopology(cfg conf.RabbitMQ) TopologyConfig {
 	prefix := NormalizePrefix(cfg.Prefix)
-	platformWork := WorkQueueName(prefix, DomainPlatform)
-	productWork := WorkQueueName(prefix, DomainProduct)
-
-	platformTTL := cfg.Queues.Platform.RetryTTL
-	if platformTTL <= 0 {
-		platformTTL = 60 * time.Second
-	}
-	productTTL := cfg.Queues.Product.RetryTTL
-	if productTTL <= 0 {
-		productTTL = 30 * time.Second
-	}
-	platformQoS := cfg.Queues.Platform.QoS
-	if platformQoS <= 0 {
-		platformQoS = 1
-	}
-	productQoS := cfg.Queues.Product.QoS
-	if productQoS <= 0 {
-		productQoS = 10
-	}
-	platformConsumers := cfg.Queues.Platform.Consumers
-	if platformConsumers <= 0 {
-		platformConsumers = 1
-	}
-	productConsumers := cfg.Queues.Product.Consumers
-	if productConsumers <= 0 {
-		productConsumers = 4
-	}
-	platformMax := cfg.Queues.Platform.MaxAttempts
-	if platformMax <= 0 {
-		platformMax = 10
-	}
-	productMax := cfg.Queues.Product.MaxAttempts
-	if productMax <= 0 {
-		productMax = 5
-	}
-
 	return TopologyConfig{
 		Exchange:               ExchangeName(prefix),
 		DelayedExchange:        DelayedExchangeName(prefix),
 		DelayedExchangeEnabled: cfg.DelayedExchangeEnabled,
-		Platform: QueueSpec{
-			Domain:      DomainPlatform,
-			WorkQueue:   platformWork,
-			RetryQueue:  RetryQueueName(platformWork),
-			DeadQueue:   DeadQueueName(platformWork),
-			BindingKey:  "platform.#",
-			QoS:         platformQoS,
-			Consumers:   platformConsumers,
-			RetryTTL:    platformTTL,
-			MaxAttempts: platformMax,
-		},
-		Product: QueueSpec{
-			Domain:      DomainProduct,
-			WorkQueue:   productWork,
-			RetryQueue:  RetryQueueName(productWork),
-			DeadQueue:   DeadQueueName(productWork),
-			BindingKey:  "product.shared.#",
-			QoS:         productQoS,
-			Consumers:   productConsumers,
-			RetryTTL:    productTTL,
-			MaxAttempts: productMax,
-		},
+		Platform: buildQueueSpec(prefix, DomainPlatform, "platform.#", cfg.Queues.Platform, conf.QueueConfig{
+			QoS: 1, Consumers: 1, RetryTTL: 60 * time.Second, MaxAttempts: 10,
+		}),
+		Product: buildQueueSpec(prefix, DomainProduct, "product.shared.#", cfg.Queues.Product, conf.QueueConfig{
+			QoS: 10, Consumers: 4, RetryTTL: 30 * time.Second, MaxAttempts: 5,
+		}),
+		SMS: buildQueueSpec(prefix, DomainSMS, "sms.#", cfg.Queues.SMS, conf.QueueConfig{
+			QoS: 10, Consumers: 2, RetryTTL: 15 * time.Second, MaxAttempts: 3,
+		}),
+		Email: buildQueueSpec(prefix, DomainEmail, "email.#", cfg.Queues.Email, conf.QueueConfig{
+			QoS: 10, Consumers: 2, RetryTTL: 15 * time.Second, MaxAttempts: 3,
+		}),
 	}
 }
 

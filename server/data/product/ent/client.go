@@ -15,10 +15,14 @@ import (
 	"entgo.io/ent/dialect"
 	"entgo.io/ent/dialect/sql"
 	"project.com/data/product/ent/processedmessage"
+	"project.com/data/product/ent/setting"
 	"project.com/data/product/ent/source"
 	"project.com/data/product/ent/sourcedailystat"
 	"project.com/data/product/ent/sourceeventlog"
 	"project.com/data/product/ent/user"
+	"project.com/data/product/ent/useroauthbinding"
+	"project.com/data/product/ent/useroperationlog"
+	"project.com/data/product/ent/usersession"
 
 	stdsql "database/sql"
 )
@@ -30,6 +34,8 @@ type Client struct {
 	Schema *migrate.Schema
 	// ProcessedMessage is the client for interacting with the ProcessedMessage builders.
 	ProcessedMessage *ProcessedMessageClient
+	// Setting is the client for interacting with the Setting builders.
+	Setting *SettingClient
 	// Source is the client for interacting with the Source builders.
 	Source *SourceClient
 	// SourceDailyStat is the client for interacting with the SourceDailyStat builders.
@@ -38,6 +44,12 @@ type Client struct {
 	SourceEventLog *SourceEventLogClient
 	// User is the client for interacting with the User builders.
 	User *UserClient
+	// UserOAuthBinding is the client for interacting with the UserOAuthBinding builders.
+	UserOAuthBinding *UserOAuthBindingClient
+	// UserOperationLog is the client for interacting with the UserOperationLog builders.
+	UserOperationLog *UserOperationLogClient
+	// UserSession is the client for interacting with the UserSession builders.
+	UserSession *UserSessionClient
 }
 
 // NewClient creates a new client configured with the given options.
@@ -50,10 +62,14 @@ func NewClient(opts ...Option) *Client {
 func (c *Client) init() {
 	c.Schema = migrate.NewSchema(c.driver)
 	c.ProcessedMessage = NewProcessedMessageClient(c.config)
+	c.Setting = NewSettingClient(c.config)
 	c.Source = NewSourceClient(c.config)
 	c.SourceDailyStat = NewSourceDailyStatClient(c.config)
 	c.SourceEventLog = NewSourceEventLogClient(c.config)
 	c.User = NewUserClient(c.config)
+	c.UserOAuthBinding = NewUserOAuthBindingClient(c.config)
+	c.UserOperationLog = NewUserOperationLogClient(c.config)
+	c.UserSession = NewUserSessionClient(c.config)
 }
 
 type (
@@ -147,10 +163,14 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		ctx:              ctx,
 		config:           cfg,
 		ProcessedMessage: NewProcessedMessageClient(cfg),
+		Setting:          NewSettingClient(cfg),
 		Source:           NewSourceClient(cfg),
 		SourceDailyStat:  NewSourceDailyStatClient(cfg),
 		SourceEventLog:   NewSourceEventLogClient(cfg),
 		User:             NewUserClient(cfg),
+		UserOAuthBinding: NewUserOAuthBindingClient(cfg),
+		UserOperationLog: NewUserOperationLogClient(cfg),
+		UserSession:      NewUserSessionClient(cfg),
 	}, nil
 }
 
@@ -171,10 +191,14 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		ctx:              ctx,
 		config:           cfg,
 		ProcessedMessage: NewProcessedMessageClient(cfg),
+		Setting:          NewSettingClient(cfg),
 		Source:           NewSourceClient(cfg),
 		SourceDailyStat:  NewSourceDailyStatClient(cfg),
 		SourceEventLog:   NewSourceEventLogClient(cfg),
 		User:             NewUserClient(cfg),
+		UserOAuthBinding: NewUserOAuthBindingClient(cfg),
+		UserOperationLog: NewUserOperationLogClient(cfg),
+		UserSession:      NewUserSessionClient(cfg),
 	}, nil
 }
 
@@ -203,21 +227,23 @@ func (c *Client) Close() error {
 // Use adds the mutation hooks to all the entity clients.
 // In order to add hooks to a specific client, call: `client.Node.Use(...)`.
 func (c *Client) Use(hooks ...Hook) {
-	c.ProcessedMessage.Use(hooks...)
-	c.Source.Use(hooks...)
-	c.SourceDailyStat.Use(hooks...)
-	c.SourceEventLog.Use(hooks...)
-	c.User.Use(hooks...)
+	for _, n := range []interface{ Use(...Hook) }{
+		c.ProcessedMessage, c.Setting, c.Source, c.SourceDailyStat, c.SourceEventLog,
+		c.User, c.UserOAuthBinding, c.UserOperationLog, c.UserSession,
+	} {
+		n.Use(hooks...)
+	}
 }
 
 // Intercept adds the query interceptors to all the entity clients.
 // In order to add interceptors to a specific client, call: `client.Node.Intercept(...)`.
 func (c *Client) Intercept(interceptors ...Interceptor) {
-	c.ProcessedMessage.Intercept(interceptors...)
-	c.Source.Intercept(interceptors...)
-	c.SourceDailyStat.Intercept(interceptors...)
-	c.SourceEventLog.Intercept(interceptors...)
-	c.User.Intercept(interceptors...)
+	for _, n := range []interface{ Intercept(...Interceptor) }{
+		c.ProcessedMessage, c.Setting, c.Source, c.SourceDailyStat, c.SourceEventLog,
+		c.User, c.UserOAuthBinding, c.UserOperationLog, c.UserSession,
+	} {
+		n.Intercept(interceptors...)
+	}
 }
 
 // Mutate implements the ent.Mutator interface.
@@ -225,6 +251,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 	switch m := m.(type) {
 	case *ProcessedMessageMutation:
 		return c.ProcessedMessage.mutate(ctx, m)
+	case *SettingMutation:
+		return c.Setting.mutate(ctx, m)
 	case *SourceMutation:
 		return c.Source.mutate(ctx, m)
 	case *SourceDailyStatMutation:
@@ -233,6 +261,12 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.SourceEventLog.mutate(ctx, m)
 	case *UserMutation:
 		return c.User.mutate(ctx, m)
+	case *UserOAuthBindingMutation:
+		return c.UserOAuthBinding.mutate(ctx, m)
+	case *UserOperationLogMutation:
+		return c.UserOperationLog.mutate(ctx, m)
+	case *UserSessionMutation:
+		return c.UserSession.mutate(ctx, m)
 	default:
 		return nil, fmt.Errorf("ent: unknown mutation type %T", m)
 	}
@@ -368,6 +402,139 @@ func (c *ProcessedMessageClient) mutate(ctx context.Context, m *ProcessedMessage
 		return (&ProcessedMessageDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown ProcessedMessage mutation op: %q", m.Op())
+	}
+}
+
+// SettingClient is a client for the Setting schema.
+type SettingClient struct {
+	config
+}
+
+// NewSettingClient returns a client for the Setting from the given config.
+func NewSettingClient(c config) *SettingClient {
+	return &SettingClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `setting.Hooks(f(g(h())))`.
+func (c *SettingClient) Use(hooks ...Hook) {
+	c.hooks.Setting = append(c.hooks.Setting, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `setting.Intercept(f(g(h())))`.
+func (c *SettingClient) Intercept(interceptors ...Interceptor) {
+	c.inters.Setting = append(c.inters.Setting, interceptors...)
+}
+
+// Create returns a builder for creating a Setting entity.
+func (c *SettingClient) Create() *SettingCreate {
+	mutation := newSettingMutation(c.config, OpCreate)
+	return &SettingCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of Setting entities.
+func (c *SettingClient) CreateBulk(builders ...*SettingCreate) *SettingCreateBulk {
+	return &SettingCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *SettingClient) MapCreateBulk(slice any, setFunc func(*SettingCreate, int)) *SettingCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &SettingCreateBulk{err: fmt.Errorf("calling to SettingClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*SettingCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &SettingCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for Setting.
+func (c *SettingClient) Update() *SettingUpdate {
+	mutation := newSettingMutation(c.config, OpUpdate)
+	return &SettingUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *SettingClient) UpdateOne(_m *Setting) *SettingUpdateOne {
+	mutation := newSettingMutation(c.config, OpUpdateOne, withSetting(_m))
+	return &SettingUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *SettingClient) UpdateOneID(id string) *SettingUpdateOne {
+	mutation := newSettingMutation(c.config, OpUpdateOne, withSettingID(id))
+	return &SettingUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for Setting.
+func (c *SettingClient) Delete() *SettingDelete {
+	mutation := newSettingMutation(c.config, OpDelete)
+	return &SettingDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *SettingClient) DeleteOne(_m *Setting) *SettingDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *SettingClient) DeleteOneID(id string) *SettingDeleteOne {
+	builder := c.Delete().Where(setting.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &SettingDeleteOne{builder}
+}
+
+// Query returns a query builder for Setting.
+func (c *SettingClient) Query() *SettingQuery {
+	return &SettingQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeSetting},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a Setting entity by its id.
+func (c *SettingClient) Get(ctx context.Context, id string) (*Setting, error) {
+	return c.Query().Where(setting.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *SettingClient) GetX(ctx context.Context, id string) *Setting {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *SettingClient) Hooks() []Hook {
+	return c.hooks.Setting
+}
+
+// Interceptors returns the client interceptors.
+func (c *SettingClient) Interceptors() []Interceptor {
+	return c.inters.Setting
+}
+
+func (c *SettingClient) mutate(ctx context.Context, m *SettingMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&SettingCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&SettingUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&SettingUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&SettingDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown Setting mutation op: %q", m.Op())
 	}
 }
 
@@ -903,14 +1070,414 @@ func (c *UserClient) mutate(ctx context.Context, m *UserMutation) (Value, error)
 	}
 }
 
+// UserOAuthBindingClient is a client for the UserOAuthBinding schema.
+type UserOAuthBindingClient struct {
+	config
+}
+
+// NewUserOAuthBindingClient returns a client for the UserOAuthBinding from the given config.
+func NewUserOAuthBindingClient(c config) *UserOAuthBindingClient {
+	return &UserOAuthBindingClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `useroauthbinding.Hooks(f(g(h())))`.
+func (c *UserOAuthBindingClient) Use(hooks ...Hook) {
+	c.hooks.UserOAuthBinding = append(c.hooks.UserOAuthBinding, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `useroauthbinding.Intercept(f(g(h())))`.
+func (c *UserOAuthBindingClient) Intercept(interceptors ...Interceptor) {
+	c.inters.UserOAuthBinding = append(c.inters.UserOAuthBinding, interceptors...)
+}
+
+// Create returns a builder for creating a UserOAuthBinding entity.
+func (c *UserOAuthBindingClient) Create() *UserOAuthBindingCreate {
+	mutation := newUserOAuthBindingMutation(c.config, OpCreate)
+	return &UserOAuthBindingCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of UserOAuthBinding entities.
+func (c *UserOAuthBindingClient) CreateBulk(builders ...*UserOAuthBindingCreate) *UserOAuthBindingCreateBulk {
+	return &UserOAuthBindingCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *UserOAuthBindingClient) MapCreateBulk(slice any, setFunc func(*UserOAuthBindingCreate, int)) *UserOAuthBindingCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &UserOAuthBindingCreateBulk{err: fmt.Errorf("calling to UserOAuthBindingClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*UserOAuthBindingCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &UserOAuthBindingCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for UserOAuthBinding.
+func (c *UserOAuthBindingClient) Update() *UserOAuthBindingUpdate {
+	mutation := newUserOAuthBindingMutation(c.config, OpUpdate)
+	return &UserOAuthBindingUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *UserOAuthBindingClient) UpdateOne(_m *UserOAuthBinding) *UserOAuthBindingUpdateOne {
+	mutation := newUserOAuthBindingMutation(c.config, OpUpdateOne, withUserOAuthBinding(_m))
+	return &UserOAuthBindingUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *UserOAuthBindingClient) UpdateOneID(id int) *UserOAuthBindingUpdateOne {
+	mutation := newUserOAuthBindingMutation(c.config, OpUpdateOne, withUserOAuthBindingID(id))
+	return &UserOAuthBindingUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for UserOAuthBinding.
+func (c *UserOAuthBindingClient) Delete() *UserOAuthBindingDelete {
+	mutation := newUserOAuthBindingMutation(c.config, OpDelete)
+	return &UserOAuthBindingDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *UserOAuthBindingClient) DeleteOne(_m *UserOAuthBinding) *UserOAuthBindingDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *UserOAuthBindingClient) DeleteOneID(id int) *UserOAuthBindingDeleteOne {
+	builder := c.Delete().Where(useroauthbinding.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &UserOAuthBindingDeleteOne{builder}
+}
+
+// Query returns a query builder for UserOAuthBinding.
+func (c *UserOAuthBindingClient) Query() *UserOAuthBindingQuery {
+	return &UserOAuthBindingQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeUserOAuthBinding},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a UserOAuthBinding entity by its id.
+func (c *UserOAuthBindingClient) Get(ctx context.Context, id int) (*UserOAuthBinding, error) {
+	return c.Query().Where(useroauthbinding.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *UserOAuthBindingClient) GetX(ctx context.Context, id int) *UserOAuthBinding {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *UserOAuthBindingClient) Hooks() []Hook {
+	return c.hooks.UserOAuthBinding
+}
+
+// Interceptors returns the client interceptors.
+func (c *UserOAuthBindingClient) Interceptors() []Interceptor {
+	return c.inters.UserOAuthBinding
+}
+
+func (c *UserOAuthBindingClient) mutate(ctx context.Context, m *UserOAuthBindingMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&UserOAuthBindingCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&UserOAuthBindingUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&UserOAuthBindingUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&UserOAuthBindingDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown UserOAuthBinding mutation op: %q", m.Op())
+	}
+}
+
+// UserOperationLogClient is a client for the UserOperationLog schema.
+type UserOperationLogClient struct {
+	config
+}
+
+// NewUserOperationLogClient returns a client for the UserOperationLog from the given config.
+func NewUserOperationLogClient(c config) *UserOperationLogClient {
+	return &UserOperationLogClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `useroperationlog.Hooks(f(g(h())))`.
+func (c *UserOperationLogClient) Use(hooks ...Hook) {
+	c.hooks.UserOperationLog = append(c.hooks.UserOperationLog, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `useroperationlog.Intercept(f(g(h())))`.
+func (c *UserOperationLogClient) Intercept(interceptors ...Interceptor) {
+	c.inters.UserOperationLog = append(c.inters.UserOperationLog, interceptors...)
+}
+
+// Create returns a builder for creating a UserOperationLog entity.
+func (c *UserOperationLogClient) Create() *UserOperationLogCreate {
+	mutation := newUserOperationLogMutation(c.config, OpCreate)
+	return &UserOperationLogCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of UserOperationLog entities.
+func (c *UserOperationLogClient) CreateBulk(builders ...*UserOperationLogCreate) *UserOperationLogCreateBulk {
+	return &UserOperationLogCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *UserOperationLogClient) MapCreateBulk(slice any, setFunc func(*UserOperationLogCreate, int)) *UserOperationLogCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &UserOperationLogCreateBulk{err: fmt.Errorf("calling to UserOperationLogClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*UserOperationLogCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &UserOperationLogCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for UserOperationLog.
+func (c *UserOperationLogClient) Update() *UserOperationLogUpdate {
+	mutation := newUserOperationLogMutation(c.config, OpUpdate)
+	return &UserOperationLogUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *UserOperationLogClient) UpdateOne(_m *UserOperationLog) *UserOperationLogUpdateOne {
+	mutation := newUserOperationLogMutation(c.config, OpUpdateOne, withUserOperationLog(_m))
+	return &UserOperationLogUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *UserOperationLogClient) UpdateOneID(id int) *UserOperationLogUpdateOne {
+	mutation := newUserOperationLogMutation(c.config, OpUpdateOne, withUserOperationLogID(id))
+	return &UserOperationLogUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for UserOperationLog.
+func (c *UserOperationLogClient) Delete() *UserOperationLogDelete {
+	mutation := newUserOperationLogMutation(c.config, OpDelete)
+	return &UserOperationLogDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *UserOperationLogClient) DeleteOne(_m *UserOperationLog) *UserOperationLogDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *UserOperationLogClient) DeleteOneID(id int) *UserOperationLogDeleteOne {
+	builder := c.Delete().Where(useroperationlog.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &UserOperationLogDeleteOne{builder}
+}
+
+// Query returns a query builder for UserOperationLog.
+func (c *UserOperationLogClient) Query() *UserOperationLogQuery {
+	return &UserOperationLogQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeUserOperationLog},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a UserOperationLog entity by its id.
+func (c *UserOperationLogClient) Get(ctx context.Context, id int) (*UserOperationLog, error) {
+	return c.Query().Where(useroperationlog.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *UserOperationLogClient) GetX(ctx context.Context, id int) *UserOperationLog {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *UserOperationLogClient) Hooks() []Hook {
+	return c.hooks.UserOperationLog
+}
+
+// Interceptors returns the client interceptors.
+func (c *UserOperationLogClient) Interceptors() []Interceptor {
+	return c.inters.UserOperationLog
+}
+
+func (c *UserOperationLogClient) mutate(ctx context.Context, m *UserOperationLogMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&UserOperationLogCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&UserOperationLogUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&UserOperationLogUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&UserOperationLogDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown UserOperationLog mutation op: %q", m.Op())
+	}
+}
+
+// UserSessionClient is a client for the UserSession schema.
+type UserSessionClient struct {
+	config
+}
+
+// NewUserSessionClient returns a client for the UserSession from the given config.
+func NewUserSessionClient(c config) *UserSessionClient {
+	return &UserSessionClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `usersession.Hooks(f(g(h())))`.
+func (c *UserSessionClient) Use(hooks ...Hook) {
+	c.hooks.UserSession = append(c.hooks.UserSession, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `usersession.Intercept(f(g(h())))`.
+func (c *UserSessionClient) Intercept(interceptors ...Interceptor) {
+	c.inters.UserSession = append(c.inters.UserSession, interceptors...)
+}
+
+// Create returns a builder for creating a UserSession entity.
+func (c *UserSessionClient) Create() *UserSessionCreate {
+	mutation := newUserSessionMutation(c.config, OpCreate)
+	return &UserSessionCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of UserSession entities.
+func (c *UserSessionClient) CreateBulk(builders ...*UserSessionCreate) *UserSessionCreateBulk {
+	return &UserSessionCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *UserSessionClient) MapCreateBulk(slice any, setFunc func(*UserSessionCreate, int)) *UserSessionCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &UserSessionCreateBulk{err: fmt.Errorf("calling to UserSessionClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*UserSessionCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &UserSessionCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for UserSession.
+func (c *UserSessionClient) Update() *UserSessionUpdate {
+	mutation := newUserSessionMutation(c.config, OpUpdate)
+	return &UserSessionUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *UserSessionClient) UpdateOne(_m *UserSession) *UserSessionUpdateOne {
+	mutation := newUserSessionMutation(c.config, OpUpdateOne, withUserSession(_m))
+	return &UserSessionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *UserSessionClient) UpdateOneID(id string) *UserSessionUpdateOne {
+	mutation := newUserSessionMutation(c.config, OpUpdateOne, withUserSessionID(id))
+	return &UserSessionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for UserSession.
+func (c *UserSessionClient) Delete() *UserSessionDelete {
+	mutation := newUserSessionMutation(c.config, OpDelete)
+	return &UserSessionDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *UserSessionClient) DeleteOne(_m *UserSession) *UserSessionDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *UserSessionClient) DeleteOneID(id string) *UserSessionDeleteOne {
+	builder := c.Delete().Where(usersession.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &UserSessionDeleteOne{builder}
+}
+
+// Query returns a query builder for UserSession.
+func (c *UserSessionClient) Query() *UserSessionQuery {
+	return &UserSessionQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeUserSession},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a UserSession entity by its id.
+func (c *UserSessionClient) Get(ctx context.Context, id string) (*UserSession, error) {
+	return c.Query().Where(usersession.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *UserSessionClient) GetX(ctx context.Context, id string) *UserSession {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *UserSessionClient) Hooks() []Hook {
+	return c.hooks.UserSession
+}
+
+// Interceptors returns the client interceptors.
+func (c *UserSessionClient) Interceptors() []Interceptor {
+	return c.inters.UserSession
+}
+
+func (c *UserSessionClient) mutate(ctx context.Context, m *UserSessionMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&UserSessionCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&UserSessionUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&UserSessionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&UserSessionDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown UserSession mutation op: %q", m.Op())
+	}
+}
+
 // hooks and interceptors per client, for fast access.
 type (
 	hooks struct {
-		ProcessedMessage, Source, SourceDailyStat, SourceEventLog, User []ent.Hook
+		ProcessedMessage, Setting, Source, SourceDailyStat, SourceEventLog, User,
+		UserOAuthBinding, UserOperationLog, UserSession []ent.Hook
 	}
 	inters struct {
-		ProcessedMessage, Source, SourceDailyStat, SourceEventLog,
-		User []ent.Interceptor
+		ProcessedMessage, Setting, Source, SourceDailyStat, SourceEventLog, User,
+		UserOAuthBinding, UserOperationLog, UserSession []ent.Interceptor
 	}
 )
 

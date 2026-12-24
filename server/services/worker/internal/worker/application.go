@@ -11,9 +11,11 @@ import (
 	"project.com/conf"
 	defaultdata "project.com/data/default"
 	productdata "project.com/data/product"
+	"project.com/pkg/email"
 	"project.com/pkg/messaging"
 	"project.com/pkg/observability"
 	"project.com/pkg/redisx"
+	"project.com/pkg/sms"
 	"project.com/services/worker/consumer"
 	"project.com/services/worker/consumer/handlers"
 	"project.com/services/worker/purge"
@@ -36,6 +38,8 @@ type Deps struct {
 	ProductDBs    *productdata.ProductDBManager
 	RedisCache    *redisx.Cache
 	RedisLocker   *redisx.Locker
+	SMSSender     sms.Sender
+	EmailSender   email.Sender
 }
 
 // Application 承载公用队列消费者与可选 Outbox 补发/公共清理任务的统一运行与优雅退出生命周期。
@@ -63,13 +67,16 @@ func NewApplicationFromDeps(deps Deps) (*Application, error) {
 	analyticsLoc := deps.Config.Analytics.Location()
 	retryPublisher := messaging.NewPublisher(deps.MessageClient, deps.FailedStore, logger, deps.Metrics).SetPrefix(deps.Config.RabbitMQ.Prefix)
 	registry, err := buildUnifiedRegistry(unifiedRegistryInput{
-		Products:   deps.Products,
-		Manager:    deps.ProductDBs,
-		ProductCfg: deps.Config.Data.Product,
-		Cache:      deps.RedisCache,
-		Locker:     deps.RedisLocker,
-		Location:   analyticsLoc,
-		Logger:     logger,
+		Products:    deps.Products,
+		Manager:     deps.ProductDBs,
+		ProductCfg:  deps.Config.Data.Product,
+		Cache:       deps.RedisCache,
+		Locker:      deps.RedisLocker,
+		SMSSender:   deps.SMSSender,
+		EmailSender: deps.EmailSender,
+		Metrics:     deps.Metrics,
+		Location:    analyticsLoc,
+		Logger:      logger,
 	})
 	if err != nil {
 		return nil, err
@@ -123,16 +130,19 @@ func inspectMigratedProducts(productProvider *defaultdata.ProductProvider, cfg c
 
 // unifiedRegistryInput 封装公用事件注册表构建所需依赖，保持函数参数简洁。
 type unifiedRegistryInput struct {
-	Products   *defaultdata.ProductProvider
-	Manager    *productdata.ProductDBManager
-	ProductCfg conf.ProductData
-	Cache      *redisx.Cache
-	Locker     *redisx.Locker
-	Location   *time.Location
-	Logger     *slog.Logger
+	Products    *defaultdata.ProductProvider
+	Manager     *productdata.ProductDBManager
+	ProductCfg  conf.ProductData
+	Cache       *redisx.Cache
+	Locker      *redisx.Locker
+	SMSSender   sms.Sender
+	EmailSender email.Sender
+	Metrics     *observability.Metrics
+	Location    *time.Location
+	Logger      *slog.Logger
 }
 
-// buildUnifiedRegistry 将平台与产品域全部事件处理器注册到单一公用注册表中。
+// buildUnifiedRegistry 将平台、产品、独立短信域与独立邮件域全部事件处理器注册到单一公用注册表中。
 func buildUnifiedRegistry(input unifiedRegistryInput) (*consumer.Registry, error) {
 	provisioner := productdata.NewProvisioner(input.ProductCfg)
 	platformHandler := handlers.NewProductProvisionHandler(
@@ -149,7 +159,9 @@ func buildUnifiedRegistry(input unifiedRegistryInput) (*consumer.Registry, error
 		input.Location,
 		input.Logger,
 	)
-	return consumer.NewRegistry(platformHandler, userHandler, sourceEventHandler)
+	smsHandler := handlers.NewSmsSendHandler(input.SMSSender, input.Metrics, input.Logger)
+	emailHandler := handlers.NewEmailSendHandler(input.EmailSender, input.Metrics, input.Logger)
+	return consumer.NewRegistry(platformHandler, userHandler, sourceEventHandler, smsHandler, emailHandler)
 }
 
 // queueConsumerBuildInput 封装公用消费处理器批量构建所需依赖，避免超长参数列表。
@@ -211,6 +223,16 @@ func buildHousekeepingScheduler(deps Deps, location *time.Location, logger *slog
 			location,
 			hk.Tasks.AdminAuditLogs.OperationDays,
 			hk.Tasks.AdminAuditLogs.LoginDays,
+			logger,
+		))
+	}
+	if hk.Tasks.UserSessions.IsEnabled() {
+		scheduler.AddTask(newUserSessionsPurgeTask(
+			deps.Products,
+			deps.ProductDBs,
+			location,
+			hk.Tasks.UserSessions.RetentionDays,
+			hk.BatchSize,
 			logger,
 		))
 	}

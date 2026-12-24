@@ -1,12 +1,11 @@
 // @vitest-environment jsdom
 import { createPinia, setActivePinia } from 'pinia';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { activeMaintenance, clearMaintenanceState } from '../src/app/api';
+import { activeMaintenance, clearMaintenanceState, webSdk } from '../src/app/api';
 import { isDevWebAllowed } from '../src/app/dev-gate';
 import {
   DEFAULT_PRODUCT_KEY,
   PRODUCT_KEY_STORAGE_KEY,
-  getActiveProductAccessToken,
   getActiveProductKey,
   hydrateProductContextFromStorage,
   syncProductKeyFromQuery,
@@ -75,12 +74,10 @@ describe('Web multi-product URL caching and seamless switching', () => {
     expect(syncProductKeyFromQuery({ product_key: 'app_alpha' })).toBe('app_alpha');
     expect(window.localStorage.getItem(PRODUCT_KEY_STORAGE_KEY)).toBe('app_alpha');
 
-    // 后续跳转到无参数页面或新开页面从 localStorage 恢复，均直接使用 app_alpha
     expect(hydrateProductContextFromStorage()).toBe('app_alpha');
     expect(syncProductKeyFromQuery({})).toBe('app_alpha');
     expect(getActiveProductKey()).toBe('app_alpha');
 
-    // URL 传入新 product_key 时覆盖缓存
     expect(syncProductKeyFromQuery({ productKey: 'app_beta' })).toBe('app_beta');
     expect(window.localStorage.getItem(PRODUCT_KEY_STORAGE_KEY)).toBe('app_beta');
   });
@@ -96,10 +93,10 @@ describe('Web multi-product URL caching and seamless switching', () => {
     expect(window.localStorage.getItem(PRODUCT_KEY_STORAGE_KEY)).toBe('app_alpha');
   });
 
-  it('isolates JWT tokens per product and clears previous maintenance state on switch', async () => {
+  it('isolates SDK sessions per product and clears previous maintenance state on switch', async () => {
     const store = useWebProductStore();
     await store.switchProduct('app_alpha');
-    store.setToken('token-alpha');
+    await webSdk.session.setSession({ accessToken: 'token-alpha' }, 'app_alpha');
     activeMaintenance.value = {
       productKey: 'app_alpha',
       title: '维护中',
@@ -108,12 +105,12 @@ describe('Web multi-product URL caching and seamless switching', () => {
 
     await store.switchProduct('app_beta');
     expect(store.productKey).toBe('app_beta');
-    expect(getActiveProductAccessToken()).toBe('');
+    expect((await webSdk.session.getSession('app_beta'))?.accessToken ?? '').toBe('');
     expect(activeMaintenance.value).toBeNull();
 
-    store.setToken('token-beta');
+    await webSdk.session.setSession({ accessToken: 'token-beta' }, 'app_beta');
     await store.switchProduct('app_alpha');
-    expect(getActiveProductAccessToken()).toBe('token-alpha');
+    expect((await webSdk.session.getSession('app_alpha'))?.accessToken).toBe('token-alpha');
 
     await store.resetToDefault();
     expect(store.productKey).toBe('test');

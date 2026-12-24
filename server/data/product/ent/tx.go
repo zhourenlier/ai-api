@@ -16,6 +16,8 @@ type Tx struct {
 	config
 	// ProcessedMessage is the client for interacting with the ProcessedMessage builders.
 	ProcessedMessage *ProcessedMessageClient
+	// Setting is the client for interacting with the Setting builders.
+	Setting *SettingClient
 	// Source is the client for interacting with the Source builders.
 	Source *SourceClient
 	// SourceDailyStat is the client for interacting with the SourceDailyStat builders.
@@ -24,6 +26,12 @@ type Tx struct {
 	SourceEventLog *SourceEventLogClient
 	// User is the client for interacting with the User builders.
 	User *UserClient
+	// UserOAuthBinding is the client for interacting with the UserOAuthBinding builders.
+	UserOAuthBinding *UserOAuthBindingClient
+	// UserOperationLog is the client for interacting with the UserOperationLog builders.
+	UserOperationLog *UserOperationLogClient
+	// UserSession is the client for interacting with the UserSession builders.
+	UserSession *UserSessionClient
 
 	// lazily loaded.
 	client     *Client
@@ -156,10 +164,14 @@ func (tx *Tx) Client() *Client {
 
 func (tx *Tx) init() {
 	tx.ProcessedMessage = NewProcessedMessageClient(tx.config)
+	tx.Setting = NewSettingClient(tx.config)
 	tx.Source = NewSourceClient(tx.config)
 	tx.SourceDailyStat = NewSourceDailyStatClient(tx.config)
 	tx.SourceEventLog = NewSourceEventLogClient(tx.config)
 	tx.User = NewUserClient(tx.config)
+	tx.UserOAuthBinding = NewUserOAuthBindingClient(tx.config)
+	tx.UserOperationLog = NewUserOperationLogClient(tx.config)
+	tx.UserSession = NewUserSessionClient(tx.config)
 }
 
 // txDriver wraps the given dialect.Tx with a nop dialect.Driver implementation.

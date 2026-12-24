@@ -18,10 +18,13 @@ import (
 	"project.com/data/default/ent/adminoperationlog"
 	"project.com/data/default/ent/adminsession"
 	"project.com/data/default/ent/maintenancenotice"
+	"project.com/data/default/ent/oauthapp"
+	"project.com/data/default/ent/oauthsubject"
 	"project.com/data/default/ent/outboxevent"
 	"project.com/data/default/ent/permission"
 	"project.com/data/default/ent/processedmessage"
 	"project.com/data/default/ent/product"
+	"project.com/data/default/ent/productoauthapp"
 )
 
 // ent aliases to avoid import conflicts in user's code.
@@ -88,10 +91,13 @@ func checkColumn(t, c string) error {
 			adminoperationlog.Table: adminoperationlog.ValidColumn,
 			adminsession.Table:      adminsession.ValidColumn,
 			maintenancenotice.Table: maintenancenotice.ValidColumn,
+			oauthapp.Table:          oauthapp.ValidColumn,
+			oauthsubject.Table:      oauthsubject.ValidColumn,
 			outboxevent.Table:       outboxevent.ValidColumn,
 			permission.Table:        permission.ValidColumn,
 			processedmessage.Table:  processedmessage.ValidColumn,
 			product.Table:           product.ValidColumn,
+			productoauthapp.Table:   productoauthapp.ValidColumn,
 		})
 	})
 	return columnCheck(t, c)

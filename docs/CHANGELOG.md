@@ -2,6 +2,125 @@
 
 本文件是项目唯一的核心业务更新日志。新增条目必须按日期倒序放在最前方，并使用规定标题和完整字段。
 
+## [2026-12-24] 用户认证、对象存储与 URL 变量化 — OAuth 绑定瘦身、纯对象 Key 头像接入多云阿里云 OSS 及 url_vars 动态域名替换
+
+- 需求/业务域编号：STORAGE-OAUTH-URLVARS-001。
+- 变更范围：
+  1. OAuth 绑定表瘦身与个人信息收敛（`server/model/{product,user_rules}.go`、`server/data/product/{ent/schema/user_oauth_binding.go,user_oauth_binding.go,premigrate.go}`、`server/services/api/{model/oauth.go,internal/repository/oauth.go,internal/biz/{oauth,user_profile}.go}`、`server/services/admin/internal/biz/product_user.go`）：`user_oauth_bindings` 删除 `avatar` 列并保留 `nickname` 仅用于内部首次写入与静默刷新，`ProductSchemaVersion` 升级至 `"2026.12.v7"`；`UserOAuthBindingSummary` 及所有对外 API 彻底移除第三方昵称与头像字段，用户资料统一仅展示 `users` 表自身数据；第三方首次自动建号时 `users.avatar` 置空 `""`；全系统头像校验升级为 `ValidateAvatarKey`（仅允许纯相对对象 Key，禁止完整 URL 与路径穿越）。
+  2. 一级云厂商配置与多云对象存储抽象（`server/conf/{cloud_storage_config,config}.go`、`server/deploy/configs/config.example.yaml`、`server/pkg/storage/`、`server/services/api/{model/storage.go,internal/biz/storage.go,api/v1/{storage,auth_config,api}.go,api/router.go,cmd/server/wire.go}`）：配置文件采用一级云厂商节点 `aliyun`（分离独立 `oss` 与 `cdn` 子块）及对称预留的 `volcengine`（字节跳动火山引擎 `tos` 与 `cdn`），配合厂商无关的 `storage` 策略段（`provider`/`cdn_provider`）；引入阿里云官方 Go SDK v2（`alibabacloud-oss-go-sdk-v2/oss`）封装统一 `storage.Storage` 接口、多云工厂与 `NoopStorage` 降级驱动；新增强鉴权接口 `POST /api/v1/storage/upload-sign` 签发限时 PUT 直传签名与规范对象 Key，并在 `GET /api/v1/auth/config` 透出公开 `cdnBaseUrl`。
+  3. 授权回调 URL 域名变量化（`server/conf/url_vars.go`、`server/pkg/oauthx/types.go`、`server/services/admin/internal/biz/oauth_app.go`、`frontend/apps/admin/src/modules/oauth/OAuthAppsPage.vue`）：新增顶层 `url_vars` 字典配置与通用 `ResolveURLTemplate`/`ValidateURLTemplateSyntax`，OAuth 回调地址支持 `{变量名}` + `{product_key}` 组合替换（未配置变量时明确拦截），Admin 校验与表单提示同步更新。
+  4. 契约、双端 SDK 与本地归档（`server/third_party/openapi/openapi.yaml`、`frontend/apps/{admin,web}/packages/api-client/`、`docs/features/user-auth-sms-captcha-oauth.md`、`docs/00_project_map.md`）：同步重生成双端 `generated.ts`，Web SDK 新增 `storage.createUploadSign` 并更新 `UserAuthConfig` 与 `UserOAuthBindingItem`。
+- API/数据/权限/消息影响：新增 `POST /api/v1/storage/upload-sign`（需登录）；`GET /api/v1/auth/config` 新增 `cdnBaseUrl`；`GET /api/v1/users/me/oauth-bindings` 移除 `nickname`/`avatar`；产品子库 `user_oauth_bindings` 删除 `avatar` 列（`ProductSchemaVersion = "2026.12.v7"`）。
+- 验证：新增 `server/tests/unit/storage_and_url_vars_test.go`，执行产品库迁移与全量前后端静态门禁、`-race` 单测及生产构建。
+- 流程日志与性能影响：客户端直传 OSS 经预签名 PUT 直连源站，服务端零文件流带宽开销；头像与静态资源读取经独立 CDN 域名分发。
+- 风险和回滚：`users.avatar` 仅接受纯对象 Key，若存量数据含外部 URL 可按需清洗或置空；`storage.enabled: false` 时服务安全降级不阻塞启动。
+
+## [2026-12-24] 邮箱验证码登录与邮箱绑定 — 独立 email 队列幂等发送、自动注册直登与个人中心绑定/换绑
+
+- 需求/业务域编号：EMAIL-AUTH-001。
+- 变更范围：
+  1. 共享模型、配置与邮件通道抽象（`server/model/{email,user_rules}.go`、`server/conf/{email_config,config}.go`、`server/deploy/configs/config.example.yaml`、`server/pkg/email/`）：新增邮件场景枚举（`login`、`bind`）与必填邮箱小写归一化校验 `ValidateEmail`；新增 `email` 全局配置段（默认 `provider: log`、6 位验证码、10 分钟有效期、60 秒冷却、5 次防爆破、单日 20 封上限与日志输出开关）及 `rabbitmq.queues.email` 独立队列配置；新增 `pkg/email.Sender` 通道抽象与默认 `LogSender`（日志 `email.code.dispatched` 输出验证码）。
+  2. Redis 原子存储、独立 `email` 队列拓扑与 Worker 消费（`server/pkg/redisx/{keys/email.go,email_store.go,provider.go}`、`server/pkg/messaging/{routing,topology,event}.go`、`server/pkg/observability/metrics.go`、`server/services/worker/{consumer/handlers/email_send.go,internal/worker/{application,queue_target}.go,cmd/worker/wire.go}`）：`EmailStore` 复用包内兼容 Redis 5.x+ 的 Lua 原子脚本；RabbitMQ 新增独立队列 `{prefix}.email.worker`（绑定 `email.#`，专属 `.retry`/`.dead`）与事件 `email.message.send_requested`；Worker 注册 `EmailSendHandler` 支持 `-queue=email` 独立消费或 `-queue=all` 合并托管。
+  3. 用户端邮箱发送、自动注册登录与绑定/换绑（`server/data/product/user.go`、`server/services/api/{model/email.go,internal/repository/{user,oauth}.go,internal/biz/{email,user_email_auth,user,provider}.go,api/v1/{email,user,api}.go,api/router.go,cmd/server/wire.go}`）：新增 `POST /api/v1/email/send`（前置消费滑动拼图票据 `captchaTicket`，`sysKey` 自动豁免，`bind` 场景校验登录态及未被他号占用）、`POST /api/v1/users/login/email`（未注册邮箱在分布式锁双检与唯一冲突自愈下自动创建 `register_way=5` 账号并签发双 Token）、`POST /api/v1/users/me/email/bind`（强鉴权，支持首次绑定与直接覆盖换绑并同事务记 `UserOpBindEmail=5` 操作审计日志）；同步在 OAuth 解绑防死号校验中计入 `hasEmail`。
+  4. 契约、前端 SDK 与本地需求归档（`server/third_party/openapi/openapi.yaml`、`frontend/apps/{admin,web}/packages/api-client/`、`docs/features/user-auth-sms-captcha-oauth.md`、`docs/00_project_map.md`）：同步双端 OpenAPI 客户端，Web SDK 新增 `auth.sendEmailCode`、`auth.loginByEmail` 与 `user.bindEmail`。
+- API/数据/权限/消息影响：新增 `POST /api/v1/email/send`、`POST /api/v1/users/login/email`、`POST /api/v1/users/me/email/bind`；新增独立队列 `{prefix}.email.worker`；直接复用产品库 `users.email` 既有唯一索引与 `register_way=5`，零数据库 DDL 迁移。
+- 验证：新增 `server/tests/unit/email_auth_test.go`，并通过全量后端静态门禁、`-race` 单测与双前端门禁、单测及生产构建校验。
+- 流程日志与性能影响：Worker 消费输出 `email.code.dispatched` 与 `email.message.processed` 结构化日志，登录自动建号输出 `email.login.user_auto_created`，绑定输出 `user.email.bound`；Redis 校验仅 1 次 Lua 原子往返。
+- 风险和回滚：生产环境接真实 SMTP/云邮件网关前需将 `email.log_code_enabled` 设为 `false` 并切换 `email.provider`；零表结构变更，可随时直接回滚代码。
+
+## [2026-12-24] 第三方多平台登录 — 微信全生态（PC扫码/公众号H5/微信小程序）+ QQ + 抖音 + 快手统一接入与全终端一步到位模型
+
+- 需求/业务域编号：OAUTH-MULTI-PLATFORM-001。
+- 变更范围：
+  1. 共享枚举、配置与双库数据模型（`server/model/{oauth,user,user_log,product}.go`、`server/conf/{oauth_config,config}.go`、`server/deploy/configs/config.example.yaml`、`server/data/default/`、`server/data/product/`）：定义 4 平台（微信/QQ/抖音/快手）与 5 种终端形态（`1=web`, `2=mp`, `3=native`, `4=miniapp`, `5=minigame`）；主库新增 `oauth_subjects`（开放平台主体，全平台可选）、`oauth_apps`（核心骨架列 + `config jsonb` AES-256-GCM 密文存储凭证）、`product_oauth_apps`（`UNIQUE(product_id, oauth_app_id)` + `is_default` 支持单产品挂多端与矩阵多小程序）；产品子库升级至 `ProductSchemaVersion = "2026.12.v6"`，新增 `user_oauth_bindings`（同主体 `UnionID` 自动互通且各端独立保留 `open_id`，首次静默登录无 `UnionID` 时后续自动回填），`premigrate.go` 无损迁移存量 `users.unionid`/`qq_id` 后清理旧列，注销事务同步备份并清理绑定行。
+  2. 统一多平台 SDK 引擎与 Redis 状态存储（`server/pkg/oauthx/`、`server/pkg/redisx/{keys/oauth.go,oauth_store.go,provider.go}`）：基于 `github.com/silenceper/wechat/v2` 实现微信 PC 扫码（`qrconnect`）、微信公众号内 H5 网页授权（支持 `snsapi_userinfo` 与 `snsapi_base` 静默跳过 `GetUserInfo`）及微信小程序（`Code2SessionContext`）；基于 `golang.org/x/oauth2` 实现 QQ（内置 `100048` 自动无感降级）与快手（`ua=pc`）；基于字节官方 `github.com/bytedance/douyin-openapi-sdk-go` 实现抖音 PC 扫码；基于兼容 Redis 5.x+ 的 Lua `GET+DEL` 脚本实现一次性 `state` 消费及后端密文缓存小程序 `session_key`。
+  3. 管理端主体/应用账号池与产品级选用（`server/services/admin/{model/{permissions,oauth}.go,internal/repository/oauth_app.go,internal/biz/oauth_app.go,api/v1/oauth_app.go,api/router.go,cmd/server/wire.go}`、`frontend/apps/admin/`）：新增权限码 `system.oauth-app.{read,create,update,delete}`，提供主体 CRUD、应用账号池 CRUD（密钥留空不改、掩码展示）与产品第三方登录选用配置（保存时自动校验同平台主体一致性与每槽位默认主应用唯一性，并主动失效 Redis 缓存）；管理后台新增「第三方账号池」（`/oauth-apps`）与「第三方登录」（`/product-oauth-settings`）页面。
+  4. 用户端公开登录与个人中心绑定解绑（`server/services/api/{model/{oauth,product}.go,internal/repository/oauth.go,internal/biz/{oauth,auth_config,user_session}.go,api/v1/{oauth,auth_config,api}.go,api/router.go,cmd/server/wire.go}`、`frontend/apps/web/packages/api-client/`）：扩展 `GET /api/v1/auth/config` 返回已启用的 `webOAuthProviders` / `mpOAuthProviders` / `miniAppOAuthProviders`；新增公开登录接口 `/api/v1/auth/oauth/{authorize,callback,miniapp/login}` 与强鉴权个人中心接口 `/api/v1/users/me/oauth-bindings{,/authorize,/callback,/miniapp,/unbind}`（内置绑定冲突拦截 `OAUTH_ACCOUNT_ALREADY_BOUND` / `OAUTH_PROVIDER_ALREADY_BOUND` 与解绑防死号保护 `CANNOT_UNBIND_LAST_AUTH`）；同步更新唯一契约 `openapi.yaml` 与双端私有 `@project/api-client`。
+- API/数据/权限/消息影响：新增 11 个 Admin 接口与 8 个 User API 接口；主库新增 3 张表，产品子库新增 `user_oauth_bindings` 并清理 `users.unionid`/`qq_id`（`ProductSchemaVersion = 2026.12.v6`）；新增 4 个 `system.oauth-app.*` 权限码；无新增消息队列。
+- 验证：新增 `server/tests/unit/oauth_test.go`，执行主库与产品库迁移，并通过全量后端静态门禁、`-race` 单测及 Admin/Web 双前端门禁、测试与生产构建校验；完成二轮代码审查加固（消除 PostgreSQL 事务内重试 `25P02` 风险与并发首登竞态、全局应用改密/停用级联清理产品缓存、落实微信/抖音 SDK 硬超时与 503/401 错误细分、回调 `state` 强绑 `DeviceCode`、移除隐式 `*ent.*` 跨层传递、消除管理端 N+1 聚合计数并补齐结构化流程日志），同时沉淀 `docs/AI_PITFALLS.md` 接入 `AGENTS.md`。
+- 流程日志与性能影响：产品第三方应用配置经 Redis 5 分钟缓存（故障降级回源），回调 `state` 仅 1 次 Redis Lua 原子往返；微信小程序 `session_key` 严格隔离在后端加密缓存不下发前端。
+- 风险和回滚：生产环境建议在 `config.yaml` 中独立配置 `oauth.secret_key`（>= 32 字节）；若需回滚可先恢复代码，产品库旧列数据已无损迁移至 `user_oauth_bindings`。
+
+## [2026-12-23] 滑动拼图人机验证 — 发短信前置滑动拼图一次性票据防护
+
+- 需求/业务域编号：CAPTCHA-SLIDE-001。
+- 变更范围：
+  1. 后端滑动拼图引擎与配置（`server/conf/captcha_config.go`、`server/conf/config.go`、`server/deploy/configs/config.example.yaml`、`server/pkg/captcha/`、`server/pkg/observability/metrics.go`）：引入开源 `github.com/wenlng/go-captcha/v2/slide` 与 `go-captcha-assets` 素材库，封装线程安全 `SlideGenerator`；新增全局 `captcha` 配置（`enabled: true`、`challenge_ttl: 2m`、`ticket_ttl: 2m`、`tolerance_px: 5`）及拼图生成/核验原子指标。
+  2. Redis 一次性挑战与票据存储（`server/pkg/redisx/{keys/captcha.go,captcha_store.go,provider.go}`）：基于全版本兼容 Lua `GET+DEL` 原子脚本实现挑战坐标与 `captchaTicket` 一次性消费，严格绑定 `productId + deviceCode` 防止跨设备/跨产品重放。
+  3. 用户端拼图接口与发短信前置拦截（`server/services/api/{model/captcha.go,internal/biz/captcha.go,internal/biz/sms.go,api/v1/captcha.go,api/v1/sms.go,api/router.go,cmd/server/wire.go}`）：新增 `POST /api/v1/captcha/slide` 与 `POST /api/v1/captcha/slide/verify`；`POST /api/v1/sms/send` 新增 `captchaTicket` 强制前置核验（缺失返回 `400 CAPTCHA_REQUIRED`，无效或过期返回 `401 CAPTCHA_INVALID`；合法 `sysKey` 内部子系统调用自动豁免）。
+  4. 契约与前端集成（`server/third_party/openapi/openapi.yaml`、`frontend/apps/admin/packages/api-client/`、`frontend/apps/web/packages/api-client/src/modules/captcha.ts`、`frontend/apps/web/src/shared/captcha/SlideCaptchaModal.vue`、`frontend/apps/web/src/modules/home/`、`docs/00_project_map.md`）：同步双端 OpenAPI 客户端，Web SDK 新增 `captcha` 模块（`createSlide`/`verifySlide`），Web 联调工作台集成开源 `go-captcha-vue` v2 滑动拼图弹窗实现“滑块核验 → 签发票据 → 自动发短信”闭环。
+- API/数据/权限/消息影响：新增 `POST /api/v1/captcha/slide`、`POST /api/v1/captcha/slide/verify`，`POST /api/v1/sms/send` 新增 `captchaTicket` 请求字段；无数据库表结构、权限码或消息队列变更。
+- 验证：新增 `server/tests/unit/captcha_test.go`，通过全量后端与双端前端门禁、`-race` 测试及生产构建校验。
+- 流程日志与性能影响：拼图底图与滑块图实时内存切图耗时约数毫秒级，坐标与票据核验各仅 1 次 Redis Lua 原子往返。
+- 风险和回滚：可通过配置 `captcha.enabled: false` 一键关闭前置拦截，或回滚代码恢复。
+
+## [2026-12-23] 短信验证码与手机号登录 — 统一幂等 SMS 队列发送与手机号验证码登录
+
+- 需求/业务域编号：SMS-PHONE-LOGIN-001。
+- 变更范围：
+  1. 共享模型与配置（`server/model/sms.go`、`server/model/user_rules.go`、`server/conf/sms_config.go`、`server/conf/config.go`、`server/deploy/configs/config.example.yaml`）：新增短信场景枚举（`login`、`bind`）与必填手机号/验证码/幂等键校验；新增全局 `sms` 配置段（默认 `provider: log`、6 位验证码、5 分钟有效期、60 秒冷却、5 次防爆破上限、单日 20 条上限与验证码日志输出开关）及 `rabbitmq.queues.sms` 独立队列配置。
+  2. 短信网关抽象、Redis 原子存储与独立 `sms` 队列拓扑（`server/pkg/sms/`、`server/pkg/redisx/{keys/sms.go,sms_store.go,provider.go}`、`server/pkg/messaging/{routing,topology,event}.go`、`server/pkg/observability/metrics.go`）：新增 `pkg/sms.Sender` 统一网关下发接口与默认 `LogSender`（结构化日志输出明文验证码，预留对接云厂商短信 API）；基于 Redis Lua 原子脚本实现 `PrepareSend`（请求幂等键复用、60s 冷却锁、自然日频控）、`RollbackSend`（MQ+Outbox 双故障回滚）与 `VerifyAndConsume`（匹配即销毁、错误达上限即销毁）；RabbitMQ 新增物理独立的 `{prefix}.sms.worker`（绑定 `sms.#`）及专属 `.retry`/`.dead` 队列。
+  3. 用户端统一发送与手机号登录（`server/data/product/user.go`、`server/services/api/{model/sms.go,internal/repository/user.go,internal/biz/{sms,user_phone_login,user_session,user_profile}.go,api/v1/{sms,user,api}.go,api/router.go,cmd/server/wire.go}`）：新增统一幂等短信发送用例 `SmsUsecase.Send` 与 `POST /api/v1/sms/send`（`bind` 场景校验登录态及手机号未占用），以及 `POST /api/v1/users/login/phone`（未注册手机号在分布式锁双检与唯一冲突自愈下自动创建 `register_way=3` 账号并发布 `product.user.registered`，复用统一双 Token 会话签发）；为免密注册账号的改密/密码注销补充 `PASSWORD_NOT_SET` 保护。
+  4. Worker 独立 `sms` 队列消费（`server/services/worker/{consumer/processor.go,consumer/handlers/sms_send.go,internal/worker/{application,queue_target}.go,cmd/worker/{main,wire}.go}`、`Taskfile.yml`）：修复非 `product.*` 事件统一走主库 `processed_messages` 幂等分流；注册 `SmsSendHandler` 复用公共消费引擎，支持 `task worker:run -- -queue=sms` 独立运行、逗号多队列组合及 `-queue=all` 统一托管。
+  5. 契约与前端同步（`server/third_party/openapi/openapi.yaml`、`frontend/apps/admin/packages/api-client/`、`frontend/apps/web/packages/api-client/`、`frontend/apps/web/src/modules/home/`、`docs/00_project_map.md`）：同步 OpenAPI 契约与双端生成客户端；Web SDK `auth` 模块新增 `sendSmsCode` 与 `loginByPhone`（自动落盘双 Token），联调工作台新增短信发送与手机号验证码登录调试区。
+- API/数据/权限/消息影响：新增 `POST /api/v1/sms/send` 与 `POST /api/v1/users/login/phone`；新增 RabbitMQ 独立队列 `{prefix}.sms.worker`（含 `.retry`/`.dead`）与事件 `sms.message.send_requested`；复用产品子库 `users.phone` 既有唯一索引与 `register_way=3`，无需数据库迁移或新增权限码。
+- 验证：新增 `server/tests/unit/sms_auth_test.go`，并通过 `task validate` 全量门禁（格式、静态分析、导入边界、中文注释、代码规模、OpenAPI 契约、Wire 校验、前后端测试与构建）。
+- 流程日志与性能影响：Worker 消费时输出 `sms.code.dispatched`（含验证码便于开发联调拿取）与 `sms.message.processed` 结构化日志，并新增 `sms_*` 原子指标；发送与核验各仅执行 1 次 Redis Lua 原子往返，不阻塞 HTTP 线程等待外部短信网关。
+- 风险和回滚：生产环境上线真实短信通道前需将 `sms.log_code_enabled` 置为 `false` 并切换 `sms.provider`；回滚代码即可恢复，无数据库结构变更。
+
+## [2026-12-23] 内部鉴权（sysKey 改进版）与客户端传输层混合加密 + 管理后台加解密调试工具
+
+- 需求/业务域编号：INTERNAL-AUTH-CRYPTO-001。
+- 变更范围：
+  1. `sysKey` 内部鉴权（`server/conf/security_config.go`、`server/pkg/internalauth/`、`server/services/common/{user_auth,internal_auth}.go`、`server/cmd/syskey/`）：支持内部子系统携带 `Authorization: sysKey <HS256 JWT>` 免用户登录调用用户端 `/api/v1/*` 接口；按子系统独立密钥（支持多密钥轮换）、启停状态、IP/CIDR 白名单、产品授权范围、代码内置 + 配置追加禁止路由黑名单（`internal_auth.denied_routes`）与目标用户启用态校验；跳过在线会话与 3 台设备上限；`user_operation_logs` 新增 `UserOperatorTypeInternal = 3` 并在 `params.client_id` 记入调用方标识。
+  2. 客户端请求与响应 `data` 混合加密（`server/pkg/cryptox/`、`server/services/common/crypto_middleware.go`、`server/cmd/cryptokey/`、`server/services/api/api/v1/crypto.go`）：基于 `RSA-OAEP-2048 (SHA-256) + AES-256-GCM` 与 `config.yaml` 全局模式开关（`off | optional | required`）+ 单私钥文件；中间件严格置于 `OptionalUserAuth` 之后以防伪造 `sysKey` 头绕过强制加密；响应仅加密 `data` 字段（外层 `code`/`message`/`requestId` 保持明文）；新增公开公钥接口 `GET /api/v1/crypto/public-key`；自动跳过聚合查询子请求及默认免加密的合法 `sysKey` 调用。
+  3. 管理后台加解密调试接口与页面（`server/services/admin/{model/permissions.go,api/v1/crypto.go,api/router.go}`、`frontend/apps/admin/`）：新增权限码 `system.crypto.debug` 与受审计保护的 `POST /admin/v1/crypto/encrypt`、`POST /admin/v1/crypto/decrypt`（支持请求信封解密及凭请求 `key`/临时 `aesKey` 解密响应 `data`）；Admin SDK 新增 `modules/crypto.ts`，管理后台 `系统` 菜单新增「加解密调试」（`/crypto-debug`）页面。
+  4. Web SDK 自动透明加解密（`frontend/apps/web/packages/api-client/`）：`PlatformAdapter` 新增可选 `CryptoAdapter`（`webcrypto.ts` 基于标准 WebCrypto 实现，保持核心层零 DOM 依赖），`transport.ts` 单飞拉取 `/api/v1/crypto/public-key` 按服务端模式自动加密请求、解密响应 `data`（遇到 `400 DECRYPT_FAILED` 时自动清缓存重拉公钥重试 1 次），业务代码零改动。
+  5. 整站审查加固（`server/services/common/{middleware,user_auth}.go`、`server/pkg/app/http.go`、`server/services/api/api/v1/batch.go`、`server/services/admin/internal/repository/product_user.go`、`frontend/apps/admin/vite.config.ts`）：CORS 放行 `X-Encrypt`/`X-Encrypt-Key` 并暴露 `X-Encrypted`；Panic 恢复升级为标准 `500 INTERNAL_ERROR` JSON 信封；HTTP Server 补齐读写与空闲超时；用户端聚合查询子请求复用外层已验 `UserPrincipal`；操作日志正确展示 `内部系统(<client_id>)`；Admin 前端拆出 `vendor-element-plus` 与 `vendor-vue` 消除单块 >500 kB 告警。
+- API/数据/权限/消息影响：新增 `GET /api/v1/crypto/public-key`、`POST /admin/v1/crypto/encrypt`、`POST /admin/v1/crypto/decrypt` 并同步 `openapi.yaml` 与双端生成产物；主库权限目录新增 `system.crypto.debug`（需执行 `task seed:run`）；无数据库表结构或消息队列变更。
+- 验证：新增 `internal_auth_test.go`、`crypto_test.go` 与 Web SDK 真实 WebCrypto 往返单测，通过全量后端/前端门禁、生产构建及本地三服务 E2E 联调。
+- 流程日志与性能影响：新增 `internal.call` 结构化审计日志；`crypto.mode=off` 时零加密开销，开启时单次 RSA-2048 私钥解包约 1ms 级。
+- 风险和回滚：`internal_auth.enabled` 默认 `false`、`crypto.mode` 默认 `off`，完全向后兼容；可随时通过配置回退关闭。
+
+## [2026-12-22] 用户鉴权与双端 SDK 深度加固 — 故障降级 503、缓存回填兜底、三态解绑与跨端 HttpClient
+
+- 需求/业务域编号：REVIEW-FIX-001。
+- 变更范围：
+  1. 鉴权中间件与在线态加载器加固（`server/services/common/user_auth.go`、`server/services/api/internal/repository/user_session.go`）：`UserAuthStateLoader` 新增 `ReloadAuthState` 直查产品子库并覆盖回写 Redis；当 Redis/产品库异常时返回 `503 AUTH_STATE_UNAVAILABLE`（严禁伪装成 `401 TOKEN_REVOKED` 踢出用户）；当缓存缺失会话或缓存 `gen` 落后于 Token `gen`（并发回填竞态）时自动直查库复核放行。
+  2. 管理端可空字段三态解析与配置缓存延迟双删（`server/services/admin/api/v1/product_user.go`、`server/services/admin/internal/biz/product_setting.go`）：为 `phone`/`email`/`remark` 引入 `optionalString` 三态反序列化，显式传 `null` 触发解绑/清空、省略则保持原值；更新认证开关后增加 500ms 非阻塞延迟双删。
+  3. 宽限期刷新轮换与自助注销路由调整（`server/data/product/user_session_tx.go`、`server/services/api/api/router.go`、`server/third_party/openapi/openapi.yaml`、`frontend/apps/web/packages/api-client/src/modules/user.ts`）：宽限期重试同步保留原最新刷新哈希（`SetPrevRefreshHash(sess.RefreshHash)`）避免多端实例误判重放；用户自助注销由带 Body 的 `DELETE /api/v1/users/me` 迁移至 `POST /api/v1/users/me/cancel` 以兼容全端网关与代理。
+  4. 可移植 Web SDK 跨端与并发刷新加固（`frontend/apps/web/packages/api-client/src/`、`scripts/check-sdk.mjs`）：`PlatformAdapter` 以平台无关 `HttpClient` 替代 `typeof fetch`，移除核心层对 `Response`/`DOMException` 的依赖并收紧 `check-sdk.mjs` 门禁；`performRefresh` 按 `productKey` 隔离单飞 Map 并在加锁后 `hydrate` 重读底层存储；`TOKEN_EXPIRED` 且无 `refreshToken` 时自动清理本地会话并回调 `onSessionInvalid('expired', ...)`；暴露 `sdk.ready` 初始水合 Promise，并同步 `AUTH_STATE_UNAVAILABLE` 错误码（不清理本地会话）。
+- API/数据/权限/消息影响：客户端自助注销路径调整为 `POST /api/v1/users/me/cancel`，同步更新 OpenAPI 契约与双端生成客户端；无数据库表结构、权限码或消息队列变更。
+- 验证：补充 `user_lifecycle_test.go`（503 故障降级、缓存落后直查库、管理端 `null` 解绑三态）与 `api-client.spec.ts`（多产品并发刷新隔离、无刷新凭证清理、503 不清会话、`sdk.ready` 与纯 `HttpClient` 模拟），通过全量后端/前端门禁与本地 E2E 回归。
+- 流程日志与性能影响：正常鉴权命中缓存路径无额外查询；仅在缓存落后或会话缺失的极低频竞态路径回源复核一次 DB 并回写缓存。
+- 风险和回滚：如外部旧调用方直接请求 `DELETE /api/v1/users/me`，需切换至 `POST /api/v1/users/me/cancel`。
+
+## [2026-12-22] 双端 SDK 可移植架构升级与后端单文件职责整理
+
+- 需求/业务域编号：ARCH-SDK-001。
+- 变更范围：
+  1. 可移植 Web 客户端 SDK 重构（`frontend/apps/web/packages/api-client/`）：引入 `platform/{types,browser,memory}.ts` 隔离浏览器/uni-app/Node 运行时（`localStorage`/`navigator` 仅允许出现在 `platform/browser.ts`）；新增 `session/{token-store,session-manager}.ts` 将按产品隔离的双 Token 存储、提前 5 分钟主动刷新、`401 TOKEN_EXPIRED` 单飞重放、跨标签页同步与设备码管理全部收口进 SDK；按业务域拆分 `modules/{auth,user,event,system}.ts` 并统一直接返回 `data`（`requestId` 经 `onResponse` 钩子与 `ApiError` 暴露）；收口 `core/error-codes.ts` 与 `enums/index.ts`；新增 `sdk:build` 独立构建（输出 ESM + `.d.ts`）与 `scripts/check-sdk.mjs` 边界门禁。
+  2. Web 应用瘦身迁移（`frontend/apps/web/src/`）：移除 `product-context.ts` 与 `app/api.ts` 中的本地 Token 与设备码存储逻辑，统一委托 `webSdk`；更新 `sandbox.ts`、`health.ts`、`HomePcView.vue` 及双端前端测试。
+  3. Admin SDK 模块化与枚举收口（`frontend/apps/admin/packages/api-client/`）：将原 333 行平铺 `client.ts` 拆分为 `modules/{system,product,product-user,analytics,query}.ts` 与 `enums/index.ts`，`useProductUsersPage.ts` 复用 SDK 枚举格式化函数；新增 `scripts/validation/check-sdk.mjs` 守卫零框架依赖。
+  4. 后端单文件职责拆分（纯结构调整，零接口行为变更）：将 `server/services/api/model/model.go` 拆分为 `error.go`、`product.go`、`user.go`、`session.go`、`event.go`；将 `services/api/internal/biz/user.go` 拆出 `user_profile.go`；将 `services/admin/api/v1/product_user.go` 拆出 `product_user_logs.go`。
+- API/数据/权限/消息影响：零后端 API、数据库、权限码或消息队列变更。
+- 验证：通过全量后端门禁与 `-race` 测试、`check-frontend-limits.mjs`、Web `sdk:build` 与双端 `check-sdk.mjs`、全量前端单测与生产构建。
+- 流程日志与性能影响：无新增外部运行时依赖；Web SDK 内存镜像缓存双 Token 减少重复存储读取。
+- 风险和回滚：纯前端 SDK 结构与后端同包文件拆分，无数据迁移风险。
+
+## [2026-12-22] 产品用户体系升级 — 账号密码注册开关、后台管理/注销备份、多设备上限挤下线与双 Token 主动刷新
+
+- 需求/业务域编号：USER-LIFECYCLE-001。
+- 变更范围：
+  1. 产品子库表结构一次性升级（`ProductSchemaVersion = "2026.12.v5"`，`server/data/product/ent/schema/`、`server/model/`）：扩展 `users` 表（新增 `email`、`avatar`、`unionid`、`qq_id`、`register_way`、`remark`、`last_login_at`、`params`、`cancelled_at`，状态新增 `2=已注销`）；新增产品级键值配置表 `settings`（默认幂等初始化 `auth` 注册/登录开关与 `max_devices=3`）、登录会话表 `user_sessions`（兼作登录记录、在线设备上限控制与双 Token 刷新轮换）与只追加操作/注销备份日志表 `user_operation_logs`。
+  2. 多设备上限与双 Token 主动刷新（`server/pkg/auth/`、`server/services/common/user_auth.go`、`server/data/product/user_session*.go`、`server/services/api/`）：`UserClaims` 增加 `sid` 与 `gen`；登录单事务锁定用户行，替换同设备旧会话并按 `max_devices`（默认 3）挤掉最早会话；新增 `POST /api/v1/users/token/refresh` 主动刷新，Refresh Token 采用 `<sid>.<secret>` 格式并绑定设备码，刷新后旧代 Token 保留 10 分钟宽限期，超窗重放自动安全吊销会话；`OptionalUserAuth` / `RequireUserAuth` 经只读缓存加载器校验在线会话并精准返回 `TOKEN_EXPIRED`、`TOKEN_KICKED`、`TOKEN_REVOKED`。
+  3. 注册开关、后台用户全生命周期管理与用户自助（`server/services/admin/`、`server/services/api/`、`server/services/worker/`）：新增产品子库认证设置读写（`GET/PATCH /admin/v1/product-settings/auth`、`GET /api/v1/auth/config`），关闭注册后 API 注册返回 `403 REGISTER_DISABLED`，后台创建不受影响；API 注册移除手机号参数，新增 `POST /api/v1/users/logout`、`PATCH /api/v1/users/me`、`POST /api/v1/users/me/password`（改密仅下线其他设备）与 `DELETE /api/v1/users/me`（自助注销）；后台新增创建用户、扩展编辑（手机/邮箱/头像/备注）、重置密码、注销（占位用户名 `~c<id>` + 清空唯一联系字段 + 完整快照写入 `user_operation_logs`）、操作日志游标分页与在线设备强制下线；Worker 新增 `user_sessions` 定时清理任务（默认保留 180 天，仅删已失效/过期会话）。
+  4. OpenAPI 契约与双端前端（`server/third_party/openapi/openapi.yaml`、`frontend/apps/admin/`、`frontend/apps/web/`）：同步全部新增路由、权限码与 Schema 并重新生成双端 `@project/api-client`；Admin 产品用户页升级支持注册与设备上限设置、新建/编辑/重密/注销、设备会话与操作日志抽屉；Web 私有客户端新增双 Token 提前刷新与 `TOKEN_EXPIRED` 单飞重放拦截及跨标签页同步。
+- API/数据/权限/消息影响：产品子库新增 3 张表并扩展 `users` 表（需执行 `task migration:run -- --scope=products`）；主库新增 7 个产品业务权限码（需执行 `task seed:run`）；API 端登录返回双 Token（保留 `token` 字段兼容），**旧单 Token 无 `sid` 需重新登录**。
+- 验证：补充 `user_lifecycle_test.go` 与 `services/api/internal/biz/user_test.go`，通过全量 `task validate`。
+- 流程日志与性能影响：每个携 Token 业务请求增加一次 Redis GET（命中不查库，异常降级回源局部索引）；登录与刷新在用户/会话行锁下短事务执行，bcrypt 校验位于事务外。
+- 风险和回滚：上线后存量未含 `sid` 的旧客户端 Token 将被拒绝并引导重新登录，建议低峰期发布。
+
 ## [2026-12-18] Web 联调沙盒重构 — 仅限 dev/test 访问、默认 test 与 URL product_key 浏览器缓存无缝切换
 
 - 需求/业务域编号：FE-ARCH-001、MULTI-PRODUCT-001。

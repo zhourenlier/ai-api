@@ -4,6 +4,8 @@
 !.env.example
 server/conf/config.yaml
 server/deploy/configs/config.yaml
+server/deploy/keys/*.pem
+*.pem
 
 # JavaScript
 frontend/node_modules/

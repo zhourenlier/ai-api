@@ -1,65 +1,88 @@
 /**
- * 模块说明：用户端 Web 私有 API Client 工厂，仅暴露面向 C 端用户的受控 HTTP 接口。
+ * 模块说明：Web 客户端 SDK 顶层工厂，组装平台适配器、会话管理器、只读传输层与按域划分的业务模块。
  */
-import { createPublicTransport } from './transport';
-import type {
-  BatchQueryInput,
-  BatchQueryResponse,
-  PublicClientOptions,
-  PublicApiClient,
-  HealthResponse,
-  PublicUserResponse,
-  SourceEventReportInput,
-  SourceEventReportResponse,
-  UserLoginInput,
-  UserLoginResponse,
-  UserRegisterInput,
-} from './types';
+import { createTransport } from './core/transport';
+import { createAuthModule, type AuthModule } from './modules/auth';
+import { createCaptchaModule, type CaptchaModule } from './modules/captcha';
+import { createEventModule, type EventModule } from './modules/event';
+import { createOAuthModule, type OAuthModule } from './modules/oauth';
+import { createStorageModule, type StorageModule } from './modules/storage';
+import { createSystemModule, type SystemModule } from './modules/system';
+import { createUserModule, type UserModule } from './modules/user';
+import { createBrowserPlatform } from './platform/browser';
+import type { DeviceProvider } from './platform/types';
+import { SessionManager } from './session/session-manager';
+import type { CreateWebSdkOptions } from './types';
 
-/** 创建用户端只读 API 客户端实例，业务接口自动附带配置的 X-Product-Key。 */
-export function createPublicClient(options: PublicClientOptions): PublicApiClient {
-  const request = createPublicTransport(options);
+/** 可直接移植到浏览器、uni-app/小程序与 Node 环境的统一客户端 SDK 接口。 */
+export interface WebSdk {
+  readonly auth: AuthModule;
+  readonly oauth: OAuthModule;
+  readonly captcha: CaptchaModule;
+  readonly user: UserModule;
+  readonly storage: StorageModule;
+  readonly event: EventModule;
+  readonly system: SystemModule;
+  readonly session: SessionManager;
+  readonly device: DeviceProvider;
+  /** 初始产品会话从底层异步存储水合完成的 Promise（便于异步存储端初始化等待）。 */
+  readonly ready: Promise<void>;
+  getProductKey(): string;
+  switchProduct(nextProductKey: string): Promise<void>;
+  dispose(): void;
+}
+
+/** 创建零框架依赖、自管理双 Token 与设备标识的客户端 SDK 实例。 */
+export function createWebSdk(options: CreateWebSdkOptions): WebSdk {
+  const platform = options.platform ?? createBrowserPlatform();
+  let internalProductKey = options.productKey?.trim() || '';
+
+  const getProductKey = (): string => options.getProductKey?.()?.trim() || internalProductKey || '';
+
+  const session = new SessionManager({
+    platform,
+    getProductKey,
+    storagePrefix: options.sessionStoragePrefix,
+    onSessionInvalid: options.onSessionInvalid,
+  });
+
+  const { request, performRefresh } = createTransport({
+    baseUrl: options.baseUrl,
+    platform,
+    session,
+    getProductKey,
+    encryption: options.encryption,
+    onMaintenance: options.onMaintenance,
+    onResponse: options.onResponse,
+  });
+
+  const auth = createAuthModule(request, performRefresh, session, getProductKey);
+  const oauth = createOAuthModule(request, session, getProductKey);
+  const captcha = createCaptchaModule(request);
+  const user = createUserModule(request, session, getProductKey);
+  const storage = createStorageModule(request);
+  const event = createEventModule(request);
+  const system = createSystemModule(request);
+  const ready = session.hydrate(getProductKey()).then(() => undefined);
+
   return Object.freeze({
-    getHealth: (requestOptions = {}) => request<HealthResponse>('/api/v1/health', requestOptions),
-    registerUser: (input: UserRegisterInput, requestOptions = {}) =>
-      request<PublicUserResponse>('/api/v1/users', {
-        ...requestOptions,
-        method: 'POST',
-        body: input,
-        productScoped: true,
-      }),
-    loginUser: (input: UserLoginInput, requestOptions = {}) =>
-      request<UserLoginResponse>('/api/v1/users/login', {
-        ...requestOptions,
-        method: 'POST',
-        body: input,
-        productScoped: true,
-      }),
-    getCurrentUser: (requestOptions = {}) =>
-      request<PublicUserResponse>('/api/v1/users/me', {
-        ...requestOptions,
-        method: 'GET',
-        productScoped: true,
-      }),
-    getUser: (id: number, requestOptions = {}) =>
-      request<PublicUserResponse>(`/api/v1/users/${id}`, {
-        ...requestOptions,
-        method: 'GET',
-        productScoped: true,
-      }),
-    reportEvent: (input: SourceEventReportInput, requestOptions = {}) =>
-      request<SourceEventReportResponse>('/api/v1/events/report', {
-        ...requestOptions,
-        method: 'POST',
-        body: input,
-        productScoped: true,
-      }),
-    batchQuery: (input: BatchQueryInput, requestOptions = {}) =>
-      request<BatchQueryResponse>('/api/v1/batch/query', {
-        ...requestOptions,
-        method: 'POST',
-        body: input,
-        productScoped: true,
-      }),
+    auth,
+    oauth,
+    captcha,
+    user,
+    storage,
+    event,
+    system,
+    session,
+    device: platform.device,
+    ready,
+    getProductKey,
+    switchProduct: async (nextProductKey: string) => {
+      internalProductKey = nextProductKey.trim();
+      await session.hydrate(internalProductKey);
+    },
+    dispose: () => {
+      session.dispose();
+    },
   });
 }

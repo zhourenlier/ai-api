@@ -15,7 +15,9 @@ import (
 	"project.com/data/product"
 	"project.com/pkg/app"
 	"project.com/pkg/auth"
+	"project.com/pkg/cryptox"
 	"project.com/pkg/logging"
+	"project.com/pkg/oauthx"
 	"project.com/pkg/observability"
 	"project.com/pkg/redisx"
 	"project.com/services/admin/api/v1"
@@ -29,7 +31,10 @@ import (
 
 // wireApp 使用 Google Wire 装配管理端 HTTP 服务的全部依赖与退出清理链。
 func wireApp() (*app.HTTPApplication, func(), error) {
-	configs := provideAdminConfig()
+	configs, err := provideAdminConfig()
+	if err != nil {
+		return nil, nil, err
+	}
 	health := common.NewHealth(configs)
 	logger := logging.New(configs)
 	middleware := common.NewMiddleware(configs, logger)
@@ -80,13 +85,39 @@ func wireApp() (*app.HTTPApplication, func(), error) {
 	maintenanceNoticeRepository := repository.NewMaintenanceNoticeRepository(maintenanceNoticeProvider, maintenanceNoticeOperateProvider)
 	maintenanceNoticeUsecase := biz.NewMaintenanceNoticeUsecase(maintenanceNoticeRepository, cache, locker)
 	maintenanceNoticeServer := v1.NewMaintenanceNoticeServer(maintenanceNoticeUsecase)
-	productUserRepository := repository.NewProductUserRepository(productDBManager)
+	productUserRepository := repository.NewProductUserRepository(productDBManager, adminProvider)
 	productUserUsecase := biz.NewProductUserUsecase(productUserRepository, cache)
 	productUserServer := v1.NewProductUserServer(productUserUsecase)
+	productSettingRepository := repository.NewProductSettingRepository(productDBManager)
+	productSettingUsecase := biz.NewProductSettingUsecase(productSettingRepository, cache)
+	productSettingServer := v1.NewProductSettingServer(productSettingUsecase)
 	sourceRepository := repository.NewSourceRepository(productDBManager)
 	sourceUsecase := biz.NewSourceUsecase(sourceRepository, cache, locker)
 	sourceServer := v1.NewSourceServer(sourceUsecase)
-	servers := v1.NewServers(authServer, adminServer, adminGroupServer, permissionServer, auditLogServer, productServer, maintenanceNoticeServer, productUserServer, sourceServer)
+	cipher, err := provideCryptoCipher(configs)
+	if err != nil {
+		cleanup4()
+		cleanup3()
+		cleanup2()
+		cleanup()
+		return nil, nil, err
+	}
+	cryptoServer := v1.NewCryptoServer(configs, cipher)
+	oAuthSubjectProvider := data.NewOAuthSubjectProvider(dataData)
+	oAuthAppProvider := data.NewOAuthAppProvider(dataData)
+	productOAuthAppProvider := data.NewProductOAuthAppProvider(dataData)
+	oAuthAppRepository := repository.NewOAuthAppRepository(oAuthSubjectProvider, oAuthAppProvider, productOAuthAppProvider)
+	registry, err := oauthx.NewRegistry(configs)
+	if err != nil {
+		cleanup4()
+		cleanup3()
+		cleanup2()
+		cleanup()
+		return nil, nil, err
+	}
+	oAuthAppUsecase := biz.NewOAuthAppUsecase(oAuthAppRepository, registry, cache)
+	oAuthAppServer := v1.NewOAuthAppServer(oAuthAppUsecase)
+	servers := v1.NewServers(authServer, adminServer, adminGroupServer, permissionServer, auditLogServer, productServer, maintenanceNoticeServer, productUserServer, productSettingServer, sourceServer, cryptoServer, oAuthAppServer)
 	authMiddleware := server.NewAuthMiddleware(authUsecase, auditLogUsecase, logger)
 	engine := server.New(configs, health, middleware, servers, authMiddleware, productResolverMiddleware)
 	httpApplication, cleanup5, err := app.NewHTTPApplication(configs, engine, logger)
@@ -108,14 +139,25 @@ func wireApp() (*app.HTTPApplication, func(), error) {
 
 // wire.go:
 
-// provideAdminConfig 加载配置并将服务标识与监听端口切换为管理端配置。
-func provideAdminConfig() *conf.Configs {
+// provideAdminConfig 加载配置、校验安全配置并将服务标识与监听端口切换为管理端配置。
+func provideAdminConfig() (*conf.Configs, error) {
 	config := conf.NewConfig()
 	config.Server.Service = "admin"
 	if config.Admin.Http.Port != 0 {
 		config.Server.Http = config.Admin.Http
 	}
-	return config
+	if err := config.ValidateSecurityConfigs(); err != nil {
+		return nil, err
+	}
+	return config, nil
+}
+
+// provideCryptoCipher 按全局加密配置加载 RSA 私钥供管理端加解密调试接口使用；未配私钥时返回 nil。
+func provideCryptoCipher(config *conf.Configs) (*cryptox.Cipher, error) {
+	if config.Crypto.PrivateKeyFile == "" {
+		return nil, nil
+	}
+	return cryptox.NewFromPrivateKeyFile(config.Crypto.PrivateKeyFile)
 }
 
 // provideProductDBManager 创建管理端多产品连接池管理器、挂载 Redis 共享缓存并注册进程退出清理回调。

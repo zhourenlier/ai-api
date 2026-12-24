@@ -81,7 +81,9 @@ func TestOptionalAuthAndDeviceResolverMiddlewares(t *testing.T) {
 	}
 
 	// 3. 携带有效登录 Token 时，使用 Token 内的 deviceCode 覆盖 Header 值，非法 X-Device-Os 归一为 0
-	token, err := verifier.IssueUser(42, 1, "dev-token-override-999")
+	token, _, err := verifier.IssueUser(auth.UserTokenInput{
+		UserID: 42, ProductID: 1, SessionID: "sess-1", TokenGen: 1, DeviceCode: "dev-token-override-999",
+	})
 	if err != nil {
 		t.Fatalf("IssueUser failed: %v", err)
 	}
@@ -101,7 +103,9 @@ func TestOptionalAuthAndDeviceResolverMiddlewares(t *testing.T) {
 	}
 
 	// 4. 合法但跨产品 Token -> 401
-	otherToken, _ := verifier.IssueUser(42, 2, "dev-other")
+	otherToken, _, _ := verifier.IssueUser(auth.UserTokenInput{
+		UserID: 42, ProductID: 2, SessionID: "sess-2", TokenGen: 1, DeviceCode: "dev-other",
+	})
 	req = httptest.NewRequest(http.MethodGet, "/api/v1/echo", nil)
 	req.Header.Set("X-Product-Key", "app_a")
 	req.Header.Set("X-Device-Code", "dev-header-001")
@@ -122,18 +126,70 @@ func (s *stubUserService) Register(_ context.Context, _ apimodel.ProductTarget, 
 }
 
 func (s *stubUserService) Login(_ context.Context, target apimodel.ProductTarget, input apimodel.UserLoginInput) (apimodel.UserLoginResult, error) {
-	token, err := s.verifier.IssueUser(10, target.ID, input.DeviceCode)
+	token, expiresAt, err := s.verifier.IssueUser(auth.UserTokenInput{
+		UserID: 10, ProductID: target.ID, SessionID: "sess-login", TokenGen: 1, DeviceCode: input.DeviceCode,
+	})
 	if err != nil {
 		return apimodel.UserLoginResult{}, err
 	}
 	return apimodel.UserLoginResult{
-		Token: token,
-		User:  apimodel.User{ID: 10, Username: input.Username, Nickname: "tester", Status: apimodel.UserStatusEnabled},
+		Tokens: apimodel.UserTokenPair{
+			AccessToken:      token,
+			AccessExpiresAt:  expiresAt,
+			RefreshToken:     "sess-login.secret",
+			RefreshExpiresAt: expiresAt.Add(24 * time.Hour),
+		},
+		User: apimodel.User{ID: 10, Username: input.Username, Nickname: "tester", Status: apimodel.UserStatusEnabled},
 	}, nil
+}
+
+func (s *stubUserService) LoginByPhone(ctx context.Context, target apimodel.ProductTarget, input apimodel.UserPhoneLoginInput, _ string) (apimodel.UserLoginResult, error) {
+	return s.Login(ctx, target, apimodel.UserLoginInput{
+		Username:   "p_" + input.Phone,
+		DeviceCode: input.DeviceCode,
+		Os:         input.Os,
+		IP:         input.IP,
+		UserAgent:  input.UserAgent,
+	})
+}
+
+func (s *stubUserService) LoginByEmail(ctx context.Context, target apimodel.ProductTarget, input apimodel.UserEmailLoginInput, _ string) (apimodel.UserLoginResult, error) {
+	return s.Login(ctx, target, apimodel.UserLoginInput{
+		Username:   "e_" + input.Email,
+		DeviceCode: input.DeviceCode,
+		Os:         input.Os,
+		IP:         input.IP,
+		UserAgent:  input.UserAgent,
+	})
+}
+
+func (s *stubUserService) BindEmail(_ context.Context, _ apimodel.ProductTarget, userID int, input apimodel.UserEmailBindInput) (apimodel.User, error) {
+	email := input.Email
+	return apimodel.User{ID: userID, Username: "alice", Email: &email, Nickname: "Alice", Status: apimodel.UserStatusEnabled}, nil
+}
+
+func (s *stubUserService) RefreshToken(_ context.Context, _ apimodel.ProductTarget, _ apimodel.UserRefreshInput) (apimodel.UserTokenPair, error) {
+	return apimodel.UserTokenPair{}, nil
+}
+
+func (s *stubUserService) Logout(_ context.Context, _ apimodel.ProductTarget, _ int, _ string) error {
+	return nil
 }
 
 func (s *stubUserService) Get(_ context.Context, _ apimodel.ProductTarget, userID int) (apimodel.User, error) {
 	return apimodel.User{ID: userID, Username: "alice", Nickname: "Alice", Status: apimodel.UserStatusEnabled}, nil
+}
+
+func (s *stubUserService) UpdateProfile(_ context.Context, _ apimodel.ProductTarget, userID int, _ apimodel.UserProfileUpdateInput) (apimodel.User, error) {
+	return apimodel.User{ID: userID, Username: "alice", Nickname: "Alice", Status: apimodel.UserStatusEnabled}, nil
+}
+
+func (s *stubUserService) ChangePassword(_ context.Context, _ apimodel.ProductTarget, _ int, _ apimodel.UserPasswordChangeInput) error {
+	return nil
+}
+
+func (s *stubUserService) CancelSelf(_ context.Context, _ apimodel.ProductTarget, _ int, _ apimodel.UserCancelInput) error {
+	return nil
 }
 
 func TestUserLoginAndAuthProtectedRoutes(t *testing.T) {
@@ -252,7 +308,9 @@ func TestSourceEventReportHTTPWithTokenDeviceOverrideAndOs(t *testing.T) {
 	router := gin.New()
 	router.POST("/api/v1/events/report", productResolver.Handler(), optionalAuth.Handler(), deviceResolver.Handler(), srv.Report)
 
-	token, _ := verifier.IssueUser(10, 7, "dev-from-token-888")
+	token, _, _ := verifier.IssueUser(auth.UserTokenInput{
+		UserID: 10, ProductID: 7, SessionID: "sess-report", TokenGen: 1, DeviceCode: "dev-from-token-888",
+	})
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/events/report", bytes.NewBufferString(`{"source":"baidu_sem","eventType":8}`))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("X-Product-Key", "app_a")
@@ -338,8 +396,14 @@ func TestSourceEventRulesHandlerAndDeviceOsParsing(t *testing.T) {
 
 	// 5. 拓扑按领域别名与完整工作队列名解析
 	topo := messaging.BuildTopology(conf.RabbitMQ{Prefix: "project"})
-	if len(topo.AllQueues()) != 2 {
-		t.Fatalf("expected 2 registered queues, got %d", len(topo.AllQueues()))
+	if len(topo.AllQueues()) != 4 {
+		t.Fatalf("expected 4 registered queues, got %d", len(topo.AllQueues()))
+	}
+	if spec, ok := topo.QueueByName("sms"); !ok || spec.WorkQueue != "project.sms.worker" {
+		t.Fatalf("expected sms queue lookup, got %+v ok=%v", spec, ok)
+	}
+	if spec, ok := topo.QueueByName("email"); !ok || spec.WorkQueue != "project.email.worker" {
+		t.Fatalf("expected email queue lookup, got %+v ok=%v", spec, ok)
 	}
 	if spec, ok := topo.QueueByName("product"); !ok || spec.WorkQueue != "project.product.worker" {
 		t.Fatalf("expected product queue lookup, got %+v ok=%v", spec, ok)

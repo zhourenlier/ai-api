@@ -16,7 +16,10 @@ type Servers struct {
 	Product           *ProductServer
 	MaintenanceNotice *MaintenanceNoticeServer
 	ProductUser       *ProductUserServer
+	ProductSetting    *ProductSettingServer
 	Source            *SourceServer
+	Crypto            *CryptoServer
+	OAuthApp          *OAuthAppServer
 }
 
 // NewServers 聚合所有管理端模块 Handler 供路由注册。
@@ -29,7 +32,10 @@ func NewServers(
 	product *ProductServer,
 	maintenance *MaintenanceNoticeServer,
 	productUser *ProductUserServer,
+	productSetting *ProductSettingServer,
 	source *SourceServer,
+	crypto *CryptoServer,
+	oauthApp *OAuthAppServer,
 ) *Servers {
 	return &Servers{
 		Auth:              auth,
@@ -40,7 +46,10 @@ func NewServers(
 		Product:           product,
 		MaintenanceNotice: maintenance,
 		ProductUser:       productUser,
+		ProductSetting:    productSetting,
 		Source:            source,
+		Crypto:            crypto,
+		OAuthApp:          oauthApp,
 	}
 }
 
@@ -54,7 +63,10 @@ var ProviderSet = wire.NewSet(
 	NewProductServer,
 	NewMaintenanceNoticeServer,
 	NewProductUserServer,
+	NewProductSettingServer,
 	NewSourceServer,
+	NewCryptoServer,
+	NewOAuthAppServer,
 	NewServers,
 )
 

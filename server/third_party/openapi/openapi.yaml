@@ -21,8 +21,11 @@ tags:
   - name: Sources
   - name: SourceAnalytics
   - name: Users
+  - name: Sms
+  - name: Captcha
   - name: Events
   - name: BatchQuery
+  - name: Crypto
 paths:
   /health:
     get:
@@ -39,6 +42,14 @@ paths:
       summary: 用户 API 健康检查
       responses:
         '200': { $ref: '#/components/responses/Health' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /api/v1/crypto/public-key:
+    get:
+      tags: [Crypto]
+      operationId: getCryptoPublicKey
+      summary: 获取全局传输加密模式与 RSA-OAEP 公钥（本接口自身永不加密）
+      responses:
+        '200': { $ref: '#/components/responses/CryptoPublicKey' }
         '500': { $ref: '#/components/responses/InternalError' }
   /admin/v1/health:
     get:
@@ -502,7 +513,10 @@ paths:
         - { $ref: '#/components/parameters/ProductKeyHeader' }
         - { $ref: '#/components/parameters/Page' }
         - { $ref: '#/components/parameters/PageSize' }
+        - { name: id, in: query, schema: { type: integer } }
         - { name: username, in: query, schema: { type: string } }
+        - { name: phone, in: query, schema: { type: string } }
+        - { name: email, in: query, schema: { type: string } }
         - { name: status, in: query, schema: { $ref: '#/components/schemas/ProductUserStatus' } }
       responses:
         '200': { $ref: '#/components/responses/ProductUserList' }
@@ -510,6 +524,28 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+    post:
+      tags: [ProductUsers]
+      operationId: createAdminProductUser
+      summary: 在当前所选产品中后台创建用户（不受前台注册开关限制）
+      x-permission: product.user.create
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProductUserCreateRequest' }
+      responses:
+        '201': { $ref: '#/components/responses/ProductUser' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
         '500': { $ref: '#/components/responses/InternalError' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
   /admin/v1/product-users/{id}:
@@ -533,7 +569,7 @@ paths:
     patch:
       tags: [ProductUsers]
       operationId: updateAdminProductUser
-      summary: 修改当前所选产品的用户昵称或状态
+      summary: 修改当前所选产品的用户资料、手机号、邮箱、备注或状态
       x-permission: product.user.update
       security: [{ bearerAuth: [] }]
       requestBody:
@@ -543,6 +579,349 @@ paths:
             schema: { $ref: '#/components/schemas/ProductUserUpdateRequest' }
       responses:
         '200': { $ref: '#/components/responses/ProductUser' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /admin/v1/product-users/{id}/reset-password:
+    parameters:
+      - { $ref: '#/components/parameters/ProductKeyHeader' }
+      - { $ref: '#/components/parameters/ResourceID' }
+    post:
+      tags: [ProductUsers]
+      operationId: resetAdminProductUserPassword
+      summary: 重置当前所选产品的用户密码并强制下线全部设备
+      x-permission: product.user.reset-password
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProductUserResetPasswordRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/Empty' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /admin/v1/product-users/{id}/cancel:
+    parameters:
+      - { $ref: '#/components/parameters/ProductKeyHeader' }
+      - { $ref: '#/components/parameters/ResourceID' }
+    post:
+      tags: [ProductUsers]
+      operationId: cancelAdminProductUser
+      summary: 后台注销当前所选产品的用户（清空唯一值、备份快照至操作日志并下线全部设备）
+      x-permission: product.user.cancel
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProductUserCancelRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/ProductUser' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /admin/v1/product-users/{id}/operation-logs:
+    parameters:
+      - { $ref: '#/components/parameters/ProductKeyHeader' }
+      - { $ref: '#/components/parameters/ResourceID' }
+    get:
+      tags: [ProductUsers]
+      operationId: listAdminProductUserOperationLogs
+      summary: 游标分页查询指定用户的操作与注销备份日志
+      x-permission: product.user-log.read
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: cursor, in: query, schema: { type: integer } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100 } }
+      responses:
+        '200': { $ref: '#/components/responses/ProductUserOperationLogList' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /admin/v1/product-users/{id}/sessions:
+    parameters:
+      - { $ref: '#/components/parameters/ProductKeyHeader' }
+      - { $ref: '#/components/parameters/ResourceID' }
+    get:
+      tags: [ProductUsers]
+      operationId: listAdminProductUserSessions
+      summary: 分页查询指定用户的在线设备或全部登录会话记录
+      x-permission: product.user-log.read
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - { name: active, in: query, schema: { type: boolean } }
+      responses:
+        '200': { $ref: '#/components/responses/ProductUserSessionList' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /admin/v1/product-users/{id}/sessions/revoke:
+    parameters:
+      - { $ref: '#/components/parameters/ProductKeyHeader' }
+      - { $ref: '#/components/parameters/ResourceID' }
+    post:
+      tags: [ProductUsers]
+      operationId: revokeAdminProductUserSessions
+      summary: 强制下线指定用户的单台或全部在线设备
+      x-permission: product.user.kick
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProductUserRevokeSessionsRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/Empty' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /admin/v1/oauth-subjects:
+    get:
+      tags: [OAuthApps]
+      operationId: listAdminOAuthSubjects
+      summary: 查询第三方开放平台开发者主体列表
+      x-permission: system.oauth-app.read
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: provider, in: query, schema: { $ref: '#/components/schemas/OAuthProviderInt' } }
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/OAuthStatus' } }
+        - { name: keyword, in: query, schema: { type: string } }
+      responses:
+        '200': { $ref: '#/components/responses/OAuthSubjectList' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    post:
+      tags: [OAuthApps]
+      operationId: createAdminOAuthSubject
+      summary: 新增第三方开放平台开发者主体
+      x-permission: system.oauth-app.create
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OAuthSubjectCreateRequest' }
+      responses:
+        '201': { $ref: '#/components/responses/OAuthSubject' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /admin/v1/oauth-subjects/{id}:
+    parameters:
+      - { $ref: '#/components/parameters/ResourceID' }
+    patch:
+      tags: [OAuthApps]
+      operationId: updateAdminOAuthSubject
+      summary: 编辑第三方开放平台开发者主体
+      x-permission: system.oauth-app.update
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OAuthSubjectUpdateRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/OAuthSubject' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    delete:
+      tags: [OAuthApps]
+      operationId: deleteAdminOAuthSubject
+      summary: 删除未被应用账号引用的开放平台主体
+      x-permission: system.oauth-app.delete
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/Empty' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /admin/v1/oauth-apps:
+    get:
+      tags: [OAuthApps]
+      operationId: listAdminOAuthApps
+      summary: 查询全局第三方登录应用账号池列表
+      x-permission: system.oauth-app.read
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: provider, in: query, schema: { $ref: '#/components/schemas/OAuthProviderInt' } }
+        - { name: appType, in: query, schema: { $ref: '#/components/schemas/OAuthAppTypeInt' } }
+        - { name: subjectId, in: query, schema: { type: integer, minimum: 1 } }
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/OAuthStatus' } }
+        - { name: keyword, in: query, schema: { type: string } }
+      responses:
+        '200': { $ref: '#/components/responses/OAuthAppList' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    post:
+      tags: [OAuthApps]
+      operationId: createAdminOAuthApp
+      summary: 新增第三方登录应用账号（AppSecret 后端加密入库）
+      x-permission: system.oauth-app.create
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OAuthAppCreateRequest' }
+      responses:
+        '201': { $ref: '#/components/responses/OAuthApp' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /admin/v1/oauth-apps/options:
+    get:
+      tags: [OAuthApps]
+      operationId: listAdminOAuthAppOptions
+      summary: 查询全部启用中的主体与应用账号树，供产品设置下拉选用
+      x-permission: product.setting.read
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/OAuthAppOptionList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /admin/v1/oauth-apps/{id}:
+    parameters:
+      - { $ref: '#/components/parameters/ResourceID' }
+    patch:
+      tags: [OAuthApps]
+      operationId: updateAdminOAuthApp
+      summary: 编辑第三方登录应用账号配置（AppSecret 留空表示保持不变）
+      x-permission: system.oauth-app.update
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OAuthAppUpdateRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/OAuthApp' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    delete:
+      tags: [OAuthApps]
+      operationId: deleteAdminOAuthApp
+      summary: 删除未被产品引用的第三方应用账号
+      x-permission: system.oauth-app.delete
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/Empty' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /admin/v1/product-settings/oauth:
+    parameters:
+      - { $ref: '#/components/parameters/ProductKeyHeader' }
+    get:
+      tags: [ProductSettings]
+      operationId: getAdminProductOAuthSetting
+      summary: 查询当前所选产品启用的第三方登录应用配置
+      x-permission: product.setting.read
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/ProductOAuthSetting' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    patch:
+      tags: [ProductSettings]
+      operationId: updateAdminProductOAuthSetting
+      summary: 保存当前所选产品的第三方登录应用选用列表（自动校验同平台主体一致性）
+      x-permission: product.setting.update
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProductOAuthSettingUpdateRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/ProductOAuthSetting' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /admin/v1/product-settings/auth:
+    parameters:
+      - { $ref: '#/components/parameters/ProductKeyHeader' }
+    get:
+      tags: [ProductSettings]
+      operationId: getAdminProductAuthSetting
+      summary: 查询当前所选产品的注册/登录开关与最大在线设备数设置
+      x-permission: product.setting.read
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/ProductAuthSetting' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+    patch:
+      tags: [ProductSettings]
+      operationId: updateAdminProductAuthSetting
+      summary: 更新当前所选产品的注册/登录开关与最大在线设备数设置
+      x-permission: product.setting.update
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProductAuthSettingUpdateRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/ProductAuthSetting' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -656,11 +1035,205 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/InternalError' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /api/v1/auth/config:
+    get:
+      tags: [Users]
+      operationId: getAuthConfig
+      summary: 查询当前产品开放的认证方式（密码、网页扫码、微信公众号 H5 及微信小程序）
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+        - { $ref: '#/components/parameters/DeviceCodeHeader' }
+        - { $ref: '#/components/parameters/DeviceOsHeader' }
+      responses:
+        '200': { $ref: '#/components/responses/UserAuthConfig' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /api/v1/auth/oauth/authorize:
+    post:
+      tags: [Users]
+      operationId: createOAuthAuthorizeURL
+      summary: 发起第三方网页登录（支持 PC 网站扫码 web 与微信公众号内 H5 网页授权 mp）
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+        - { $ref: '#/components/parameters/DeviceCodeHeader' }
+        - { $ref: '#/components/parameters/DeviceOsHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OAuthAuthorizeRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/OAuthAuthorize' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /api/v1/auth/oauth/callback:
+    post:
+      tags: [Users]
+      operationId: loginByOAuthCallback
+      summary: 完成第三方网页扫码或微信公众号 H5 授权回调并签发双 Token
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+        - { $ref: '#/components/parameters/DeviceCodeHeader' }
+        - { $ref: '#/components/parameters/DeviceOsHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OAuthCallbackRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/UserLogin' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /api/v1/auth/oauth/miniapp/login:
+    post:
+      tags: [Users]
+      operationId: loginByOAuthMiniApp
+      summary: 微信小程序等端内 code 直登并签发双 Token（同主体自动与 PC 扫码/公众号 H5 互通）
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+        - { $ref: '#/components/parameters/DeviceCodeHeader' }
+        - { $ref: '#/components/parameters/DeviceOsHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OAuthMiniAppLoginRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/UserLogin' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /api/v1/users/me/oauth-bindings:
+    get:
+      tags: [Users]
+      operationId: listMyOAuthBindings
+      summary: 查询当前登录用户已绑定的第三方平台列表与覆盖终端
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+        - { $ref: '#/components/parameters/DeviceCodeHeader' }
+        - { $ref: '#/components/parameters/DeviceOsHeader' }
+      responses:
+        '200': { $ref: '#/components/responses/UserOAuthBindingList' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /api/v1/users/me/oauth-bindings/authorize:
+    post:
+      tags: [Users]
+      operationId: createMyOAuthBindURL
+      summary: 已登录用户发起 PC 扫码或微信公众号 H5 第三方账号绑定
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+        - { $ref: '#/components/parameters/DeviceCodeHeader' }
+        - { $ref: '#/components/parameters/DeviceOsHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OAuthAuthorizeRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/OAuthAuthorize' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /api/v1/users/me/oauth-bindings/callback:
+    post:
+      tags: [Users]
+      operationId: bindMyOAuthByCallback
+      summary: 已登录用户完成网页扫码或公众号 H5 回调绑定
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+        - { $ref: '#/components/parameters/DeviceCodeHeader' }
+        - { $ref: '#/components/parameters/DeviceOsHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OAuthCallbackRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/UserOAuthBindingList' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /api/v1/users/me/oauth-bindings/miniapp:
+    post:
+      tags: [Users]
+      operationId: bindMyOAuthByMiniApp
+      summary: 已登录用户在微信小程序内传 code 绑定微信账号
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+        - { $ref: '#/components/parameters/DeviceCodeHeader' }
+        - { $ref: '#/components/parameters/DeviceOsHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OAuthMiniAppLoginRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/UserOAuthBindingList' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /api/v1/users/me/oauth-bindings/unbind:
+    post:
+      tags: [Users]
+      operationId: unbindMyOAuth
+      summary: 已登录用户解绑指定第三方平台账号（含防死号安全校验）
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+        - { $ref: '#/components/parameters/DeviceCodeHeader' }
+        - { $ref: '#/components/parameters/DeviceOsHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OAuthUnbindRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/UserOAuthBindingList' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
   /api/v1/users:
     post:
       tags: [Users]
       operationId: registerUser
-      summary: 在指定产品子库注册用户
+      summary: 在指定产品子库以账号密码注册用户
       parameters:
         - { $ref: '#/components/parameters/ProductKeyHeader' }
         - { $ref: '#/components/parameters/DeviceCodeHeader' }
@@ -683,7 +1256,7 @@ paths:
     post:
       tags: [Users]
       operationId: loginUser
-      summary: 客户端用户登录并签发绑定当前设备码的访问令牌
+      summary: 客户端用户账号密码登录（按设备上限挤下线并返回双 Token 凭证）
       parameters:
         - { $ref: '#/components/parameters/ProductKeyHeader' }
         - { $ref: '#/components/parameters/DeviceCodeHeader' }
@@ -699,6 +1272,173 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /api/v1/captcha/slide:
+    post:
+      tags: [Captcha]
+      operationId: createSlideCaptcha
+      summary: 生成滑动拼图验证码底图与拼图块（返回 Base64 图片与一次性挑战 ID）
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+        - { $ref: '#/components/parameters/DeviceCodeHeader' }
+        - { $ref: '#/components/parameters/DeviceOsHeader' }
+      responses:
+        '200': { $ref: '#/components/responses/SlideCaptchaChallenge' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /api/v1/captcha/slide/verify:
+    post:
+      tags: [Captcha]
+      operationId: verifySlideCaptcha
+      summary: 核验滑动拼图坐标并签发一次性短时效票据 captchaTicket（供发短信等防刷接口前置消费）
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+        - { $ref: '#/components/parameters/DeviceCodeHeader' }
+        - { $ref: '#/components/parameters/DeviceOsHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SlideCaptchaVerifyRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/SlideCaptchaVerify' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /api/v1/sms/send:
+    post:
+      tags: [Sms]
+      operationId: sendSmsCode
+      summary: 统一幂等发送短信验证码（按场景入 sms 队列；scene=bind 需携带登录态）
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+        - { $ref: '#/components/parameters/DeviceCodeHeader' }
+        - { $ref: '#/components/parameters/DeviceOsHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SmsSendRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/SmsSend' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /api/v1/email/send:
+    post:
+      tags: [Email]
+      operationId: sendEmailCode
+      summary: 统一幂等发送邮箱验证码（前置滑块核验，按场景入独立 email 队列；scene=bind 需携带登录态）
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+        - { $ref: '#/components/parameters/DeviceCodeHeader' }
+        - { $ref: '#/components/parameters/DeviceOsHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EmailSendRequest' }
+      responses:
+        '202': { $ref: '#/components/responses/EmailSend' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /api/v1/users/login/phone:
+    post:
+      tags: [Users]
+      operationId: loginUserByPhone
+      summary: 客户端手机号验证码登录（未注册手机号自动创建账号并签发双 Token 凭证）
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+        - { $ref: '#/components/parameters/DeviceCodeHeader' }
+        - { $ref: '#/components/parameters/DeviceOsHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UserPhoneLoginRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/UserLogin' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /api/v1/users/login/email:
+    post:
+      tags: [Users]
+      operationId: loginUserByEmail
+      summary: 客户端邮箱验证码登录（未注册邮箱自动创建账号并签发双 Token 凭证）
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+        - { $ref: '#/components/parameters/DeviceCodeHeader' }
+        - { $ref: '#/components/parameters/DeviceOsHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UserEmailLoginRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/UserLogin' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /api/v1/users/token/refresh:
+    post:
+      tags: [Users]
+      operationId: refreshUserToken
+      summary: 使用设备绑定的刷新凭证换取新一代 Access Token 与 Refresh Token（旧代宽限 10 分钟）
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+        - { $ref: '#/components/parameters/DeviceCodeHeader' }
+        - { $ref: '#/components/parameters/DeviceOsHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UserRefreshTokenRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/UserTokenPair' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /api/v1/users/logout:
+    post:
+      tags: [Users]
+      operationId: logoutUser
+      summary: 退出当前设备登录并吊销当前会话
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+        - { $ref: '#/components/parameters/DeviceCodeHeader' }
+        - { $ref: '#/components/parameters/DeviceOsHeader' }
+      responses:
+        '200': { $ref: '#/components/responses/Empty' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '500': { $ref: '#/components/responses/InternalError' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
   /api/v1/users/me:
@@ -717,6 +1457,95 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+    patch:
+      tags: [Users]
+      operationId: updateCurrentUserProfile
+      summary: 自助修改当前用户的昵称或头像
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+        - { $ref: '#/components/parameters/DeviceCodeHeader' }
+        - { $ref: '#/components/parameters/DeviceOsHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UserUpdateProfileRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/PublicUser' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /api/v1/users/me/cancel:
+    post:
+      tags: [Users]
+      operationId: cancelCurrentUser
+      summary: 校验当前密码后自助注销账号（清空唯一字段、写入备份日志并吊销全部会话）
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+        - { $ref: '#/components/parameters/DeviceCodeHeader' }
+        - { $ref: '#/components/parameters/DeviceOsHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UserCancelSelfRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/Empty' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /api/v1/users/me/email/bind:
+    post:
+      tags: [Users]
+      operationId: bindCurrentUserEmail
+      summary: 已登录用户通过邮箱验证码首次绑定或覆盖换绑邮箱（记操作审计日志）
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+        - { $ref: '#/components/parameters/DeviceCodeHeader' }
+        - { $ref: '#/components/parameters/DeviceOsHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UserEmailBindRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/PublicUser' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /api/v1/users/me/password:
+    post:
+      tags: [Users]
+      operationId: changeCurrentUserPassword
+      summary: 校验旧密码后自助修改密码（保留当前设备在线，下线其他全部设备）
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+        - { $ref: '#/components/parameters/DeviceCodeHeader' }
+        - { $ref: '#/components/parameters/DeviceOsHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UserChangePasswordRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/Empty' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
         '500': { $ref: '#/components/responses/InternalError' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
   /api/v1/users/{id}:
@@ -760,6 +1589,31 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/InternalError' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /api/v1/storage/upload-sign:
+    post:
+      tags: [Storage]
+      operationId: createStorageUploadSign
+      summary: 已登录用户申请对象存储客户端直传预签名 PUT URL 与规范对象 Key（首期开放 avatar 头像上传）
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+        - { $ref: '#/components/parameters/DeviceCodeHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StorageUploadSignRequest' }
+      responses:
+        '200':
+          description: 成功签发限时 PUT 直传地址与对象 Key
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StorageUploadSignEnvelope' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
   /api/v1/batch/query:
     post:
       tags: [BatchQuery]
@@ -782,9 +1636,48 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/InternalError' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /admin/v1/crypto/encrypt:
+    post:
+      tags: [Crypto]
+      operationId: encryptCryptoPayload
+      summary: 管理端调试加密：将明文 JSON 加密为标准客户端请求密文信封
+      security: [{ bearerAuth: [] }]
+      x-permission: system.crypto.debug
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminCryptoEncryptRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/AdminCryptoEncrypt' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /admin/v1/crypto/decrypt:
+    post:
+      tags: [Crypto]
+      operationId: decryptCryptoPayload
+      summary: 管理端调试解密：解密客户端请求信封或服务端响应 data 密文
+      security: [{ bearerAuth: [] }]
+      x-permission: system.crypto.debug
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminCryptoDecryptRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/AdminCryptoDecrypt' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
 components:
   securitySchemes:
     bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+    sysKeyAuth: { type: apiKey, in: header, name: Authorization, description: '内部子系统短时效 HS256 JWT（格式：Authorization: sysKey <token>）' }
   parameters:
     ResourceID:
       name: id
@@ -843,8 +1736,28 @@ components:
     MaintenanceNoticeList: { description: 单产品维护通知分页列表, content: { application/json: { schema: { $ref: '#/components/schemas/MaintenanceNoticeListEnvelope' } } } }
     ProductUser: { description: 管理端产品用户, content: { application/json: { schema: { $ref: '#/components/schemas/ProductUserEnvelope' } } } }
     ProductUserList: { description: 管理端产品用户分页列表, content: { application/json: { schema: { $ref: '#/components/schemas/ProductUserListEnvelope' } } } }
+    ProductUserOperationLogList: { description: 用户操作与注销备份日志游标列表, content: { application/json: { schema: { $ref: '#/components/schemas/ProductUserOperationLogListEnvelope' } } } }
+    ProductUserSessionList: { description: 用户在线设备与历史会话分页列表, content: { application/json: { schema: { $ref: '#/components/schemas/ProductUserSessionListEnvelope' } } } }
+    ProductAuthSetting: { description: 产品认证与注册开关配置, content: { application/json: { schema: { $ref: '#/components/schemas/ProductAuthSettingEnvelope' } } } }
+    UserAuthConfig: { description: 客户端公开注册与登录开关配置, content: { application/json: { schema: { $ref: '#/components/schemas/UserAuthConfigEnvelope' } } } }
+    UserTokenPair: { description: 客户端双 Token 刷新响应, content: { application/json: { schema: { $ref: '#/components/schemas/UserTokenPairEnvelope' } } } }
+    SmsSend: { description: 短信验证码已受理入队, content: { application/json: { schema: { $ref: '#/components/schemas/SmsSendEnvelope' } } } }
+    EmailSend: { description: 邮箱验证码已受理入队, content: { application/json: { schema: { $ref: '#/components/schemas/EmailSendEnvelope' } } } }
+    SlideCaptchaChallenge: { description: 滑动拼图验证码挑战图片, content: { application/json: { schema: { $ref: '#/components/schemas/SlideCaptchaChallengeEnvelope' } } } }
+    SlideCaptchaVerify: { description: 滑动拼图核验通过并签发一次性票据, content: { application/json: { schema: { $ref: '#/components/schemas/SlideCaptchaVerifyEnvelope' } } } }
+    OAuthSubject: { description: 第三方开放平台主体详情, content: { application/json: { schema: { $ref: '#/components/schemas/OAuthSubjectEnvelope' } } } }
+    OAuthSubjectList: { description: 第三方开放平台主体列表, content: { application/json: { schema: { $ref: '#/components/schemas/OAuthSubjectListEnvelope' } } } }
+    OAuthApp: { description: 第三方登录应用账号详情, content: { application/json: { schema: { $ref: '#/components/schemas/OAuthAppEnvelope' } } } }
+    OAuthAppList: { description: 第三方登录应用账号池列表, content: { application/json: { schema: { $ref: '#/components/schemas/OAuthAppListEnvelope' } } } }
+    OAuthAppOptionList: { description: 启用中的第三方主体与应用下拉树, content: { application/json: { schema: { $ref: '#/components/schemas/OAuthAppOptionListEnvelope' } } } }
+    ProductOAuthSetting: { description: 产品第三方登录应用选用配置, content: { application/json: { schema: { $ref: '#/components/schemas/ProductOAuthSettingEnvelope' } } } }
+    OAuthAuthorize: { description: 第三方网页授权跳转链接与一次性 state, content: { application/json: { schema: { $ref: '#/components/schemas/OAuthAuthorizeEnvelope' } } } }
+    UserOAuthBindingList: { description: 当前用户已绑定的第三方平台列表, content: { application/json: { schema: { $ref: '#/components/schemas/UserOAuthBindingListEnvelope' } } } }
     PublicUser: { description: 用户端公开用户信息, content: { application/json: { schema: { $ref: '#/components/schemas/PublicUserEnvelope' } } } }
     BatchQuery: { description: 聚合查询结果集合, content: { application/json: { schema: { $ref: '#/components/schemas/BatchQueryEnvelope' } } } }
+    CryptoPublicKey: { description: 全局传输加密模式与 RSA 公钥, content: { application/json: { schema: { $ref: '#/components/schemas/CryptoPublicKeyEnvelope' } } } }
+    AdminCryptoEncrypt: { description: 管理端调试加密结果, content: { application/json: { schema: { $ref: '#/components/schemas/AdminCryptoEncryptEnvelope' } } } }
+    AdminCryptoDecrypt: { description: 管理端调试解密结果, content: { application/json: { schema: { $ref: '#/components/schemas/AdminCryptoDecryptEnvelope' } } } }
     BadRequest: { description: 请求参数错误或缺少必传产品标识, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
     Unauthorized: { description: 未认证或登录失效, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
     Forbidden: { description: 权限不足、root 保护或产品不可用, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
@@ -1229,25 +2142,162 @@ components:
         - type: object
           required: [data]
           properties: { data: { $ref: '#/components/schemas/MaintenanceNoticePage' } }
-    ProductUserStatus: { type: integer, enum: [0, 1], description: '产品用户状态（0=已停用, 1=正常）' }
+    ProductUserStatus: { type: integer, enum: [0, 1, 2], description: '产品用户状态（0=已停用, 1=正常, 2=已注销）' }
     ProductUser:
       type: object
-      required: [id, username, nickname, status, createdAt, updatedAt]
+      required: [id, username, nickname, avatar, registerWay, status, createdAt, updatedAt]
       properties:
         id: { type: integer }
         username: { type: string }
         nickname: { type: string }
+        avatar: { type: string }
         phone: { type: string, nullable: true }
+        email: { type: string, nullable: true }
+        registerWay: { type: integer }
+        remark: { type: string, nullable: true }
+        lastLoginAt: { type: string, format: date-time, nullable: true }
         status: { $ref: '#/components/schemas/ProductUserStatus' }
+        cancelledAt: { type: string, format: date-time, nullable: true }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
+    ProductUserCreateRequest:
+      type: object
+      additionalProperties: false
+      required: [username, password]
+      properties:
+        username: { type: string, minLength: 3, maxLength: 32 }
+        password: { type: string, format: password, minLength: 8, maxLength: 128 }
+        nickname: { type: string, maxLength: 64 }
+        avatar: { type: string, maxLength: 255 }
+        phone: { type: string, nullable: true, maxLength: 32 }
+        email: { type: string, nullable: true, maxLength: 128 }
+        remark: { type: string, nullable: true, maxLength: 600 }
+        status: { $ref: '#/components/schemas/ProductUserStatus' }
     ProductUserUpdateRequest:
       type: object
       additionalProperties: false
       required: [nickname, status]
       properties:
         nickname: { type: string, minLength: 1, maxLength: 64 }
+        avatar: { type: string, nullable: true, maxLength: 255 }
+        phone: { type: string, nullable: true, maxLength: 32 }
+        email: { type: string, nullable: true, maxLength: 128 }
+        remark: { type: string, nullable: true, maxLength: 600 }
         status: { $ref: '#/components/schemas/ProductUserStatus' }
+    ProductUserResetPasswordRequest:
+      type: object
+      additionalProperties: false
+      required: [password]
+      properties:
+        password: { type: string, format: password, minLength: 8, maxLength: 128 }
+    ProductUserCancelRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        reason: { type: string, maxLength: 255 }
+    ProductUserRevokeSessionsRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        sessionId: { type: string, maxLength: 64 }
+    ProductUserOperationLog:
+      type: object
+      required: [id, userId, type, operatorType, operatorId, operatorName, createdAt]
+      properties:
+        id: { type: integer }
+        userId: { type: integer }
+        type: { type: integer }
+        operatorType: { type: integer }
+        operatorId: { type: integer }
+        operatorName: { type: string }
+        params: { type: object, additionalProperties: true, nullable: true }
+        ip: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+    ProductUserOperationLogPage:
+      type: object
+      required: [items, nextCursor, hasMore]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/ProductUserOperationLog' } }
+        nextCursor: { type: integer }
+        hasMore: { type: boolean }
+    ProductUserOperationLogListEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/ProductUserOperationLogPage' } }
+    ProductUserSession:
+      type: object
+      required: [id, userId, deviceCode, os, userAgent, loginWay, tokenGen, active, refreshExpiresAt, createdAt]
+      properties:
+        id: { type: string }
+        userId: { type: integer }
+        deviceCode: { type: string }
+        os: { $ref: '#/components/schemas/DeviceOsType' }
+        ip: { type: string, nullable: true }
+        userAgent: { type: string }
+        loginWay: { type: integer }
+        tokenGen: { type: integer }
+        active: { type: boolean }
+        refreshExpiresAt: { type: string, format: date-time }
+        lastRefreshedAt: { type: string, format: date-time, nullable: true }
+        createdAt: { type: string, format: date-time }
+        revokedAt: { type: string, format: date-time, nullable: true }
+        revokeReason: { type: integer, nullable: true }
+    ProductUserSessionPage:
+      allOf:
+        - { $ref: '#/components/schemas/PageMeta' }
+        - type: object
+          required: [items]
+          properties: { items: { type: array, items: { $ref: '#/components/schemas/ProductUserSession' } } }
+    ProductUserSessionListEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/ProductUserSessionPage' } }
+    ProductAuthSetting:
+      type: object
+      required: [passwordRegisterEnabled, passwordLoginEnabled, maxDevices]
+      properties:
+        passwordRegisterEnabled: { type: boolean }
+        passwordLoginEnabled: { type: boolean }
+        maxDevices: { type: integer, minimum: 1, maximum: 10 }
+    ProductAuthSettingUpdateRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        passwordRegisterEnabled: { type: boolean }
+        passwordLoginEnabled: { type: boolean }
+        maxDevices: { type: integer, minimum: 1, maximum: 10 }
+    ProductAuthSettingEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/ProductAuthSetting' } }
+    UserAuthConfig:
+      type: object
+      required: [passwordRegisterEnabled, passwordLoginEnabled, webOAuthProviders, mpOAuthProviders, miniAppOAuthProviders, cdnBaseUrl]
+      properties:
+        passwordRegisterEnabled: { type: boolean }
+        passwordLoginEnabled: { type: boolean }
+        webOAuthProviders:
+          type: array
+          items: { $ref: '#/components/schemas/OAuthProviderCode' }
+        mpOAuthProviders:
+          type: array
+          items: { $ref: '#/components/schemas/OAuthProviderCode' }
+        miniAppOAuthProviders:
+          type: array
+          items: { $ref: '#/components/schemas/OAuthProviderCode' }
+        cdnBaseUrl: { type: string, description: 当前公开 CDN 根域名，供前端拼接纯对象 Key 资源 }
+    UserAuthConfigEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/UserAuthConfig' } }
     ProductUserPage:
       allOf:
         - { $ref: '#/components/schemas/PageMeta' }
@@ -1269,19 +2319,61 @@ components:
     UserRegisterRequest:
       type: object
       additionalProperties: false
-      required: [username, password, nickname]
+      required: [username, password]
       properties:
-        username: { type: string, minLength: 3, maxLength: 64 }
+        username: { type: string, minLength: 3, maxLength: 32 }
         password: { type: string, format: password, minLength: 8, maxLength: 128 }
+        nickname: { type: string, maxLength: 64 }
+    UserRefreshTokenRequest:
+      type: object
+      additionalProperties: false
+      required: [refreshToken]
+      properties:
+        refreshToken: { type: string, minLength: 16 }
+    UserUpdateProfileRequest:
+      type: object
+      additionalProperties: false
+      properties:
         nickname: { type: string, minLength: 1, maxLength: 64 }
-        phone: { type: string, nullable: true, maxLength: 32 }
+        avatar: { type: string, maxLength: 255 }
+    UserChangePasswordRequest:
+      type: object
+      additionalProperties: false
+      required: [oldPassword, newPassword]
+      properties:
+        oldPassword: { type: string, format: password, minLength: 1, maxLength: 128 }
+        newPassword: { type: string, format: password, minLength: 8, maxLength: 128 }
+    UserCancelSelfRequest:
+      type: object
+      additionalProperties: false
+      required: [password]
+      properties:
+        password: { type: string, format: password, minLength: 1, maxLength: 128 }
+        reason: { type: string, maxLength: 255 }
+    UserTokenPair:
+      type: object
+      required: [accessToken, accessExpiresAt, refreshToken, refreshExpiresAt]
+      properties:
+        accessToken: { type: string }
+        accessExpiresAt: { type: string, format: date-time }
+        refreshToken: { type: string }
+        refreshExpiresAt: { type: string, format: date-time }
+    UserTokenPairEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/UserTokenPair' } }
     PublicUser:
       type: object
-      required: [id, username, nickname, status, createdAt]
+      required: [id, username, nickname, avatar, status, createdAt]
       properties:
         id: { type: integer }
         username: { type: string }
         nickname: { type: string }
+        avatar: { type: string }
+        phone: { type: string, nullable: true }
+        email: { type: string, nullable: true }
         status: { $ref: '#/components/schemas/ProductUserStatus' }
         createdAt: { type: string, format: date-time }
     PublicUserEnvelope:
@@ -1422,11 +2514,89 @@ components:
       properties:
         username: { type: string, minLength: 3, maxLength: 64 }
         password: { type: string, minLength: 1, maxLength: 128 }
+    SmsScene:
+      type: string
+      enum: [login, bind]
+      description: 短信验证码业务场景（login=手机号登录, bind=绑定手机号）
+    SmsSendRequest:
+      type: object
+      additionalProperties: false
+      required: [phone, scene]
+      properties:
+        phone: { type: string, minLength: 6, maxLength: 21, pattern: '^[+]?[0-9]{6,20}$' }
+        scene: { $ref: '#/components/schemas/SmsScene' }
+        idempotencyKey: { type: string, minLength: 1, maxLength: 64, description: 可选请求幂等键，冷却期内重复提交幂等返回同一 messageId }
+        captchaTicket: { type: string, minLength: 1, maxLength: 128, description: 滑动拼图核验通过后签发的一次性票据（captcha.enabled=true 时 C 端必传，合法 sysKey 内部调用可省略） }
+    SlideCaptchaChallengeData:
+      type: object
+      required: [captchaId, imageBase64, thumbBase64, tileX, tileY, tileWidth, tileHeight, masterWidth, masterHeight, expireSeconds]
+      properties:
+        captchaId: { type: string }
+        imageBase64: { type: string }
+        thumbBase64: { type: string }
+        tileX: { type: integer }
+        tileY: { type: integer }
+        tileWidth: { type: integer }
+        tileHeight: { type: integer }
+        masterWidth: { type: integer }
+        masterHeight: { type: integer }
+        expireSeconds: { type: integer, minimum: 1 }
+    SlideCaptchaChallengeEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/SlideCaptchaChallengeData' } }
+    SlideCaptchaVerifyRequest:
+      type: object
+      additionalProperties: false
+      required: [captchaId, x, y]
+      properties:
+        captchaId: { type: string, minLength: 1, maxLength: 128 }
+        x: { type: integer, minimum: 0, maximum: 1000 }
+        y: { type: integer, minimum: 0, maximum: 1000 }
+    SlideCaptchaVerifyData:
+      type: object
+      required: [captchaTicket, expireSeconds]
+      properties:
+        captchaTicket: { type: string }
+        expireSeconds: { type: integer, minimum: 1 }
+    SlideCaptchaVerifyEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/SlideCaptchaVerifyData' } }
+    SmsSendData:
+      type: object
+      required: [messageId, scene, cooldownSeconds, expireSeconds]
+      properties:
+        messageId: { type: string }
+        scene: { $ref: '#/components/schemas/SmsScene' }
+        cooldownSeconds: { type: integer, minimum: 1 }
+        expireSeconds: { type: integer, minimum: 1 }
+    SmsSendEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/SmsSendData' } }
+    UserPhoneLoginRequest:
+      type: object
+      additionalProperties: false
+      required: [phone, code]
+      properties:
+        phone: { type: string, minLength: 6, maxLength: 21, pattern: '^[+]?[0-9]{6,20}$' }
+        code: { type: string, minLength: 4, maxLength: 8, pattern: '^[0-9]{4,8}$' }
     UserLoginData:
       type: object
-      required: [token, user]
+      required: [token, accessToken, accessExpiresAt, refreshToken, refreshExpiresAt, user]
       properties:
         token: { type: string }
+        accessToken: { type: string }
+        accessExpiresAt: { type: string, format: date-time }
+        refreshToken: { type: string }
+        refreshExpiresAt: { type: string, format: date-time }
         user: { $ref: '#/components/schemas/PublicUser' }
     UserLoginEnvelope:
       allOf:
@@ -1459,3 +2629,439 @@ components:
         - type: object
           required: [data]
           properties: { data: { $ref: '#/components/schemas/SourceEventLogPage' } }
+    CryptoMode:
+      type: string
+      enum: [off, optional, required]
+      description: 全局客户端传输加密模式（off=关闭, optional=兼容, required=强制）
+    CryptoRequestEnvelope:
+      type: object
+      additionalProperties: false
+      required: [key, iv, data]
+      properties:
+        key: { type: string }
+        iv: { type: string }
+        data: { type: string }
+    CryptoResponseData:
+      type: object
+      additionalProperties: false
+      required: [enc, iv, ct]
+      properties:
+        enc: { type: string }
+        iv: { type: string }
+        ct: { type: string }
+    CryptoPublicKeyData:
+      type: object
+      required: [mode, alg, publicKey]
+      properties:
+        mode: { $ref: '#/components/schemas/CryptoMode' }
+        alg: { type: string }
+        publicKey: { type: string }
+    CryptoPublicKeyEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/CryptoPublicKeyData' } }
+    AdminCryptoEncryptRequest:
+      type: object
+      additionalProperties: false
+      required: [plaintext]
+      properties:
+        plaintext: { type: string, minLength: 1 }
+    AdminCryptoEncryptData:
+      type: object
+      required: [mode, alg, headers, envelope, aesKeyBase64]
+      properties:
+        mode: { $ref: '#/components/schemas/CryptoMode' }
+        alg: { type: string }
+        headers: { type: object, additionalProperties: { type: string } }
+        envelope: { $ref: '#/components/schemas/CryptoRequestEnvelope' }
+        aesKeyBase64: { type: string }
+    AdminCryptoEncryptEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/AdminCryptoEncryptData' } }
+    AdminCryptoDecryptRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        target: { type: string, enum: [request, response] }
+        envelope: { $ref: '#/components/schemas/CryptoRequestEnvelope' }
+        encryptedData: { $ref: '#/components/schemas/CryptoResponseData' }
+        key: { type: string }
+        aesKeyBase64: { type: string }
+    AdminCryptoDecryptData:
+      type: object
+      required: [target, plaintext, aesKeyBase64]
+      properties:
+        target: { type: string, enum: [request, response] }
+        plaintext: { type: string }
+        aesKeyBase64: { type: string }
+    AdminCryptoDecryptEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/AdminCryptoDecryptData' } }
+    OAuthProviderInt:
+      type: integer
+      enum: [1, 2, 3, 4]
+      description: '第三方平台枚举（1=微信, 2=QQ, 3=抖音, 4=快手）'
+    OAuthProviderCode:
+      type: string
+      enum: [wechat, qq, douyin, kuaishou]
+      description: '第三方平台英文语义码'
+    OAuthAppTypeInt:
+      type: integer
+      enum: [1, 2, 3, 4, 5]
+      description: '终端应用形态（1=PC网站扫码 web, 2=公众号H5网页 mp, 3=原生移动App native, 4=小程序 miniapp, 5=小游戏 minigame）'
+    OAuthAppTypeCode:
+      type: string
+      enum: [web, mp, native, miniapp, minigame]
+      description: '终端应用形态英文语义码'
+    OAuthStatus:
+      type: integer
+      enum: [0, 1]
+      description: '启停状态（0=已停用, 1=启用中）'
+    OAuthWeChatMPScope:
+      type: string
+      enum: [snsapi_userinfo, snsapi_base]
+      description: '微信公众号 H5 授权模式'
+    OAuthSubject:
+      type: object
+      required: [id, provider, providerCode, providerLabel, name, status, remark, createdAt, updatedAt]
+      properties:
+        id: { type: integer }
+        provider: { $ref: '#/components/schemas/OAuthProviderInt' }
+        providerCode: { $ref: '#/components/schemas/OAuthProviderCode' }
+        providerLabel: { type: string }
+        name: { type: string }
+        status: { $ref: '#/components/schemas/OAuthStatus' }
+        remark: { type: string }
+        appCount: { type: integer }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    OAuthSubjectEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/OAuthSubject' } }
+    OAuthSubjectListData:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/OAuthSubject' }
+    OAuthSubjectListEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/OAuthSubjectListData' } }
+    OAuthSubjectCreateRequest:
+      type: object
+      additionalProperties: false
+      required: [provider, name]
+      properties:
+        provider: { $ref: '#/components/schemas/OAuthProviderInt' }
+        name: { type: string, minLength: 1, maxLength: 100 }
+        status: { $ref: '#/components/schemas/OAuthStatus' }
+        remark: { type: string, maxLength: 500 }
+    OAuthSubjectUpdateRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        status: { $ref: '#/components/schemas/OAuthStatus' }
+        remark: { type: string, maxLength: 500 }
+    OAuthAppConfigView:
+      type: object
+      required: [secretMasked]
+      properties:
+        secretMasked: { type: string }
+        redirectUri: { type: string }
+        scopes:
+          type: array
+          items: { type: string }
+        mpAuthScope: { $ref: '#/components/schemas/OAuthWeChatMPScope' }
+        unionIdEnabled: { type: boolean }
+    OAuthAppConfigInput:
+      type: object
+      additionalProperties: false
+      properties:
+        appSecret: { type: string, maxLength: 512 }
+        redirectUri: { type: string, maxLength: 500 }
+        scopes:
+          type: array
+          items: { type: string, maxLength: 64 }
+        mpAuthScope: { $ref: '#/components/schemas/OAuthWeChatMPScope' }
+        unionIdEnabled: { type: boolean }
+    OAuthApp:
+      type: object
+      required: [id, provider, providerCode, providerLabel, appType, appTypeCode, appTypeLabel, name, appId, config, status, remark, createdAt, updatedAt]
+      properties:
+        id: { type: integer }
+        provider: { $ref: '#/components/schemas/OAuthProviderInt' }
+        providerCode: { $ref: '#/components/schemas/OAuthProviderCode' }
+        providerLabel: { type: string }
+        appType: { $ref: '#/components/schemas/OAuthAppTypeInt' }
+        appTypeCode: { $ref: '#/components/schemas/OAuthAppTypeCode' }
+        appTypeLabel: { type: string }
+        subjectId: { type: [integer, 'null'] }
+        subjectName: { type: string }
+        name: { type: string }
+        appId: { type: string }
+        config: { $ref: '#/components/schemas/OAuthAppConfigView' }
+        status: { $ref: '#/components/schemas/OAuthStatus' }
+        remark: { type: string }
+        productCount: { type: integer }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    OAuthAppEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/OAuthApp' } }
+    OAuthAppListData:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/OAuthApp' }
+    OAuthAppListEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/OAuthAppListData' } }
+    OAuthAppCreateRequest:
+      type: object
+      additionalProperties: false
+      required: [provider, appType, name, appId, config]
+      properties:
+        provider: { $ref: '#/components/schemas/OAuthProviderInt' }
+        appType: { $ref: '#/components/schemas/OAuthAppTypeInt' }
+        subjectId: { type: [integer, 'null'] }
+        name: { type: string, minLength: 1, maxLength: 100 }
+        appId: { type: string, minLength: 1, maxLength: 128 }
+        config: { $ref: '#/components/schemas/OAuthAppConfigInput' }
+        status: { $ref: '#/components/schemas/OAuthStatus' }
+        remark: { type: string, maxLength: 500 }
+    OAuthAppUpdateRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        subjectId: { type: [integer, 'null'] }
+        clearSubject: { type: boolean }
+        name: { type: string, minLength: 1, maxLength: 100 }
+        appId: { type: string, minLength: 1, maxLength: 128 }
+        config: { $ref: '#/components/schemas/OAuthAppConfigInput' }
+        status: { $ref: '#/components/schemas/OAuthStatus' }
+        remark: { type: string, maxLength: 500 }
+    OAuthAppOptionListData:
+      type: object
+      required: [subjects, apps]
+      properties:
+        subjects:
+          type: array
+          items: { $ref: '#/components/schemas/OAuthSubject' }
+        apps:
+          type: array
+          items: { $ref: '#/components/schemas/OAuthApp' }
+    OAuthAppOptionListEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/OAuthAppOptionListData' } }
+    ProductOAuthAppItem:
+      type: object
+      required: [id, productId, provider, providerCode, providerLabel, appType, appTypeCode, appTypeLabel, oauthAppId, isDefault, enabled, appName, appId]
+      properties:
+        id: { type: integer }
+        productId: { type: integer }
+        provider: { $ref: '#/components/schemas/OAuthProviderInt' }
+        providerCode: { $ref: '#/components/schemas/OAuthProviderCode' }
+        providerLabel: { type: string }
+        appType: { $ref: '#/components/schemas/OAuthAppTypeInt' }
+        appTypeCode: { $ref: '#/components/schemas/OAuthAppTypeCode' }
+        appTypeLabel: { type: string }
+        oauthAppId: { type: integer }
+        isDefault: { type: boolean }
+        enabled: { type: boolean }
+        subjectId: { type: [integer, 'null'] }
+        subjectName: { type: string }
+        appName: { type: string }
+        appId: { type: string }
+    ProductOAuthSetting:
+      type: object
+      required: [productId, items]
+      properties:
+        productId: { type: integer }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/ProductOAuthAppItem' }
+    ProductOAuthSettingEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/ProductOAuthSetting' } }
+    ProductOAuthAppBindingInput:
+      type: object
+      additionalProperties: false
+      required: [oauthAppId]
+      properties:
+        oauthAppId: { type: integer, minimum: 1 }
+        isDefault: { type: boolean }
+        enabled: { type: boolean }
+    ProductOAuthSettingUpdateRequest:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/ProductOAuthAppBindingInput' }
+    OAuthAuthorizeRequest:
+      type: object
+      additionalProperties: false
+      required: [provider]
+      properties:
+        provider: { $ref: '#/components/schemas/OAuthProviderCode' }
+        appType: { type: string, enum: [web, mp] }
+        appId: { type: string, maxLength: 128 }
+        scope: { $ref: '#/components/schemas/OAuthWeChatMPScope' }
+    OAuthAuthorizeData:
+      type: object
+      required: [provider, appType, authorizeUrl, state, expireSeconds]
+      properties:
+        provider: { $ref: '#/components/schemas/OAuthProviderCode' }
+        appType: { $ref: '#/components/schemas/OAuthAppTypeCode' }
+        authorizeUrl: { type: string }
+        state: { type: string }
+        expireSeconds: { type: integer }
+    OAuthAuthorizeEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/OAuthAuthorizeData' } }
+    OAuthCallbackRequest:
+      type: object
+      additionalProperties: false
+      required: [code, state]
+      properties:
+        code: { type: string, minLength: 1, maxLength: 512 }
+        state: { type: string, minLength: 8, maxLength: 128 }
+    OAuthMiniAppLoginRequest:
+      type: object
+      additionalProperties: false
+      required: [provider, code]
+      properties:
+        provider: { $ref: '#/components/schemas/OAuthProviderCode' }
+        code: { type: string, minLength: 1, maxLength: 512 }
+        appId: { type: string, maxLength: 128 }
+    OAuthUnbindRequest:
+      type: object
+      additionalProperties: false
+      required: [provider]
+      properties:
+        provider: { $ref: '#/components/schemas/OAuthProviderCode' }
+    UserOAuthBindingItem:
+      type: object
+      required: [provider, providerCode, providerLabel, appTypes, boundAt]
+      properties:
+        provider: { $ref: '#/components/schemas/OAuthProviderInt' }
+        providerCode: { $ref: '#/components/schemas/OAuthProviderCode' }
+        providerLabel: { type: string }
+        appTypes:
+          type: array
+          items: { $ref: '#/components/schemas/OAuthAppTypeCode' }
+        boundAt: { type: string, format: date-time }
+    StorageUploadSignRequest:
+      type: object
+      required: [contentType, size]
+      properties:
+        category: { type: string, enum: [avatar], default: avatar }
+        contentType: { type: string, maxLength: 100 }
+        size: { type: integer, format: int64, minimum: 1 }
+    StorageUploadSignData:
+      type: object
+      required: [provider, objectKey, uploadUrl, method, headers, expireSeconds, cdnBaseUrl]
+      properties:
+        provider: { type: string }
+        objectKey: { type: string }
+        uploadUrl: { type: string }
+        method: { type: string }
+        headers:
+          type: object
+          additionalProperties: { type: string }
+        expireSeconds: { type: integer }
+        cdnBaseUrl: { type: string }
+    StorageUploadSignEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/StorageUploadSignData' } }
+    UserOAuthBindingListData:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/UserOAuthBindingItem' }
+    UserOAuthBindingListEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/UserOAuthBindingListData' } }
+    EmailScene:
+      type: string
+      enum: [login, bind]
+      description: '邮件验证码业务场景（login=登录/自动注册, bind=绑定/换绑邮箱）'
+    EmailSendRequest:
+      type: object
+      additionalProperties: false
+      required: [email, scene]
+      properties:
+        email: { type: string, format: email, maxLength: 128 }
+        scene: { $ref: '#/components/schemas/EmailScene' }
+        idempotencyKey: { type: string, maxLength: 64 }
+        captchaTicket: { type: string, maxLength: 128 }
+    EmailSendData:
+      type: object
+      required: [messageId, scene, cooldownSeconds, expireSeconds]
+      properties:
+        messageId: { type: string }
+        scene: { $ref: '#/components/schemas/EmailScene' }
+        cooldownSeconds: { type: integer }
+        expireSeconds: { type: integer }
+    EmailSendEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/EmailSendData' } }
+    UserEmailLoginRequest:
+      type: object
+      additionalProperties: false
+      required: [email, code]
+      properties:
+        email: { type: string, format: email, maxLength: 128 }
+        code: { type: string, minLength: 4, maxLength: 8 }
+    UserEmailBindRequest:
+      type: object
+      additionalProperties: false
+      required: [email, code]
+      properties:
+        email: { type: string, format: email, maxLength: 128 }
+        code: { type: string, minLength: 4, maxLength: 8 }

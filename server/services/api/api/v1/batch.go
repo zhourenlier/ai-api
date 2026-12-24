@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
+	"project.com/services/common"
 	"project.com/services/common/batch"
 )
 
@@ -13,6 +14,7 @@ func NewBatchQueryHandler(target http.Handler) gin.HandlerFunc {
 		AllowedPrefix:      "/api/v1/",
 		ForbiddenPaths:     []string{"/api/v1/batch/query"},
 		AllowSubProductKey: false,
+		PrincipalGinKey:    common.UserPrincipalContextKey,
 		MaxRequests:        batch.DefaultMaxRequests,
 		MaxConcurrency:     batch.DefaultMaxConcurrency,
 		SubRequestTimeout:  batch.DefaultSubTimeout,

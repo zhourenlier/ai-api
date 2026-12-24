@@ -39,3 +39,11 @@
 - **单产品唯一维护通知**：同一 `product_id` 同时最多开启 1 条维护通知；开启后仅拦截该产品的前端 `/api/v1/*` 业务接口并返回 `503 SERVICE_MAINTENANCE`，不影响其他产品与管理后台。
 - **失败兜底 Outbox 与双队列拓扑**：直连发布 RabbitMQ 失败或消费重试投递失败时写入主库 Outbox，由 Worker 自动补发并每周一定时清理超过保留期的已发送记录；队列按 `platform` / `product` 拆分并配备独立直达重试与死信队列。
 - **模块化封装与 AI 规范固化**：全仓库采用高内聚模块化封装，清理历史废弃目录，所有模块具备中文介绍，所有手写函数/方法具备中文职责备注，并固化至 `AGENTS.md` 与 `OPS_DEVELOPMENT_RULES.md`。
+
+## USER-AUTH-001 用户认证全生态（手机号短信队列登录 + 滑块验证 + 多平台第三方登录）
+
+完整规格真源持久化于 [docs/features/user-auth-sms-captcha-oauth.md](file:///e:/wwwroot/zhourenlier/new/docs/features/user-auth-sms-captcha-oauth.md)：
+
+- **手机号验证码登录 + 独立 `sms` 队列**：统一幂等 `/api/v1/sms/send` 经独立 `{prefix}.sms.worker` 队列异步消费下发（预留 `pkg/sms.Sender` 网关接口，默认日志输出验证码），`/api/v1/users/login/phone` 支持未注册手机号自动建号直登。
+- **发短信前置滑动拼图人机验证**：基于 `go-captcha/v2` 与 `go-captcha-vue` 实现单次原子挑战坐标核验与一次性 `captchaTicket` 票据拦截，合法 `sysKey` 内部调用自动豁免。
+- **多平台全终端第三方登录**：主库建立「开放平台主体 `oauth_subjects`（全平台可选） → 全局应用账号池 `oauth_apps`（骨架列 + AES-256-GCM 加密 `config jsonb`） → 产品级多应用选用 `product_oauth_apps`（支持单产品关联多个微信公众号/多个微信小程序并设默认主应用）」；产品子库以 `user_oauth_bindings` 替代 `users` 旧冗余列，实现微信（PC 扫码 + 公众号 H5 + 微信小程序）、QQ（含 `100048` 降级）、抖音、快手接入，支持同主体 `UnionID` 自动互通、各端独立保留 `open_id`、首次无 `UnionID` 后续静默回填、绑定冲突拦截及解绑防死号安全锁。

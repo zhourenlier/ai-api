@@ -7,10 +7,14 @@ import (
 
 	"project.com/data/product/ent/processedmessage"
 	"project.com/data/product/ent/schema"
+	"project.com/data/product/ent/setting"
 	"project.com/data/product/ent/source"
 	"project.com/data/product/ent/sourcedailystat"
 	"project.com/data/product/ent/sourceeventlog"
 	"project.com/data/product/ent/user"
+	"project.com/data/product/ent/useroauthbinding"
+	"project.com/data/product/ent/useroperationlog"
+	"project.com/data/product/ent/usersession"
 )
 
 // The init function reads all schema descriptors with runtime code
@@ -31,6 +35,36 @@ func init() {
 	processedmessageDescProcessedAt := processedmessageFields[2].Descriptor()
 	// processedmessage.DefaultProcessedAt holds the default value on creation for the processed_at field.
 	processedmessage.DefaultProcessedAt = processedmessageDescProcessedAt.Default.(func() time.Time)
+	settingFields := schema.Setting{}.Fields()
+	_ = settingFields
+	// settingDescCreatedAt is the schema descriptor for created_at field.
+	settingDescCreatedAt := settingFields[3].Descriptor()
+	// setting.DefaultCreatedAt holds the default value on creation for the created_at field.
+	setting.DefaultCreatedAt = settingDescCreatedAt.Default.(func() time.Time)
+	// settingDescUpdatedAt is the schema descriptor for updated_at field.
+	settingDescUpdatedAt := settingFields[4].Descriptor()
+	// setting.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	setting.DefaultUpdatedAt = settingDescUpdatedAt.Default.(func() time.Time)
+	// setting.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	setting.UpdateDefaultUpdatedAt = settingDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// settingDescID is the schema descriptor for id field.
+	settingDescID := settingFields[0].Descriptor()
+	// setting.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	setting.IDValidator = func() func(string) error {
+		validators := settingDescID.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(id string) error {
+			for _, fn := range fns {
+				if err := fn(id); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
 	sourceFields := schema.Source{}.Fields()
 	_ = sourceFields
 	// sourceDescName is the schema descriptor for name field.
@@ -130,27 +164,255 @@ func init() {
 	// userDescUsername is the schema descriptor for username field.
 	userDescUsername := userFields[0].Descriptor()
 	// user.UsernameValidator is a validator for the "username" field. It is called by the builders before save.
-	user.UsernameValidator = userDescUsername.Validators[0].(func(string) error)
+	user.UsernameValidator = func() func(string) error {
+		validators := userDescUsername.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(username string) error {
+			for _, fn := range fns {
+				if err := fn(username); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
 	// userDescNickname is the schema descriptor for nickname field.
 	userDescNickname := userFields[1].Descriptor()
 	// user.NicknameValidator is a validator for the "nickname" field. It is called by the builders before save.
-	user.NicknameValidator = userDescNickname.Validators[0].(func(string) error)
+	user.NicknameValidator = func() func(string) error {
+		validators := userDescNickname.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(nickname string) error {
+			for _, fn := range fns {
+				if err := fn(nickname); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// userDescAvatar is the schema descriptor for avatar field.
+	userDescAvatar := userFields[2].Descriptor()
+	// user.DefaultAvatar holds the default value on creation for the avatar field.
+	user.DefaultAvatar = userDescAvatar.Default.(string)
+	// user.AvatarValidator is a validator for the "avatar" field. It is called by the builders before save.
+	user.AvatarValidator = userDescAvatar.Validators[0].(func(string) error)
+	// userDescPhone is the schema descriptor for phone field.
+	userDescPhone := userFields[3].Descriptor()
+	// user.PhoneValidator is a validator for the "phone" field. It is called by the builders before save.
+	user.PhoneValidator = userDescPhone.Validators[0].(func(string) error)
+	// userDescEmail is the schema descriptor for email field.
+	userDescEmail := userFields[4].Descriptor()
+	// user.EmailValidator is a validator for the "email" field. It is called by the builders before save.
+	user.EmailValidator = userDescEmail.Validators[0].(func(string) error)
 	// userDescPasswordHash is the schema descriptor for password_hash field.
-	userDescPasswordHash := userFields[3].Descriptor()
-	// user.PasswordHashValidator is a validator for the "password_hash" field. It is called by the builders before save.
-	user.PasswordHashValidator = userDescPasswordHash.Validators[0].(func(string) error)
+	userDescPasswordHash := userFields[5].Descriptor()
+	// user.DefaultPasswordHash holds the default value on creation for the password_hash field.
+	user.DefaultPasswordHash = userDescPasswordHash.Default.(string)
+	// userDescRegisterWay is the schema descriptor for register_way field.
+	userDescRegisterWay := userFields[6].Descriptor()
+	// user.DefaultRegisterWay holds the default value on creation for the register_way field.
+	user.DefaultRegisterWay = userDescRegisterWay.Default.(int)
+	// userDescRemark is the schema descriptor for remark field.
+	userDescRemark := userFields[7].Descriptor()
+	// user.RemarkValidator is a validator for the "remark" field. It is called by the builders before save.
+	user.RemarkValidator = userDescRemark.Validators[0].(func(string) error)
 	// userDescStatus is the schema descriptor for status field.
-	userDescStatus := userFields[4].Descriptor()
+	userDescStatus := userFields[9].Descriptor()
 	// user.DefaultStatus holds the default value on creation for the status field.
 	user.DefaultStatus = userDescStatus.Default.(int)
 	// userDescCreatedAt is the schema descriptor for created_at field.
-	userDescCreatedAt := userFields[5].Descriptor()
+	userDescCreatedAt := userFields[12].Descriptor()
 	// user.DefaultCreatedAt holds the default value on creation for the created_at field.
 	user.DefaultCreatedAt = userDescCreatedAt.Default.(func() time.Time)
 	// userDescUpdatedAt is the schema descriptor for updated_at field.
-	userDescUpdatedAt := userFields[6].Descriptor()
+	userDescUpdatedAt := userFields[13].Descriptor()
 	// user.DefaultUpdatedAt holds the default value on creation for the updated_at field.
 	user.DefaultUpdatedAt = userDescUpdatedAt.Default.(func() time.Time)
 	// user.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	user.UpdateDefaultUpdatedAt = userDescUpdatedAt.UpdateDefault.(func() time.Time)
+	useroauthbindingFields := schema.UserOAuthBinding{}.Fields()
+	_ = useroauthbindingFields
+	// useroauthbindingDescAppType is the schema descriptor for app_type field.
+	useroauthbindingDescAppType := useroauthbindingFields[2].Descriptor()
+	// useroauthbinding.DefaultAppType holds the default value on creation for the app_type field.
+	useroauthbinding.DefaultAppType = useroauthbindingDescAppType.Default.(int)
+	// useroauthbindingDescSubjectID is the schema descriptor for subject_id field.
+	useroauthbindingDescSubjectID := useroauthbindingFields[3].Descriptor()
+	// useroauthbinding.DefaultSubjectID holds the default value on creation for the subject_id field.
+	useroauthbinding.DefaultSubjectID = useroauthbindingDescSubjectID.Default.(int)
+	// useroauthbindingDescOauthAppID is the schema descriptor for oauth_app_id field.
+	useroauthbindingDescOauthAppID := useroauthbindingFields[4].Descriptor()
+	// useroauthbinding.DefaultOauthAppID holds the default value on creation for the oauth_app_id field.
+	useroauthbinding.DefaultOauthAppID = useroauthbindingDescOauthAppID.Default.(int)
+	// useroauthbindingDescAppID is the schema descriptor for app_id field.
+	useroauthbindingDescAppID := useroauthbindingFields[5].Descriptor()
+	// useroauthbinding.AppIDValidator is a validator for the "app_id" field. It is called by the builders before save.
+	useroauthbinding.AppIDValidator = func() func(string) error {
+		validators := useroauthbindingDescAppID.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(app_id string) error {
+			for _, fn := range fns {
+				if err := fn(app_id); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// useroauthbindingDescOpenID is the schema descriptor for open_id field.
+	useroauthbindingDescOpenID := useroauthbindingFields[6].Descriptor()
+	// useroauthbinding.OpenIDValidator is a validator for the "open_id" field. It is called by the builders before save.
+	useroauthbinding.OpenIDValidator = func() func(string) error {
+		validators := useroauthbindingDescOpenID.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(open_id string) error {
+			for _, fn := range fns {
+				if err := fn(open_id); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// useroauthbindingDescUnionID is the schema descriptor for union_id field.
+	useroauthbindingDescUnionID := useroauthbindingFields[7].Descriptor()
+	// useroauthbinding.UnionIDValidator is a validator for the "union_id" field. It is called by the builders before save.
+	useroauthbinding.UnionIDValidator = useroauthbindingDescUnionID.Validators[0].(func(string) error)
+	// useroauthbindingDescNickname is the schema descriptor for nickname field.
+	useroauthbindingDescNickname := useroauthbindingFields[8].Descriptor()
+	// useroauthbinding.DefaultNickname holds the default value on creation for the nickname field.
+	useroauthbinding.DefaultNickname = useroauthbindingDescNickname.Default.(string)
+	// useroauthbinding.NicknameValidator is a validator for the "nickname" field. It is called by the builders before save.
+	useroauthbinding.NicknameValidator = useroauthbindingDescNickname.Validators[0].(func(string) error)
+	// useroauthbindingDescCreatedAt is the schema descriptor for created_at field.
+	useroauthbindingDescCreatedAt := useroauthbindingFields[9].Descriptor()
+	// useroauthbinding.DefaultCreatedAt holds the default value on creation for the created_at field.
+	useroauthbinding.DefaultCreatedAt = useroauthbindingDescCreatedAt.Default.(func() time.Time)
+	// useroauthbindingDescUpdatedAt is the schema descriptor for updated_at field.
+	useroauthbindingDescUpdatedAt := useroauthbindingFields[10].Descriptor()
+	// useroauthbinding.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	useroauthbinding.DefaultUpdatedAt = useroauthbindingDescUpdatedAt.Default.(func() time.Time)
+	// useroauthbinding.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	useroauthbinding.UpdateDefaultUpdatedAt = useroauthbindingDescUpdatedAt.UpdateDefault.(func() time.Time)
+	useroperationlogFields := schema.UserOperationLog{}.Fields()
+	_ = useroperationlogFields
+	// useroperationlogDescUserID is the schema descriptor for user_id field.
+	useroperationlogDescUserID := useroperationlogFields[0].Descriptor()
+	// useroperationlog.UserIDValidator is a validator for the "user_id" field. It is called by the builders before save.
+	useroperationlog.UserIDValidator = useroperationlogDescUserID.Validators[0].(func(int) error)
+	// useroperationlogDescOperatorID is the schema descriptor for operator_id field.
+	useroperationlogDescOperatorID := useroperationlogFields[3].Descriptor()
+	// useroperationlog.OperatorIDValidator is a validator for the "operator_id" field. It is called by the builders before save.
+	useroperationlog.OperatorIDValidator = useroperationlogDescOperatorID.Validators[0].(func(int) error)
+	// useroperationlogDescIP is the schema descriptor for ip field.
+	useroperationlogDescIP := useroperationlogFields[5].Descriptor()
+	// useroperationlog.IPValidator is a validator for the "ip" field. It is called by the builders before save.
+	useroperationlog.IPValidator = useroperationlogDescIP.Validators[0].(func(string) error)
+	// useroperationlogDescCreatedAt is the schema descriptor for created_at field.
+	useroperationlogDescCreatedAt := useroperationlogFields[6].Descriptor()
+	// useroperationlog.DefaultCreatedAt holds the default value on creation for the created_at field.
+	useroperationlog.DefaultCreatedAt = useroperationlogDescCreatedAt.Default.(func() time.Time)
+	usersessionFields := schema.UserSession{}.Fields()
+	_ = usersessionFields
+	// usersessionDescUserID is the schema descriptor for user_id field.
+	usersessionDescUserID := usersessionFields[1].Descriptor()
+	// usersession.UserIDValidator is a validator for the "user_id" field. It is called by the builders before save.
+	usersession.UserIDValidator = usersessionDescUserID.Validators[0].(func(int) error)
+	// usersessionDescDeviceCode is the schema descriptor for device_code field.
+	usersessionDescDeviceCode := usersessionFields[2].Descriptor()
+	// usersession.DeviceCodeValidator is a validator for the "device_code" field. It is called by the builders before save.
+	usersession.DeviceCodeValidator = func() func(string) error {
+		validators := usersessionDescDeviceCode.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(device_code string) error {
+			for _, fn := range fns {
+				if err := fn(device_code); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// usersessionDescOs is the schema descriptor for os field.
+	usersessionDescOs := usersessionFields[3].Descriptor()
+	// usersession.DefaultOs holds the default value on creation for the os field.
+	usersession.DefaultOs = usersessionDescOs.Default.(int)
+	// usersessionDescIP is the schema descriptor for ip field.
+	usersessionDescIP := usersessionFields[4].Descriptor()
+	// usersession.IPValidator is a validator for the "ip" field. It is called by the builders before save.
+	usersession.IPValidator = usersessionDescIP.Validators[0].(func(string) error)
+	// usersessionDescUserAgent is the schema descriptor for user_agent field.
+	usersessionDescUserAgent := usersessionFields[5].Descriptor()
+	// usersession.DefaultUserAgent holds the default value on creation for the user_agent field.
+	usersession.DefaultUserAgent = usersessionDescUserAgent.Default.(string)
+	// usersession.UserAgentValidator is a validator for the "user_agent" field. It is called by the builders before save.
+	usersession.UserAgentValidator = usersessionDescUserAgent.Validators[0].(func(string) error)
+	// usersessionDescLoginWay is the schema descriptor for login_way field.
+	usersessionDescLoginWay := usersessionFields[6].Descriptor()
+	// usersession.DefaultLoginWay holds the default value on creation for the login_way field.
+	usersession.DefaultLoginWay = usersessionDescLoginWay.Default.(int)
+	// usersessionDescTokenGen is the schema descriptor for token_gen field.
+	usersessionDescTokenGen := usersessionFields[7].Descriptor()
+	// usersession.DefaultTokenGen holds the default value on creation for the token_gen field.
+	usersession.DefaultTokenGen = usersessionDescTokenGen.Default.(int)
+	// usersessionDescRefreshHash is the schema descriptor for refresh_hash field.
+	usersessionDescRefreshHash := usersessionFields[8].Descriptor()
+	// usersession.RefreshHashValidator is a validator for the "refresh_hash" field. It is called by the builders before save.
+	usersession.RefreshHashValidator = func() func(string) error {
+		validators := usersessionDescRefreshHash.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(refresh_hash string) error {
+			for _, fn := range fns {
+				if err := fn(refresh_hash); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// usersessionDescPrevRefreshHash is the schema descriptor for prev_refresh_hash field.
+	usersessionDescPrevRefreshHash := usersessionFields[9].Descriptor()
+	// usersession.PrevRefreshHashValidator is a validator for the "prev_refresh_hash" field. It is called by the builders before save.
+	usersession.PrevRefreshHashValidator = usersessionDescPrevRefreshHash.Validators[0].(func(string) error)
+	// usersessionDescCreatedAt is the schema descriptor for created_at field.
+	usersessionDescCreatedAt := usersessionFields[13].Descriptor()
+	// usersession.DefaultCreatedAt holds the default value on creation for the created_at field.
+	usersession.DefaultCreatedAt = usersessionDescCreatedAt.Default.(func() time.Time)
+	// usersessionDescID is the schema descriptor for id field.
+	usersessionDescID := usersessionFields[0].Descriptor()
+	// usersession.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	usersession.IDValidator = func() func(string) error {
+		validators := usersessionDescID.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(id string) error {
+			for _, fn := range fns {
+				if err := fn(id); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
 }

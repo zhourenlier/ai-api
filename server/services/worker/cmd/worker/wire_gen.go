@@ -7,14 +7,17 @@
 package main
 
 import (
+	"log/slog"
 	"project.com/conf"
 	"project.com/data/bridge"
 	"project.com/data/default"
 	"project.com/data/product"
+	"project.com/pkg/email"
 	"project.com/pkg/logging"
 	"project.com/pkg/messaging"
 	"project.com/pkg/observability"
 	"project.com/pkg/redisx"
+	"project.com/pkg/sms"
 	"project.com/services/worker/internal/worker"
 )
 
@@ -44,6 +47,8 @@ func wireWorker(config *conf.Configs, opts worker.Options) (*worker.Application,
 	cache := redisx.NewCache(redisxClient)
 	productDBManager, cleanup4 := provideProductDBManager(config, productMetaAdapter, cache, metrics)
 	locker := redisx.NewLocker(redisxClient)
+	sender := provideSMSSender(config, logger)
+	emailSender := provideEmailSender(config, logger)
 	deps := worker.Deps{
 		Config:        config,
 		Options:       opts,
@@ -59,6 +64,8 @@ func wireWorker(config *conf.Configs, opts worker.Options) (*worker.Application,
 		ProductDBs:    productDBManager,
 		RedisCache:    cache,
 		RedisLocker:   locker,
+		SMSSender:     sender,
+		EmailSender:   emailSender,
 	}
 	application, err := worker.NewApplicationFromDeps(deps)
 	if err != nil {
@@ -77,6 +84,16 @@ func wireWorker(config *conf.Configs, opts worker.Options) (*worker.Application,
 }
 
 // wire.go:
+
+// provideSMSSender 按配置构造 Worker 消费 sms 队列使用的统一短信下发通道（默认日志桩实现）。
+func provideSMSSender(config *conf.Configs, logger *slog.Logger) sms.Sender {
+	return sms.NewFromConfig(config.SMS, logger)
+}
+
+// provideEmailSender 按配置构造 Worker 消费 email 队列使用的统一邮件下发通道（默认日志桩实现）。
+func provideEmailSender(config *conf.Configs, logger *slog.Logger) email.Sender {
+	return email.NewFromConfig(config.Email, logger)
+}
 
 // provideProductDBManager 创建 Worker 使用的多产品连接池管理器、挂载 Redis 共享缓存并注册进程退出清理回调。
 func provideProductDBManager(config *conf.Configs, lookup *bridge.ProductMetaAdapter, cache *redisx.Cache, metrics *observability.Metrics) (*product.ProductDBManager, func()) {

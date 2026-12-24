@@ -3,6 +3,7 @@ import { join, relative } from 'node:path';
 
 const root = process.cwd().endsWith('server') ? '..' : '.';
 const ignored = new Set(['.git', '.codegraph', 'node_modules', 'dist', 'coverage', 'ent']);
+const ignoredPaths = new Set(['server/deploy/keys']);
 const extensions = new Set([
   '.go',
   '.js',
@@ -34,6 +35,8 @@ function walk(directory) {
   for (const entry of readdirSync(directory)) {
     if (ignored.has(entry)) continue;
     const path = join(directory, entry);
+    const rel = relative(root, path).replace(/\\/g, '/');
+    if (ignoredPaths.has(rel)) continue;
     if (statSync(path).isDirectory()) {
       walk(path);
       continue;

@@ -9,6 +9,9 @@ import (
 
 	"github.com/google/uuid"
 	"golang.org/x/crypto/bcrypt"
+	"project.com/conf"
+	sharedmodel "project.com/model"
+	"project.com/pkg/auth"
 	"project.com/pkg/messaging"
 	"project.com/pkg/redisx"
 	rediskeys "project.com/pkg/redisx/keys"
@@ -21,46 +24,91 @@ type UserEventPublisher interface {
 	Publish(ctx context.Context, event messaging.Event, queueMode, productKey string) error
 }
 
-// UserTokenIssuer 定义客户端用户 JWT 签发窄接口，解耦业务层与具体认证实现。
+// UserTokenIssuer 定义客户端用户 Access JWT 签发窄接口，解耦业务层与具体认证实现。
 type UserTokenIssuer interface {
-	IssueUser(userID, productID int, deviceCode string) (string, error)
+	IssueUser(input auth.UserTokenInput) (string, time.Time, error)
 }
 
-// UserUsecase 负责单个产品子库中的 C 端用户注册（含分布式锁防重）、登录鉴权与公开信息高频查询（含 Redis 缓存）。
+// UserUsecase 负责单个产品子库中的 C 端用户注册、公开信息查询、自助修改资料/密码、注销及会话登录/刷新编排。
 type UserUsecase struct {
-	users     repository.UserRepository
-	publisher UserEventPublisher
-	issuer    UserTokenIssuer
-	cache     *redisx.Cache
-	locker    *redisx.Locker
+	users      repository.UserRepository
+	sessions   repository.UserSessionRepository
+	authConfig *AuthConfigUsecase
+	sms        *SmsUsecase
+	email      *EmailUsecase
+	publisher  UserEventPublisher
+	issuer     UserTokenIssuer
+	tokenCfg   conf.UserToken
+	cache      *redisx.Cache
+	locker     *redisx.Locker
 }
 
-// NewUserUsecase 创建带 Redis 缓存、注册分布式锁与令牌签发能力的用户端用户业务用例。
-func NewUserUsecase(users repository.UserRepository, publisher UserEventPublisher, issuer UserTokenIssuer, cache *redisx.Cache, locker *redisx.Locker) *UserUsecase {
-	return &UserUsecase{users: users, publisher: publisher, issuer: issuer, cache: cache, locker: locker}
+// NewUserUsecase 创建带注册开关校验、短信/邮箱验证码登录、会话管理、双 Token 配置与缓存能力的用户端用户业务用例。
+func NewUserUsecase(
+	users repository.UserRepository,
+	sessions repository.UserSessionRepository,
+	authConfig *AuthConfigUsecase,
+	sms *SmsUsecase,
+	email *EmailUsecase,
+	publisher UserEventPublisher,
+	issuer UserTokenIssuer,
+	cfg *conf.Configs,
+	cache *redisx.Cache,
+	locker *redisx.Locker,
+) *UserUsecase {
+	var tokenCfg conf.UserToken
+	if cfg != nil {
+		tokenCfg = cfg.UserToken
+	}
+	if tokenCfg.AccessTTL <= 0 {
+		tokenCfg.AccessTTL = 2 * time.Hour
+	}
+	if tokenCfg.RefreshTTL <= 0 {
+		tokenCfg.RefreshTTL = 30 * 24 * time.Hour
+	}
+	if tokenCfg.RefreshGrace <= 0 {
+		tokenCfg.RefreshGrace = 10 * time.Minute
+	}
+	return &UserUsecase{
+		users:      users,
+		sessions:   sessions,
+		authConfig: authConfig,
+		sms:        sms,
+		email:      email,
+		publisher:  publisher,
+		issuer:     issuer,
+		tokenCfg:   tokenCfg,
+		cache:      cache,
+		locker:     locker,
+	}
 }
 
-// Register 校验注册参数并在目标产品子库创建用户；提交后发布 product.user.registered 异步事件。
+// Register 校验当前产品注册开关与账号密码参数，在目标产品子库创建用户并发布 product.user.registered 异步事件。
 func (u *UserUsecase) Register(ctx context.Context, target model.ProductTarget, input model.UserRegisterInput, requestID string) (model.User, error) {
-	username := strings.TrimSpace(input.Username)
+	if u.authConfig != nil {
+		setting, err := u.authConfig.GetSetting(ctx, target.ID)
+		if err != nil {
+			return model.User{}, err
+		}
+		if !setting.PasswordRegisterEnabled {
+			return model.User{}, model.NewError(model.ErrorForbidden, "REGISTER_DISABLED", "当前产品暂未开放账号密码注册")
+		}
+	}
+	username, msg := sharedmodel.ValidateUsername(input.Username)
+	if msg != "" {
+		return model.User{}, model.NewError(model.ErrorInvalid, "INVALID_USER", msg)
+	}
+	if msg := sharedmodel.ValidatePassword(input.Password); msg != "" {
+		return model.User{}, model.NewError(model.ErrorInvalid, "INVALID_USER", msg)
+	}
 	nickname := strings.TrimSpace(input.Nickname)
-	if len(username) < 3 || len(username) > 64 {
-		return model.User{}, model.NewError(model.ErrorInvalid, "INVALID_USER", "用户名长度需为 3~64 字符")
-	}
-	if len(input.Password) < 8 || len(input.Password) > 128 {
-		return model.User{}, model.NewError(model.ErrorInvalid, "INVALID_USER", "密码长度需为 8~128 字符")
-	}
-	if nickname == "" || len(nickname) > 64 {
-		return model.User{}, model.NewError(model.ErrorInvalid, "INVALID_USER", "昵称不能为空且不超过 64 字符")
-	}
-	var phone *string
-	if input.Phone != nil {
-		cleaned := strings.TrimSpace(*input.Phone)
-		if cleaned != "" {
-			if len(cleaned) > 32 {
-				return model.User{}, model.NewError(model.ErrorInvalid, "INVALID_USER", "手机号长度不能超过 32 字符")
-			}
-			phone = &cleaned
+	if nickname == "" {
+		nickname = username
+	} else {
+		var nickErr string
+		nickname, nickErr = sharedmodel.ValidateNickname(nickname)
+		if nickErr != "" {
+			return model.User{}, model.NewError(model.ErrorInvalid, "INVALID_USER", nickErr)
 		}
 	}
 	var created model.User
@@ -69,7 +117,7 @@ func (u *UserUsecase) Register(ctx context.Context, target model.ProductTarget, 
 		if hashErr != nil {
 			return model.WrapError(model.ErrorInternal, "PASSWORD_HASH_FAILED", "服务暂时不可用", hashErr)
 		}
-		saved, createErr := u.users.Create(lockCtx, target.ID, username, nickname, phone, string(hash))
+		saved, createErr := u.users.Create(lockCtx, target.ID, username, nickname, string(hash))
 		if createErr != nil {
 			return createErr
 		}
@@ -81,53 +129,6 @@ func (u *UserUsecase) Register(ctx context.Context, target model.ProductTarget, 
 	}
 	u.publishUserRegistered(ctx, target, created, requestID)
 	return created, nil
-}
-
-// withRegisterLock 按产品 ID 与用户名加短时分布式锁，拦截瞬间高并发重复注册洪峰。
-func (u *UserUsecase) withRegisterLock(ctx context.Context, productID int, username string, fn func(context.Context) error) error {
-	if u.locker == nil {
-		return fn(ctx)
-	}
-	err := u.locker.WithLock(ctx, rediskeys.LockUserRegister(productID, username), redisx.LockOptions{
-		TTL: 5 * time.Second,
-	}, fn)
-	if errors.Is(err, redisx.ErrLockNotAcquired) {
-		return model.NewError(model.ErrorConflict, "REGISTER_IN_PROGRESS", "相同用户名正在注册处理中，请稍后重试")
-	}
-	return err
-}
-
-// Login 校验客户端用户名密码与账号状态，签发绑定当前产品与设备码的访问令牌。
-func (u *UserUsecase) Login(ctx context.Context, target model.ProductTarget, input model.UserLoginInput) (model.UserLoginResult, error) {
-	username := strings.TrimSpace(input.Username)
-	deviceCode := strings.TrimSpace(input.DeviceCode)
-	if username == "" || input.Password == "" {
-		return model.UserLoginResult{}, model.NewError(model.ErrorInvalid, "INVALID_CREDENTIALS", "用户名和密码不能为空")
-	}
-	if deviceCode == "" {
-		return model.UserLoginResult{}, model.NewError(model.ErrorInvalid, "DEVICE_CODE_REQUIRED", "请求头缺少设备标识 X-Device-Code")
-	}
-	if u.issuer == nil {
-		return model.UserLoginResult{}, model.NewError(model.ErrorInternal, "AUTH_UNAVAILABLE", "登录服务暂不可用")
-	}
-	record, err := u.users.GetAuthByUsername(ctx, target.ID, username)
-	if err != nil {
-		if typed, ok := model.AsError(err); ok && typed.Kind == model.ErrorNotFound {
-			return model.UserLoginResult{}, model.NewError(model.ErrorUnauthorized, "INVALID_CREDENTIALS", "用户名或密码错误")
-		}
-		return model.UserLoginResult{}, err
-	}
-	if record.User.Status != model.UserStatusEnabled {
-		return model.UserLoginResult{}, model.NewError(model.ErrorForbidden, "USER_DISABLED", "该账号已被停用")
-	}
-	if err := bcrypt.CompareHashAndPassword([]byte(record.PasswordHash), []byte(input.Password)); err != nil {
-		return model.UserLoginResult{}, model.NewError(model.ErrorUnauthorized, "INVALID_CREDENTIALS", "用户名或密码错误")
-	}
-	token, err := u.issuer.IssueUser(record.User.ID, target.ID, deviceCode)
-	if err != nil {
-		return model.UserLoginResult{}, model.WrapError(model.ErrorInternal, "TOKEN_ISSUE_FAILED", "登录凭证签发失败", err)
-	}
-	return model.UserLoginResult{Token: token, User: record.User}, nil
 }
 
 // Get 按整数产品 ID 与用户 ID 查询用户公开信息，优先走 Redis 5 分钟缓存并防穿透。
@@ -157,6 +158,20 @@ func (u *UserUsecase) Get(ctx context.Context, target model.ProductTarget, userI
 	return user, nil
 }
 
+// withRegisterLock 按产品 ID 与用户名加短时分布式锁，拦截瞬间高并发重复注册洪峰。
+func (u *UserUsecase) withRegisterLock(ctx context.Context, productID int, username string, fn func(context.Context) error) error {
+	if u.locker == nil {
+		return fn(ctx)
+	}
+	err := u.locker.WithLock(ctx, rediskeys.LockUserRegister(productID, username), redisx.LockOptions{
+		TTL: 5 * time.Second,
+	}, fn)
+	if errors.Is(err, redisx.ErrLockNotAcquired) {
+		return model.NewError(model.ErrorConflict, "REGISTER_IN_PROGRESS", "相同用户名正在注册处理中，请稍后重试")
+	}
+	return err
+}
+
 // publishUserRegistered 在用户注册落盘后直连发布 product.user.registered，失败时由 Publisher 自动写主库 Outbox。
 func (u *UserUsecase) publishUserRegistered(ctx context.Context, target model.ProductTarget, created model.User, requestID string) {
 	if u.publisher == nil {
@@ -179,4 +194,18 @@ func (u *UserUsecase) publishUserRegistered(ctx context.Context, target model.Pr
 		Payload:       payload,
 	}
 	_ = u.publisher.Publish(ctx, event, target.QueueMode, target.Key)
+}
+
+// invalidateUserProfileCache 失效指定用户的公开资料 Redis 缓存。
+func (u *UserUsecase) invalidateUserProfileCache(ctx context.Context, productID, userID int) {
+	if u.cache != nil {
+		_ = u.cache.Delete(ctx, rediskeys.ProductUser(productID, userID))
+	}
+}
+
+// invalidateAuthStateCache 失效指定用户的在线会话与状态鉴权缓存。
+func (u *UserUsecase) invalidateAuthStateCache(ctx context.Context, productID, userID int) {
+	if u.cache != nil {
+		_ = u.cache.Delete(ctx, rediskeys.ProductUserAuthState(productID, userID))
+	}
 }

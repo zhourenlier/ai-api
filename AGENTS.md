@@ -2,9 +2,10 @@
 
 ## 开始前
 
-- 先阅读 `docs/00_project_map.md`（项目全局目录架构与核心文件索引）、`OPS_DEVELOPMENT_RULES.md`、`server/docs/architecture.md`、相关 `server/docs/adr/`（ADR 0001~0004）以及 `server/docs/`、`frontend/docs/` 需求与契约文档。
+- 先阅读 `docs/00_project_map.md`（项目全局目录架构与核心文件索引）、**`docs/features/README.md`（重要功能性需求本地归档索引，改动相关业务域前必读对应功能规格文档）**、**`docs/AI_PITFALLS.md`（AI 开发踩坑防呆规则库，新会话必读并严禁重犯）**、`OPS_DEVELOPMENT_RULES.md`、`server/docs/architecture.md`、相关 `server/docs/adr/`（ADR 0001~0004）以及 `server/docs/`、`frontend/docs/` 需求与契约文档。
 - `server/third_party/openapi/openapi.yaml` 是唯一 API 契约；前端双应用（`apps/admin`、`apps/web`）完全物理隔离，且只能经各自私有 `@project/api-client` 调用服务，严禁手写 `fetch`/`axios` 或跨应用导入。
 - 需求、权限、异常路径或验收标准不明确时，先补文档并取得确认。
+- **重要功能需求强制本地留存**：凡新增或重构重要功能性需求（新业务模块、核心认证/支付/消息链路、多端互通规则、关键数据表结构或状态机），**严禁仅将需求决策与设计方案留在聊天记录或会话临时文件中**，必须在仓库本地 `docs/features/<domain>.md` 生成或更新正式需求与架构规格文档（写明已确认业务决策、数据模型与唯一约束、接口与权限、边界降级与防呆规则），并同步登记到 `docs/features/README.md`、`docs/01_requirements.md` 及前后端 `docs/domains/<domain>/README.md`，确保后续任意新会话 AI 启动时可直接读取完整上下文。
 
 ## 分层、模块化封装与文档注释红线
 
@@ -51,5 +52,5 @@
 
 - 响应信封固定为 `{ code, message, data, requestId }`。HTTP 状态码仅使用 `200/201/202/400/401/403/404/409/500/503`；业务 `code` 与消息错误码统一采用 `UPPER_SNAKE_CASE` 语义码，且消息错误码必须明确绑定投递去向（ACK / RETRY / DLQ / OUTBOX）。
 - 不得提交密钥、真实配置、构建产物或依赖目录；不得绕过类型检查、测试、格式化、契约或生成代码校验。
-- 核心变更（业务能力、接口、数据模型、权限、配置、流程日志、错误码及性能关键路径）必须在同一提交中同步更新契约、前后端文档、测试、流程日志说明、性能分析和 `docs/CHANGELOG.md`（使用 `## [YYYY-MM-DD] 业务域 — 标题`）；凡涉及目录增删、核心文件/模块变更、新增数据表、服务、队列、路由或共享枚举时，必须同步更新 `docs/00_project_map.md`。
+- 核心变更（业务能力、接口、数据模型、权限、配置、流程日志、错误码及性能关键路径）必须在同一提交中同步更新契约、**本地功能需求规格（`docs/features/<domain>.md` 及 `docs/features/README.md` 索引）**、前后端业务域文档（`server/docs/domains/`、`frontend/docs/domains/`）、测试、流程日志说明、性能分析和 `docs/CHANGELOG.md`（使用 `## [YYYY-MM-DD] 业务域 — 标题`）；凡涉及目录增删、核心文件/模块变更、新增数据表、服务、队列、路由或共享枚举时，必须同步更新 `docs/00_project_map.md`。
 - 提交前运行 `task validate`。未执行的检查及原因也必须写入 `docs/CHANGELOG.md`。
