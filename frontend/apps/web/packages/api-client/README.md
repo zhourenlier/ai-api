@@ -7,8 +7,8 @@
 - `platform/`：运行时适配器（`browser.ts` 为浏览器实现，`memory.ts` 供测试/Node/SSR，uni-app 与小程序按 `types.ts` 替换适配器即可）
 - `core/`：平台无关 HTTP 传输层、`ApiError` 与 `WebErrorCode` 常量
 - `session/`：按 `productKey` 隔离持久化双 Token、提前 5 分钟主动刷新、`401 TOKEN_EXPIRED` 单飞重放及失效自动清理
-- `modules/`：按业务域分组（`auth`、`user`、`event`、`system`）
-- `enums/`：用户状态、设备系统与推广事件枚举及中文映射
+- `modules/`：按业务域分组（`auth`、`oauth`、`captcha`、`user`、`storage`、`event`、`plan`、`system`）
+- `enums/`：用户状态、设备系统、推广事件与套餐类型（`PLAN_TYPE` / `PLAN_DURATION_UNIT`）枚举及中文映射
 
 ## 快速接入（浏览器）
 

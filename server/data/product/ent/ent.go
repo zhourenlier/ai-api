@@ -12,6 +12,7 @@ import (
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
+	"project.com/data/product/ent/plan"
 	"project.com/data/product/ent/processedmessage"
 	"project.com/data/product/ent/setting"
 	"project.com/data/product/ent/source"
@@ -81,6 +82,7 @@ var (
 func checkColumn(t, c string) error {
 	initCheck.Do(func() {
 		columnCheck = sql.NewColumnCheck(map[string]func(string) bool{
+			plan.Table:             plan.ValidColumn,
 			processedmessage.Table: processedmessage.ValidColumn,
 			setting.Table:          setting.ValidColumn,
 			source.Table:           source.ValidColumn,

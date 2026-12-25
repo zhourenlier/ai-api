@@ -5,6 +5,7 @@ package ent
 import (
 	"time"
 
+	"project.com/data/product/ent/plan"
 	"project.com/data/product/ent/processedmessage"
 	"project.com/data/product/ent/schema"
 	"project.com/data/product/ent/setting"
@@ -21,6 +22,94 @@ import (
 // (default values, validators, hooks and policies) and stitches it
 // to their package variables.
 func init() {
+	planFields := schema.Plan{}.Fields()
+	_ = planFields
+	// planDescCode is the schema descriptor for code field.
+	planDescCode := planFields[1].Descriptor()
+	// plan.CodeValidator is a validator for the "code" field. It is called by the builders before save.
+	plan.CodeValidator = func() func(string) error {
+		validators := planDescCode.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(code string) error {
+			for _, fn := range fns {
+				if err := fn(code); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// planDescName is the schema descriptor for name field.
+	planDescName := planFields[2].Descriptor()
+	// plan.NameValidator is a validator for the "name" field. It is called by the builders before save.
+	plan.NameValidator = func() func(string) error {
+		validators := planDescName.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(name string) error {
+			for _, fn := range fns {
+				if err := fn(name); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// planDescSubtitle is the schema descriptor for subtitle field.
+	planDescSubtitle := planFields[3].Descriptor()
+	// plan.DefaultSubtitle holds the default value on creation for the subtitle field.
+	plan.DefaultSubtitle = planDescSubtitle.Default.(string)
+	// plan.SubtitleValidator is a validator for the "subtitle" field. It is called by the builders before save.
+	plan.SubtitleValidator = planDescSubtitle.Validators[0].(func(string) error)
+	// planDescBadge is the schema descriptor for badge field.
+	planDescBadge := planFields[4].Descriptor()
+	// plan.DefaultBadge holds the default value on creation for the badge field.
+	plan.DefaultBadge = planDescBadge.Default.(string)
+	// plan.BadgeValidator is a validator for the "badge" field. It is called by the builders before save.
+	plan.BadgeValidator = planDescBadge.Validators[0].(func(string) error)
+	// planDescCurrency is the schema descriptor for currency field.
+	planDescCurrency := planFields[5].Descriptor()
+	// plan.DefaultCurrency holds the default value on creation for the currency field.
+	plan.DefaultCurrency = planDescCurrency.Default.(string)
+	// plan.CurrencyValidator is a validator for the "currency" field. It is called by the builders before save.
+	plan.CurrencyValidator = planDescCurrency.Validators[0].(func(string) error)
+	// planDescPriceCents is the schema descriptor for price_cents field.
+	planDescPriceCents := planFields[6].Descriptor()
+	// plan.DefaultPriceCents holds the default value on creation for the price_cents field.
+	plan.DefaultPriceCents = planDescPriceCents.Default.(int64)
+	// planDescOriginalPriceCents is the schema descriptor for original_price_cents field.
+	planDescOriginalPriceCents := planFields[7].Descriptor()
+	// plan.DefaultOriginalPriceCents holds the default value on creation for the original_price_cents field.
+	plan.DefaultOriginalPriceCents = planDescOriginalPriceCents.Default.(int64)
+	// planDescStatus is the schema descriptor for status field.
+	planDescStatus := planFields[8].Descriptor()
+	// plan.DefaultStatus holds the default value on creation for the status field.
+	plan.DefaultStatus = planDescStatus.Default.(int)
+	// planDescSortOrder is the schema descriptor for sort_order field.
+	planDescSortOrder := planFields[9].Descriptor()
+	// plan.DefaultSortOrder holds the default value on creation for the sort_order field.
+	plan.DefaultSortOrder = planDescSortOrder.Default.(int)
+	// planDescRemark is the schema descriptor for remark field.
+	planDescRemark := planFields[13].Descriptor()
+	// plan.DefaultRemark holds the default value on creation for the remark field.
+	plan.DefaultRemark = planDescRemark.Default.(string)
+	// plan.RemarkValidator is a validator for the "remark" field. It is called by the builders before save.
+	plan.RemarkValidator = planDescRemark.Validators[0].(func(string) error)
+	// planDescCreatedAt is the schema descriptor for created_at field.
+	planDescCreatedAt := planFields[14].Descriptor()
+	// plan.DefaultCreatedAt holds the default value on creation for the created_at field.
+	plan.DefaultCreatedAt = planDescCreatedAt.Default.(func() time.Time)
+	// planDescUpdatedAt is the schema descriptor for updated_at field.
+	planDescUpdatedAt := planFields[15].Descriptor()
+	// plan.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	plan.DefaultUpdatedAt = planDescUpdatedAt.Default.(func() time.Time)
+	// plan.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	plan.UpdateDefaultUpdatedAt = planDescUpdatedAt.UpdateDefault.(func() time.Time)
 	processedmessageFields := schema.ProcessedMessage{}.Fields()
 	_ = processedmessageFields
 	// processedmessageDescConsumer is the schema descriptor for consumer field.

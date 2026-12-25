@@ -10,4 +10,5 @@ var ProviderSet = wire.NewSet(
 	NewUserSessionRepository,
 	NewUserAuthStateLoader,
 	NewOAuthRepository,
+	NewPlanRepository,
 )

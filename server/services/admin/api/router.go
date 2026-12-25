@@ -118,4 +118,17 @@ func RegisterRoutes(
 		productScoped.GET("/source-stats/daily", authorize("product.analytics.read"), servers.Source.ListDailyStats)
 		productScoped.GET("/source-events", authorize("product.analytics.read"), servers.Source.ListEventLogs)
 	}
+	if servers.Plan != nil {
+		productScoped.GET("/membership-plans", authorize("product.plan.membership.read"), servers.Plan.ListMembership)
+		productScoped.POST("/membership-plans", audit("product.plan.membership.create", "membership-plan.create", "plan"), authorize("product.plan.membership.create"), servers.Plan.CreateMembership)
+		productScoped.GET("/membership-plans/:id", authorize("product.plan.membership.read"), servers.Plan.GetMembership)
+		productScoped.PATCH("/membership-plans/:id", audit("product.plan.membership.update", "membership-plan.update", "plan"), authorize("product.plan.membership.update"), servers.Plan.UpdateMembership)
+		productScoped.DELETE("/membership-plans/:id", audit("product.plan.membership.delete", "membership-plan.delete", "plan"), authorize("product.plan.membership.delete"), servers.Plan.DeleteMembership)
+
+		productScoped.GET("/points-plans", authorize("product.plan.points.read"), servers.Plan.ListPoints)
+		productScoped.POST("/points-plans", audit("product.plan.points.create", "points-plan.create", "plan"), authorize("product.plan.points.create"), servers.Plan.CreatePoints)
+		productScoped.GET("/points-plans/:id", authorize("product.plan.points.read"), servers.Plan.GetPoints)
+		productScoped.PATCH("/points-plans/:id", audit("product.plan.points.update", "points-plan.update", "plan"), authorize("product.plan.points.update"), servers.Plan.UpdatePoints)
+		productScoped.DELETE("/points-plans/:id", audit("product.plan.points.delete", "points-plan.delete", "plan"), authorize("product.plan.points.delete"), servers.Plan.DeletePoints)
+	}
 }

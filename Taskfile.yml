@@ -142,10 +142,29 @@ tasks:
     cmds:
       - go -C server run ./services/worker/cmd/worker -run-once=housekeeping {{.CLI_ARGS}}
 
+  atlas:hash:
+    desc: 重新计算主库与产品子库 Atlas 迁移目录的 atlas.sum 校验和
+    dir: server
+    cmds:
+      - atlas migrate hash --dir file://migrations/master
+      - atlas migrate hash --dir file://migrations/product
+
+  atlas:validate:
+    desc: 校验主库与产品子库 Atlas 迁移目录完整性
+    dir: server
+    cmds:
+      - atlas migrate validate --dir file://migrations/master
+      - atlas migrate validate --dir file://migrations/product
+
   migration:run:
-    desc: 显式执行 PostgreSQL Ent 迁移（支持 -- --scope=master|products|all --product=<key>）
+    desc: 显式通过 Atlas CLI 执行主库与产品子库版本化 SQL 迁移（支持 -- --scope=master|products|all --product=<key>）
     cmds:
       - go -C server run ./cmd/migrate {{.CLI_ARGS}}
+
+  worker:partitions:
+    desc: 手动单次执行产品子库按月日志分区预建任务（source_event_logs / user_operation_logs）
+    cmds:
+      - go -C server run ./services/worker/cmd/worker -run-once=housekeeping:log_partitions {{.CLI_ARGS}}
 
   seed:run:
     desc: 幂等同步全量权限目录、默认超级管理员与默认 test 产品（含建库迁移）

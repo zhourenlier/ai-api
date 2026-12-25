@@ -9,6 +9,45 @@ import (
 )
 
 var (
+	// PlansColumns holds the columns for the "plans" table.
+	PlansColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "plan_type", Type: field.TypeInt, SchemaType: map[string]string{"postgres": "smallint"}},
+		{Name: "code", Type: field.TypeString, Size: 64},
+		{Name: "name", Type: field.TypeString, Size: 100},
+		{Name: "subtitle", Type: field.TypeString, Size: 255, Default: ""},
+		{Name: "badge", Type: field.TypeString, Size: 32, Default: ""},
+		{Name: "currency", Type: field.TypeString, Size: 8, Default: "CNY"},
+		{Name: "price_cents", Type: field.TypeInt64, Default: 0},
+		{Name: "original_price_cents", Type: field.TypeInt64, Default: 0},
+		{Name: "status", Type: field.TypeInt, Default: 1, SchemaType: map[string]string{"postgres": "smallint"}},
+		{Name: "sort_order", Type: field.TypeInt, Default: 100},
+		{Name: "payment_config", Type: field.TypeJSON, SchemaType: map[string]string{"postgres": "jsonb"}},
+		{Name: "plan_info", Type: field.TypeJSON, SchemaType: map[string]string{"postgres": "jsonb"}},
+		{Name: "params", Type: field.TypeJSON, Nullable: true, SchemaType: map[string]string{"postgres": "jsonb"}},
+		{Name: "remark", Type: field.TypeString, Size: 500, Default: ""},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "deleted_at", Type: field.TypeTime, Nullable: true},
+	}
+	// PlansTable holds the schema information for the "plans" table.
+	PlansTable = &schema.Table{
+		Name:       "plans",
+		Columns:    PlansColumns,
+		PrimaryKey: []*schema.Column{PlansColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "plan_plan_type_status_sort_order",
+				Unique:  false,
+				Columns: []*schema.Column{PlansColumns[1], PlansColumns[9], PlansColumns[10]},
+			},
+			{
+				Name:    "plan_deleted_at",
+				Unique:  false,
+				Columns: []*schema.Column{PlansColumns[17]},
+			},
+		},
+	}
 	// ProcessedMessagesColumns holds the columns for the "processed_messages" table.
 	ProcessedMessagesColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
@@ -278,6 +317,7 @@ var (
 	}
 	// Tables holds all the tables in the schema.
 	Tables = []*schema.Table{
+		PlansTable,
 		ProcessedMessagesTable,
 		SettingsTable,
 		SourcesTable,

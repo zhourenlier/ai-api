@@ -20,37 +20,7 @@ type Servers struct {
 	Source            *SourceServer
 	Crypto            *CryptoServer
 	OAuthApp          *OAuthAppServer
-}
-
-// NewServers 聚合所有管理端模块 Handler 供路由注册。
-func NewServers(
-	auth *AuthServer,
-	admin *AdminServer,
-	adminGroup *AdminGroupServer,
-	permission *PermissionServer,
-	auditLog *AuditLogServer,
-	product *ProductServer,
-	maintenance *MaintenanceNoticeServer,
-	productUser *ProductUserServer,
-	productSetting *ProductSettingServer,
-	source *SourceServer,
-	crypto *CryptoServer,
-	oauthApp *OAuthAppServer,
-) *Servers {
-	return &Servers{
-		Auth:              auth,
-		Admin:             admin,
-		AdminGroup:        adminGroup,
-		Permission:        permission,
-		AuditLog:          auditLog,
-		Product:           product,
-		MaintenanceNotice: maintenance,
-		ProductUser:       productUser,
-		ProductSetting:    productSetting,
-		Source:            source,
-		Crypto:            crypto,
-		OAuthApp:          oauthApp,
-	}
+	Plan              *PlanServer
 }
 
 // ProviderSet 聚合管理端全部 HTTP Handler 构造器供 Wire 注入使用。
@@ -67,7 +37,8 @@ var ProviderSet = wire.NewSet(
 	NewSourceServer,
 	NewCryptoServer,
 	NewOAuthAppServer,
-	NewServers,
+	NewPlanServer,
+	wire.Struct(new(Servers), "*"),
 )
 
 // principal 从认证中间件写入的上下文读取当前管理员主体。

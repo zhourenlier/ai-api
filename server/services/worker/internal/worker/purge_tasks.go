@@ -87,6 +87,10 @@ func (t *productAnalyticsPurgeTask) Clean(ctx context.Context) (int64, error) {
 			t.logger.Warn("source_analytics.purge.skip_product", "product_id", prod.ID, "product_key", prod.ProductKey, "error", openErr)
 			continue
 		}
+		droppedPartitions, dropErr := productdata.DropExpiredMonthlyPartitions(ctx, db.SQLDB(), productdata.TableSourceEventLogs, t.location, cutoffTime)
+		if dropErr != nil {
+			t.logger.Error("source_analytics.purge.drop_partitions_failed", "product_id", prod.ID, "dropped_partitions", droppedPartitions, "error", dropErr)
+		}
 		logDeleted, logErr := purgeInBatches(ctx, t.batchSize, sourceAnalyticsPurgeBatchPause, func(batchCtx context.Context, limit int) (int64, error) {
 			return db.SourceEventLogs().PurgeBeforeBatch(batchCtx, cutoffTime, limit)
 		})
@@ -107,6 +111,7 @@ func (t *productAnalyticsPurgeTask) Clean(ctx context.Context) (int64, error) {
 			"product_id", prod.ID,
 			"product_key", prod.ProductKey,
 			"cutoff_date", cutoffDate,
+			"dropped_partitions", droppedPartitions,
 			"event_logs_deleted", logDeleted,
 			"daily_stats_deleted", statDeleted,
 		)

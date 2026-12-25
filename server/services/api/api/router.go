@@ -102,5 +102,9 @@ func RegisterRoutes(
 	if servers.Storage != nil {
 		apiV1.POST("/storage/upload-sign", requireAuth, servers.Storage.CreateUploadSign)
 	}
+	if servers.Plan != nil {
+		apiV1.GET("/plans", servers.Plan.List)
+		apiV1.GET("/plans/:id", servers.Plan.Get)
+	}
 	apiV1.POST("/batch/query", v1.NewBatchQueryHandler(router))
 }

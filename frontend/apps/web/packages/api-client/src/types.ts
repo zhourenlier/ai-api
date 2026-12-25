@@ -53,6 +53,13 @@ export type UserOAuthBindingItem = components['schemas']['UserOAuthBindingItem']
 export type UserOAuthBindingListData = components['schemas']['UserOAuthBindingListData'];
 export type StorageUploadSignInput = components['schemas']['StorageUploadSignRequest'];
 export type StorageUploadSignData = components['schemas']['StorageUploadSignData'];
+export type PlanType = components['schemas']['PlanType'];
+export type PlanDurationUnit = components['schemas']['PlanDurationUnit'];
+export type ClientPlanPaymentConfig = components['schemas']['ClientPlanPaymentConfig'];
+export type MembershipPlanInfo = components['schemas']['MembershipPlanInfo'];
+export type PointsPlanInfo = components['schemas']['PointsPlanInfo'];
+export type ClientPlan = components['schemas']['ClientPlan'];
+export type ClientPlanListData = components['schemas']['ClientPlanListData'];
 
 /** 单产品 503 维护公告详情。 */
 export interface MaintenanceBannerInfo {

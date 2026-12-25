@@ -54,6 +54,12 @@ type StorageService interface {
 	CreateUploadSign(ctx context.Context, target model.ProductTarget, userID int, input model.UploadSignInput) (model.UploadSignResult, error)
 }
 
+// PlanService 定义用户端按套餐类型查询启用列表与唯一套餐详情的窄业务接口。
+type PlanService interface {
+	ListByType(ctx context.Context, target model.ProductTarget, planType int) ([]model.ClientPlan, error)
+	GetByID(ctx context.Context, target model.ProductTarget, planID int) (model.ClientPlan, error)
+}
+
 // Servers 聚合用户端全部模块的 HTTP Handler 供路由注册使用。
 type Servers struct {
 	AuthConfig *AuthConfigServer
@@ -65,12 +71,20 @@ type Servers struct {
 	Event      *EventServer
 	Crypto     *CryptoServer
 	Storage    *StorageServer
-}
-
-// NewServers 聚合用户端 HTTP Handler 实例。
-func NewServers(authConfig *AuthConfigServer, captcha *CaptchaServer, sms *SmsServer, email *EmailServer, user *UserServer, oauth *OAuthServer, event *EventServer, crypto *CryptoServer, storage *StorageServer) *Servers {
-	return &Servers{AuthConfig: authConfig, Captcha: captcha, Sms: sms, Email: email, User: user, OAuth: oauth, Event: event, Crypto: crypto, Storage: storage}
+	Plan       *PlanServer
 }
 
 // ProviderSet 聚合用户端 HTTP Handler 构造器供 Wire 注入使用。
-var ProviderSet = wire.NewSet(NewAuthConfigServer, NewCaptchaServer, NewSmsServer, NewEmailServer, NewUserServer, NewOAuthServer, NewEventServer, NewCryptoServer, NewStorageServer, NewServers)
+var ProviderSet = wire.NewSet(
+	NewAuthConfigServer,
+	NewCaptchaServer,
+	NewSmsServer,
+	NewEmailServer,
+	NewUserServer,
+	NewOAuthServer,
+	NewEventServer,
+	NewCryptoServer,
+	NewStorageServer,
+	NewPlanServer,
+	wire.Struct(new(Servers), "*"),
+)

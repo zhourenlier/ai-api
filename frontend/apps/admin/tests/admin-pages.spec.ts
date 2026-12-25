@@ -103,6 +103,16 @@ function apiMock(overrides: Partial<AdminClient> = {}): AdminClient {
     deleteOAuthApp: vi.fn(),
     getProductOAuthSetting: vi.fn().mockResolvedValue({ productId: 1, items: [] }),
     updateProductOAuthSetting: vi.fn(),
+    listMembershipPlans: vi.fn().mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 20 }),
+    getMembershipPlan: vi.fn(),
+    createMembershipPlan: vi.fn(),
+    updateMembershipPlan: vi.fn(),
+    deleteMembershipPlan: vi.fn(),
+    listPointsPlans: vi.fn().mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 20 }),
+    getPointsPlan: vi.fn(),
+    createPointsPlan: vi.fn(),
+    updatePointsPlan: vi.fn(),
+    deletePointsPlan: vi.fn(),
     ...overrides,
   };
 }

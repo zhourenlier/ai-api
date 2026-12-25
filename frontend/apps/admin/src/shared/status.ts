@@ -5,6 +5,7 @@
 import type {
   AdminStatus,
   MaintenanceStatus,
+  PlanStatus,
   ProductStatus,
   ProductUserStatus,
 } from '@project/api-client';
@@ -175,4 +176,29 @@ export function productUserStatusTagType(status: number): StatusTagType {
     default:
       return 'info';
   }
+}
+
+/** 套餐上下架状态编码常量（0=禁用，1=启用）。 */
+export const PLAN_STATUS = {
+  DISABLED: 0,
+  ENABLED: 1,
+} as const;
+
+/** 套餐状态筛选与表单选项。 */
+export const PLAN_STATUS_OPTIONS: ReadonlyArray<{
+  label: string;
+  value: PlanStatus;
+}> = [
+  { label: '启用', value: PLAN_STATUS.ENABLED },
+  { label: '禁用', value: PLAN_STATUS.DISABLED },
+];
+
+/** 格式化套餐状态中文名称。 */
+export function formatPlanStatus(status: number): string {
+  return status === PLAN_STATUS.ENABLED ? '启用' : '禁用';
+}
+
+/** 返回套餐状态对应的 Element Plus Tag 样式类型。 */
+export function planStatusTagType(status: number): StatusTagType {
+  return status === PLAN_STATUS.ENABLED ? 'success' : 'info';
 }

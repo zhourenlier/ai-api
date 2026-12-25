@@ -14,6 +14,8 @@ import (
 // Tx is a transactional client that is created by calling Client.Tx().
 type Tx struct {
 	config
+	// Plan is the client for interacting with the Plan builders.
+	Plan *PlanClient
 	// ProcessedMessage is the client for interacting with the ProcessedMessage builders.
 	ProcessedMessage *ProcessedMessageClient
 	// Setting is the client for interacting with the Setting builders.
@@ -163,6 +165,7 @@ func (tx *Tx) Client() *Client {
 }
 
 func (tx *Tx) init() {
+	tx.Plan = NewPlanClient(tx.config)
 	tx.ProcessedMessage = NewProcessedMessageClient(tx.config)
 	tx.Setting = NewSettingClient(tx.config)
 	tx.Source = NewSourceClient(tx.config)
@@ -181,7 +184,7 @@ func (tx *Tx) init() {
 // of them in order to commit or rollback the transaction.
 //
 // If a closed transaction is embedded in one of the generated entities, and the entity
-// applies a query, for example: ProcessedMessage.QueryXXX(), the query will be executed
+// applies a query, for example: Plan.QueryXXX(), the query will be executed
 // through the driver which created this transaction.
 //
 // Note that txDriver is not goroutine safe.

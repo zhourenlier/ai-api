@@ -1,0 +1,242 @@
+package product
+
+import (
+	"context"
+	stdsql "database/sql"
+	"fmt"
+	"regexp"
+	"strconv"
+	"time"
+)
+
+const (
+	// DefaultPartitionAheadMonths 表示默认提前预建未来月度分区的月数（当月 + 未来 3 个月）。
+	DefaultPartitionAheadMonths = 3
+	// TableSourceEventLogs 为产品子库设备事件明细分区父表名。
+	TableSourceEventLogs = "source_event_logs"
+	// TableUserOperationLogs 为产品子库用户操作日志分区父表名。
+	TableUserOperationLogs = "user_operation_logs"
+)
+
+// ManagedMonthlyPartitionTables 列出所有由产品子库自动维护按月范围分区的日志表白名单。
+var ManagedMonthlyPartitionTables = []string{
+	TableSourceEventLogs,
+	TableUserOperationLogs,
+}
+
+var (
+	allowedPartitionTables = map[string]struct{}{
+		TableSourceEventLogs:   {},
+		TableUserOperationLogs: {},
+	}
+	monthlyPartitionNamePattern = regexp.MustCompile(`^([a-z_]+)_(\d{4})_(\d{2})$`)
+)
+
+// PartitionMonthWindow 描述单个月度子分区的表名与左闭右开时间范围。
+type PartitionMonthWindow struct {
+	ParentTable   string
+	PartitionName string
+	StartAt       time.Time
+	EndAt         time.Time
+}
+
+// BuildMonthlyPartitionWindows 根据参考时间、业务时区与提前预建月数，生成当月及未来数月的分区窗口列表。
+func BuildMonthlyPartitionWindows(parentTable string, loc *time.Location, now time.Time, aheadMonths int) ([]PartitionMonthWindow, error) {
+	if err := validatePartitionParentTable(parentTable); err != nil {
+		return nil, err
+	}
+	loc = normalizePartitionLocation(loc)
+	if aheadMonths < 0 {
+		aheadMonths = DefaultPartitionAheadMonths
+	}
+	base := now.In(loc)
+	monthStart := time.Date(base.Year(), base.Month(), 1, 0, 0, 0, 0, loc)
+	windows := make([]PartitionMonthWindow, 0, aheadMonths+1)
+	for offset := 0; offset <= aheadMonths; offset++ {
+		start := monthStart.AddDate(0, offset, 0)
+		end := start.AddDate(0, 1, 0)
+		windows = append(windows, PartitionMonthWindow{
+			ParentTable:   parentTable,
+			PartitionName: fmt.Sprintf("%s_%04d_%02d", parentTable, start.Year(), int(start.Month())),
+			StartAt:       start,
+			EndAt:         end,
+		})
+	}
+	return windows, nil
+}
+
+// ParseMonthlyPartitionEnd 解析按月命名子分区的结束边界时间（次月 1 日 00:00:00）；不匹配父表命名规范时返回 false。
+func ParseMonthlyPartitionEnd(parentTable, partitionName string, loc *time.Location) (time.Time, bool) {
+	matches := monthlyPartitionNamePattern.FindStringSubmatch(partitionName)
+	if len(matches) != 4 || matches[1] != parentTable {
+		return time.Time{}, false
+	}
+	year, err := strconv.Atoi(matches[2])
+	if err != nil {
+		return time.Time{}, false
+	}
+	month, err := strconv.Atoi(matches[3])
+	if err != nil || month < 1 || month > 12 {
+		return time.Time{}, false
+	}
+	loc = normalizePartitionLocation(loc)
+	return time.Date(year, time.Month(month), 1, 0, 0, 0, 0, loc).AddDate(0, 1, 0), true
+}
+
+// EnsureLogPartitions 幂等为产品子库全部托管日志分区表创建 DEFAULT 兜底分区及当月与未来数月的按月子分区，返回本次新建分区数。
+func EnsureLogPartitions(ctx context.Context, db *stdsql.DB, loc *time.Location, now time.Time, aheadMonths int) (int64, error) {
+	if db == nil {
+		return 0, fmt.Errorf("product sql db is unavailable")
+	}
+	var created int64
+	for _, parentTable := range ManagedMonthlyPartitionTables {
+		count, err := EnsureTableMonthlyPartitions(ctx, db, parentTable, loc, now, aheadMonths)
+		if err != nil {
+			return created, err
+		}
+		created += count
+	}
+	return created, nil
+}
+
+// EnsureTableMonthlyPartitions 幂等为单张托管日志分区父表确保 DEFAULT 兜底分区及当月与未来数月子分区存在。
+func EnsureTableMonthlyPartitions(ctx context.Context, db *stdsql.DB, parentTable string, loc *time.Location, now time.Time, aheadMonths int) (int64, error) {
+	if db == nil {
+		return 0, fmt.Errorf("product sql db is unavailable")
+	}
+	windows, err := BuildMonthlyPartitionWindows(parentTable, loc, now, aheadMonths)
+	if err != nil {
+		return 0, err
+	}
+	existing, err := listChildPartitions(ctx, db, parentTable)
+	if err != nil {
+		return 0, err
+	}
+	var created int64
+	defaultName := parentTable + "_default"
+	if _, ok := existing[defaultName]; !ok {
+		ddl := fmt.Sprintf(`CREATE TABLE IF NOT EXISTS "%s" PARTITION OF "%s" DEFAULT`, defaultName, parentTable)
+		if _, err := db.ExecContext(ctx, ddl); err != nil {
+			return created, fmt.Errorf("create default partition %s: %w", defaultName, err)
+		}
+		created++
+	}
+	for _, win := range windows {
+		if _, ok := existing[win.PartitionName]; ok {
+			continue
+		}
+		ddl := fmt.Sprintf(
+			`CREATE TABLE IF NOT EXISTS "%s" PARTITION OF "%s" FOR VALUES FROM ('%s') TO ('%s')`,
+			win.PartitionName,
+			win.ParentTable,
+			win.StartAt.UTC().Format(time.RFC3339),
+			win.EndAt.UTC().Format(time.RFC3339),
+		)
+		if _, err := db.ExecContext(ctx, ddl); err != nil {
+			return created, fmt.Errorf("create monthly partition %s: %w", win.PartitionName, err)
+		}
+		created++
+	}
+	return created, nil
+}
+
+// DropExpiredMonthlyPartitions 安全卸载并删除结束时间不晚于 cutoffTime 的整月历史分区，返回已删除的分区表名列表。
+func DropExpiredMonthlyPartitions(ctx context.Context, db *stdsql.DB, parentTable string, loc *time.Location, cutoffTime time.Time) ([]string, error) {
+	if db == nil {
+		return nil, fmt.Errorf("product sql db is unavailable")
+	}
+	if err := validatePartitionParentTable(parentTable); err != nil {
+		return nil, err
+	}
+	loc = normalizePartitionLocation(loc)
+	cutoff := cutoffTime.In(loc)
+
+	existing, err := listChildPartitions(ctx, db, parentTable)
+	if err != nil {
+		return nil, err
+	}
+	var dropped []string
+	for partName := range existing {
+		partEnd, ok := ParseMonthlyPartitionEnd(parentTable, partName, loc)
+		if !ok || partEnd.After(cutoff) {
+			continue
+		}
+		if err := detachPartitionWithTimeout(ctx, db, parentTable, partName); err != nil {
+			return dropped, fmt.Errorf("detach expired partition %s: %w", partName, err)
+		}
+		dropSQL := fmt.Sprintf(`DROP TABLE IF EXISTS "%s"`, partName)
+		if _, err := db.ExecContext(ctx, dropSQL); err != nil {
+			return dropped, fmt.Errorf("drop expired partition %s: %w", partName, err)
+		}
+		dropped = append(dropped, partName)
+	}
+	return dropped, nil
+}
+
+// detachPartitionWithTimeout 在短事务与 3 秒锁超时保护下安全卸载过期分区（兼容存在 DEFAULT 兜底分区的 PostgreSQL 父表）。
+func detachPartitionWithTimeout(ctx context.Context, db *stdsql.DB, parentTable, partName string) error {
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.ExecContext(ctx, `SET LOCAL lock_timeout = '3s'`); err != nil {
+		return err
+	}
+	detachSQL := fmt.Sprintf(`ALTER TABLE "%s" DETACH PARTITION "%s"`, parentTable, partName)
+	if _, err := tx.ExecContext(ctx, detachSQL); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// listChildPartitions 查询当前 Schema 下挂接在指定父表上的全部子分区表名集合。
+func listChildPartitions(ctx context.Context, db *stdsql.DB, parentTable string) (map[string]struct{}, error) {
+	rows, err := db.QueryContext(
+		ctx,
+		`SELECT child.relname
+		 FROM pg_inherits
+		 JOIN pg_class parent ON pg_inherits.inhparent = parent.oid
+		 JOIN pg_class child ON pg_inherits.inhrelid = child.oid
+		 JOIN pg_namespace ns ON parent.relnamespace = ns.oid
+		 WHERE ns.nspname = current_schema()
+		   AND parent.relname = $1`,
+		parentTable,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("list child partitions for %s: %w", parentTable, err)
+	}
+	defer func() { _ = rows.Close() }()
+
+	result := make(map[string]struct{})
+	for rows.Next() {
+		var name string
+		if scanErr := rows.Scan(&name); scanErr != nil {
+			return nil, fmt.Errorf("scan child partition for %s: %w", parentTable, scanErr)
+		}
+		result[name] = struct{}{}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate child partitions for %s: %w", parentTable, err)
+	}
+	return result, nil
+}
+
+// validatePartitionParentTable 校验父表名处于托管白名单内，杜绝动态 DDL 注入风险。
+func validatePartitionParentTable(parentTable string) error {
+	if _, ok := allowedPartitionTables[parentTable]; !ok {
+		return fmt.Errorf("unsupported partitioned table: %q", parentTable)
+	}
+	return nil
+}
+
+// normalizePartitionLocation 返回分区计算使用的时区对象，缺省回退至 Asia/Shanghai（严禁依赖系统默认本地时区）。
+func normalizePartitionLocation(loc *time.Location) *time.Location {
+	if loc != nil {
+		return loc
+	}
+	if shanghai, err := time.LoadLocation("Asia/Shanghai"); err == nil && shanghai != nil {
+		return shanghai
+	}
+	return time.FixedZone("Asia/Shanghai", 8*3600)
+}

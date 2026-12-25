@@ -79,6 +79,11 @@ func (d *ProductData) SourceDailyStats() *SourceDailyStatProvider {
 	return &SourceDailyStatProvider{client: d.client, sqlDB: d.sqlDB}
 }
 
+// Plans 返回当前产品子库 plans 多类型套餐表级 Provider。
+func (d *ProductData) Plans() *PlanProvider {
+	return &PlanProvider{client: d.client}
+}
+
 // WithTx 在当前产品子库的单一事务内执行多步读写操作，回调失败自动回滚。
 func (d *ProductData) WithTx(ctx context.Context, fn func(*ProductData) error) error {
 	tx, err := d.client.Tx(ctx)

@@ -34,12 +34,16 @@ export type { CaptchaModule } from './modules/captcha';
 export type { UserModule } from './modules/user';
 export type { StorageModule } from './modules/storage';
 export type { EventModule } from './modules/event';
+export type { PlanModule } from './modules/plan';
 export type { SystemModule } from './modules/system';
 export {
   USER_STATUS,
   DEVICE_OS,
   SOURCE_EVENT,
   SOURCE_EVENT_OPTIONS,
+  PLAN_TYPE,
+  PLAN_TYPE_LABELS,
+  PLAN_DURATION_UNIT,
   formatDeviceOs,
 } from './enums';
 export type {
@@ -91,6 +95,13 @@ export type {
   UserOAuthBindingListData,
   StorageUploadSignInput,
   StorageUploadSignData,
+  PlanType,
+  PlanDurationUnit,
+  ClientPlanPaymentConfig,
+  MembershipPlanInfo,
+  PointsPlanInfo,
+  ClientPlan,
+  ClientPlanListData,
   MaintenanceBannerInfo,
   MaintenanceBannerContext,
   ResponseMeta,

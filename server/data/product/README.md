@@ -8,6 +8,7 @@
 
 - `data.go`：单产品库 `ProductData`、`ProductSchemaVersion` 与事务封装 `WithTx`。
 - `user.go`：产品子库 `users` 表级 Provider。
+- `plan.go`：产品子库 `plans` 多类型套餐表级 Provider（软删除、JSONB 二级索引筛选与 C 端上架查询）。
 - `processed_message.go`：产品子库 `processed_messages` 幂等表级 Provider。
 - `manager.go`：`ProductDBManager` 多库连接池懒加载、复用、`singleflight` 防击穿、LRU 淘汰与主动驱逐。
 - `provisioner.go`：受控建库（`pg_database` 检查 + `CREATE DATABASE "<db>" ENCODING 'UTF8'`）与公共表结构迁移，含防误改建空库保护与 PostgreSQL 会话级咨询锁（`pg_try_advisory_lock`）。
@@ -15,18 +16,14 @@
 
 ## 更新产品子库数据结构操作指引
 
-1. 在 `ent/schema/` 下新增或修改表定义（新增列建议带默认值或可空，保证向后兼容）。
-2. 重新生成产品子库 Ent 代码并递增 `data.go` 中的 `ProductSchemaVersion`：
-   ```bash
-   task ent:generate:product
-   # 或 go -C server generate ./data/product/ent
-   ```
+1. 在 `ent/schema/` 下新增或修改表定义并执行 `go -C server generate ./data/product/ent` 重新生成 CRUD 代码。
+2. 在 `server/migrations/product/` 新增 Atlas 版本化 SQL 迁移文件，运行 `atlas migrate hash --dir file://migrations/product` 刷新 `atlas.sum`，并同步递增 `server/model/product.go` 中的 `ProductSchemaVersion`。
 3. 先灰度迁移单个产品子库，再全量升级全部已就绪产品子库：
    ```bash
    go -C server run ./cmd/migrate --config deploy/configs/config.yaml --scope=products --product=test
    go -C server run ./cmd/migrate --config deploy/configs/config.yaml --scope=products
    ```
-   > Ent `Schema.Create` 仅执行安全增量变更（建表、加列、加索引）；删列、改类型等破坏性变更须经评审后采用兼容过渡方案或受控 SQL 执行。
+   > 生产表结构变更全部收口至 `server/migrations/product/` 版本化 SQL，由 `atlasmigrate` 受控执行。
 
 ## 依赖边界与禁止事项
 

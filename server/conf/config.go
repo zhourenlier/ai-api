@@ -173,8 +173,20 @@ func (t AuditLogPurgeTask) IsEnabled() bool {
 	return t.Enabled == nil || *t.Enabled
 }
 
-// HousekeepingTasks 聚合公共清理服务下全部可独立启停的清理任务配置。
+// LogPartitionTask 描述产品子库按月日志分区预建任务的独立开关与提前预建月数配置。
+type LogPartitionTask struct {
+	Enabled     *bool `yaml:"enabled" mapstructure:"enabled"`
+	AheadMonths int   `yaml:"ahead_months" mapstructure:"ahead_months"`
+}
+
+// IsEnabled 返回日志分区预建任务是否开启，未显式配置时默认为开启。
+func (t LogPartitionTask) IsEnabled() bool {
+	return t.Enabled == nil || *t.Enabled
+}
+
+// HousekeepingTasks 聚合公共清理服务下全部可独立启停的清理与分区维护任务配置。
 type HousekeepingTasks struct {
+	LogPartitions   LogPartitionTask       `yaml:"log_partitions" mapstructure:"log_partitions"`
 	OutboxSent      HousekeepingTaskToggle `yaml:"outbox_sent" mapstructure:"outbox_sent"`
 	SourceAnalytics HousekeepingTaskToggle `yaml:"source_analytics" mapstructure:"source_analytics"`
 	AdminAuditLogs  AuditLogPurgeTask      `yaml:"admin_audit_logs" mapstructure:"admin_audit_logs"`

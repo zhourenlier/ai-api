@@ -82,3 +82,12 @@ type SourceService interface {
 	ListDailyStats(context.Context, int, model.SourceDailyStatFilter) ([]model.SourceDailyStat, error)
 	ListEventLogs(context.Context, int, model.SourceEventLogFilter) (model.SourceEventLogCursorPage, error)
 }
+
+// PlanService 定义管理端按产品 ID 与套餐类型管理会员套餐和积分套餐（含软删除）的窄接口。
+type PlanService interface {
+	ListByType(context.Context, int, int, model.PlanListFilter, model.Page) ([]model.Plan, int, error)
+	GetByIDAndType(context.Context, int, int, int) (model.Plan, error)
+	Create(context.Context, int, model.PlanCreateInput) (model.Plan, error)
+	Update(context.Context, int, int, int, model.PlanUpdateInput) (model.Plan, error)
+	Delete(context.Context, int, int, int) error
+}

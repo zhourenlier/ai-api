@@ -117,7 +117,24 @@ func wireApp() (*app.HTTPApplication, func(), error) {
 	}
 	oAuthAppUsecase := biz.NewOAuthAppUsecase(oAuthAppRepository, registry, cache)
 	oAuthAppServer := v1.NewOAuthAppServer(oAuthAppUsecase)
-	servers := v1.NewServers(authServer, adminServer, adminGroupServer, permissionServer, auditLogServer, productServer, maintenanceNoticeServer, productUserServer, productSettingServer, sourceServer, cryptoServer, oAuthAppServer)
+	planRepository := repository.NewPlanRepository(productDBManager)
+	planUsecase := biz.NewPlanUsecase(planRepository, cache, logger)
+	planServer := v1.NewPlanServer(planUsecase)
+	servers := &v1.Servers{
+		Auth:              authServer,
+		Admin:             adminServer,
+		AdminGroup:        adminGroupServer,
+		Permission:        permissionServer,
+		AuditLog:          auditLogServer,
+		Product:           productServer,
+		MaintenanceNotice: maintenanceNoticeServer,
+		ProductUser:       productUserServer,
+		ProductSetting:    productSettingServer,
+		Source:            sourceServer,
+		Crypto:            cryptoServer,
+		OAuthApp:          oAuthAppServer,
+		Plan:              planServer,
+	}
 	authMiddleware := server.NewAuthMiddleware(authUsecase, auditLogUsecase, logger)
 	engine := server.New(configs, health, middleware, servers, authMiddleware, productResolverMiddleware)
 	httpApplication, cleanup5, err := app.NewHTTPApplication(configs, engine, logger)

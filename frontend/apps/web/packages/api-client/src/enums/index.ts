@@ -1,7 +1,7 @@
 /**
  * 模块说明：Web 客户端 SDK 公共业务枚举与中文展示映射，与后端 server/model 共享枚举保持一致。
  */
-import type { DeviceOsType, SourceEventType } from '../types';
+import type { DeviceOsType, PlanDurationUnit, PlanType, SourceEventType } from '../types';
 
 /** 产品用户账号状态编码（0=停用，1=正常，2=已注销）。 */
 export const USER_STATUS = {
@@ -48,6 +48,26 @@ export const SOURCE_EVENT_OPTIONS: ReadonlyArray<{ label: string; value: SourceE
   { label: '9 - 购买支付 (buy)', value: 9 },
   { label: '10 - 卸载 (uninstall)', value: 10 },
 ];
+
+/** 套餐类型编码（1=会员套餐，2=积分套餐）。 */
+export const PLAN_TYPE: Readonly<{ MEMBERSHIP: PlanType; POINTS: PlanType }> = {
+  MEMBERSHIP: 1,
+  POINTS: 2,
+};
+
+/** 套餐类型中文标签映射。 */
+export const PLAN_TYPE_LABELS: Readonly<Record<PlanType, string>> = {
+  1: '会员套餐',
+  2: '积分套餐',
+};
+
+/** 会员套餐授权时长单位编码。 */
+export const PLAN_DURATION_UNIT: Readonly<Record<string, PlanDurationUnit>> = {
+  DAY: 'day',
+  MONTH: 'month',
+  YEAR: 'year',
+  LIFETIME: 'lifetime',
+};
 
 /** 格式化操作系统枚举中文名称。 */
 export function formatDeviceOs(os: DeviceOsType | number): string {

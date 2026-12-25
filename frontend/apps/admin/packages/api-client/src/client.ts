@@ -4,6 +4,7 @@
 import { createAdminAnalyticsModule } from './modules/analytics';
 import { createAdminCryptoModule } from './modules/crypto';
 import { createAdminOAuthModule } from './modules/oauth';
+import { createAdminPlanModule } from './modules/plan';
 import { createAdminProductModule } from './modules/product';
 import { createAdminProductUserModule } from './modules/product-user';
 import { createAdminSystemModule } from './modules/system';
@@ -20,5 +21,6 @@ export function createAdminClient(options: CreateAdminClientOptions): AdminClien
     ...createAdminAnalyticsModule(request),
     ...createAdminCryptoModule(request),
     ...createAdminOAuthModule(request),
+    ...createAdminPlanModule(request),
   };
 }

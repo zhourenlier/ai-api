@@ -69,6 +69,16 @@ function clientMock(overrides: Partial<AdminClient> = {}): AdminClient {
     deleteOAuthApp: vi.fn(),
     getProductOAuthSetting: vi.fn(),
     updateProductOAuthSetting: vi.fn(),
+    listMembershipPlans: vi.fn(),
+    getMembershipPlan: vi.fn(),
+    createMembershipPlan: vi.fn(),
+    updateMembershipPlan: vi.fn(),
+    deleteMembershipPlan: vi.fn(),
+    listPointsPlans: vi.fn(),
+    getPointsPlan: vi.fn(),
+    createPointsPlan: vi.fn(),
+    updatePointsPlan: vi.fn(),
+    deletePointsPlan: vi.fn(),
     ...overrides,
   };
 }

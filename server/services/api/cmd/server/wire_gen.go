@@ -108,7 +108,21 @@ func wireApp() (*app.HTTPApplication, func(), error) {
 	cryptoServer := v1.NewCryptoServer(configs, cipher)
 	storageUsecase := biz.NewStorageUsecase(configs, storageStorage)
 	storageServer := v1.NewStorageServer(storageUsecase)
-	servers := v1.NewServers(authConfigServer, captchaServer, smsServer, emailServer, userServer, oAuthServer, eventServer, cryptoServer, storageServer)
+	planRepository := repository.NewPlanRepository(productDBManager)
+	planUsecase := biz.NewPlanUsecase(planRepository, cache)
+	planServer := v1.NewPlanServer(planUsecase)
+	servers := &v1.Servers{
+		AuthConfig: authConfigServer,
+		Captcha:    captchaServer,
+		Sms:        smsServer,
+		Email:      emailServer,
+		User:       userServer,
+		OAuth:      oAuthServer,
+		Event:      eventServer,
+		Crypto:     cryptoServer,
+		Storage:    storageServer,
+		Plan:       planServer,
+	}
 	productResolverMiddleware := common.NewCachedProductResolver(masterLookupAdapter, cache)
 	productMaintenanceMiddleware := common.NewCachedProductMaintenance(masterLookupAdapter, cache)
 	internalauthVerifier := provideInternalVerifier(configs)

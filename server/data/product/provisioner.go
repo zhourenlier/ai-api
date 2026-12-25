@@ -15,6 +15,7 @@ import (
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"project.com/conf"
 	"project.com/data/product/ent"
+	"project.com/pkg/atlasmigrate"
 )
 
 var (
@@ -133,24 +134,21 @@ func (p *Provisioner) Provision(ctx context.Context, productKey, dbName string, 
 	if err != nil {
 		return "", err
 	}
+	if _, err := atlasmigrate.ApplyProduct(opCtx, targetDSN); err != nil {
+		return "", fmt.Errorf("atlas migrate product schema %q: %w", dbName, err)
+	}
 	targetDB, err := stdsql.Open("pgx", targetDSN)
 	if err != nil {
-		return "", fmt.Errorf("open product schema migration driver (%s): %w", conf.SanitizeDSN(targetDSN), err)
+		return "", fmt.Errorf("open product post-migration driver (%s): %w", conf.SanitizeDSN(targetDSN), err)
 	}
-	if err := preMigrateProductSchema(opCtx, targetDB); err != nil {
+	if _, err := EnsureLogPartitions(opCtx, targetDB, nil, time.Now(), DefaultPartitionAheadMonths); err != nil {
 		_ = targetDB.Close()
-		return "", fmt.Errorf("pre-migrate product schema %q: %w", dbName, err)
+		return "", fmt.Errorf("ensure product log partitions %q: %w", dbName, err)
 	}
 	driver := entsql.OpenDB(dialect.Postgres, targetDB)
 	defer func() { _ = driver.Close() }()
 
 	client := ent.NewClient(ent.Driver(driver))
-	if err := client.Schema.Create(opCtx); err != nil {
-		return "", fmt.Errorf("migrate product schema %q: %w", dbName, err)
-	}
-	if err := postMigrateUserOAuthLegacyColumns(opCtx, targetDB); err != nil {
-		return "", fmt.Errorf("post-migrate legacy oauth columns %q: %w", dbName, err)
-	}
 	if err := ensureDefaultOnClient(opCtx, client); err != nil {
 		return "", fmt.Errorf("seed default source %q: %w", dbName, err)
 	}

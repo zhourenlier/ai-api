@@ -3,11 +3,13 @@ import type { RouteMeta, RouteComponent } from 'vue-router';
 import {
   Bell,
   Box,
+  Coin,
   DataAnalysis,
   Document,
   Grid,
   Lock,
   Connection,
+  Medal,
   Promotion,
   Setting,
   Tickets,
@@ -24,6 +26,8 @@ export type AdminRouteKey =
   | 'productOAuthSettings'
   | 'sources'
   | 'sourceAnalytics'
+  | 'membershipPlans'
+  | 'pointsPlans'
   | 'admins'
   | 'groups'
   | 'oauthApps'
@@ -39,7 +43,7 @@ export interface AdminRouteManifestEntry {
   path: string;
   title: string;
   component: () => Promise<{ default: RouteComponent }>;
-  menu?: { group: '产品' | '审计' | '系统'; icon: Component };
+  menu?: { group: '产品' | '套餐' | '审计' | '系统'; icon: Component };
   meta?: Pick<RouteMeta, 'public' | 'requiresAuth' | 'requiredPermissions'>;
 }
 
@@ -114,6 +118,24 @@ export const ADMIN_ROUTE_MANIFEST: Record<AdminRouteKey, AdminRouteManifestEntry
     path: '/source-analytics',
     title: '事件统计',
     meta: { requiresAuth: true, requiredPermissions: ['product.analytics.read'] },
+  },
+  membershipPlans: {
+    key: 'membershipPlans',
+    component: () => import('../modules/plan/MembershipPlansPage.vue'),
+    menu: { group: '套餐', icon: Medal },
+    name: 'membershipPlans',
+    path: '/plans/membership',
+    title: '会员套餐',
+    meta: { requiresAuth: true, requiredPermissions: ['product.plan.membership.read'] },
+  },
+  pointsPlans: {
+    key: 'pointsPlans',
+    component: () => import('../modules/plan/PointsPlansPage.vue'),
+    menu: { group: '套餐', icon: Coin },
+    name: 'pointsPlans',
+    path: '/plans/points',
+    title: '积分套餐',
+    meta: { requiresAuth: true, requiredPermissions: ['product.plan.points.read'] },
   },
   admins: {
     key: 'admins',

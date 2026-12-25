@@ -75,6 +75,7 @@ func wireApp() (*app.HTTPApplication, func(), error) {
 		wire.Bind(new(v1.OAuthService), new(*biz.OAuthUsecase)),
 		wire.Bind(new(v1.EventService), new(*biz.EventUsecase)),
 		wire.Bind(new(v1.StorageService), new(*biz.StorageUsecase)),
+		wire.Bind(new(v1.PlanService), new(*biz.PlanUsecase)),
 		appserver.ProviderSet,
 		app.NewHTTPApplication,
 	))

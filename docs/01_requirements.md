@@ -47,3 +47,11 @@
 - **手机号验证码登录 + 独立 `sms` 队列**：统一幂等 `/api/v1/sms/send` 经独立 `{prefix}.sms.worker` 队列异步消费下发（预留 `pkg/sms.Sender` 网关接口，默认日志输出验证码），`/api/v1/users/login/phone` 支持未注册手机号自动建号直登。
 - **发短信前置滑动拼图人机验证**：基于 `go-captcha/v2` 与 `go-captcha-vue` 实现单次原子挑战坐标核验与一次性 `captchaTicket` 票据拦截，合法 `sysKey` 内部调用自动豁免。
 - **多平台全终端第三方登录**：主库建立「开放平台主体 `oauth_subjects`（全平台可选） → 全局应用账号池 `oauth_apps`（骨架列 + AES-256-GCM 加密 `config jsonb`） → 产品级多应用选用 `product_oauth_apps`（支持单产品关联多个微信公众号/多个微信小程序并设默认主应用）」；产品子库以 `user_oauth_bindings` 替代 `users` 旧冗余列，实现微信（PC 扫码 + 公众号 H5 + 微信小程序）、QQ（含 `100048` 降级）、抖音、快手接入，支持同主体 `UnionID` 自动互通、各端独立保留 `open_id`、首次无 `UnionID` 后续静默回填、绑定冲突拦截及解绑防死号安全锁。
+
+## PRODUCT-PLAN-001 产品子系统套餐中心（会员套餐 & 积分套餐）
+
+完整规格真源持久化于 [docs/features/product-plans.md](file:///e:/wwwroot/zhourenlier/new/docs/features/product-plans.md)：
+
+- **产品子库单表多态与二级索引**：在产品子库新增 `plans` 表，统一承载会员套餐（`plan_type=1`）与积分套餐（`plan_type=2`），金额以整数分存储，支持软删除（`deleted_at`）、支付公共扩展（`payment_config JSONB`，在 `ios_product_id` 建部分唯一二级索引，在 `wechat_mch_id`/`alipay_mch_id` 建部分二级索引）、按类型强校验的 `plan_info JSONB` 以及 `params JSONB` 自定义扩展。
+- **管理后台分类型独立菜单**：Admin 新增 `'套餐'` 侧栏分组，拆分为「会员套餐」与「积分套餐」独立菜单及独立权限码，提供分页筛选、新建、编辑、启停与软删除，并同步清理 Redis 缓存。
+- **客户端只读查询与脱敏缓存**：API 服务开放 `GET /api/v1/plans?type=1|2` 与 `GET /api/v1/plans/:id`，仅返回启用且未软删除的套餐，自动脱敏隐藏后端收单商户号与后台备注，经 `pkg/redisx` 防穿透缓存加速并在异常时自动回源产品子库。

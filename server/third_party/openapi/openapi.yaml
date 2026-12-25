@@ -928,6 +928,234 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/InternalError' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /admin/v1/membership-plans:
+    get:
+      tags: [Plans]
+      operationId: listAdminMembershipPlans
+      summary: 当前所选产品的会员套餐分页列表（过滤已软删除记录）
+      x-permission: product.plan.membership.read
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - { name: keyword, in: query, schema: { type: string } }
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/PlanStatus' } }
+        - { name: wechatMchId, in: query, schema: { type: string } }
+        - { name: alipayMchId, in: query, schema: { type: string } }
+        - { name: iosProductId, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: 会员套餐分页列表
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminMembershipPlanListEnvelope' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+    post:
+      tags: [Plans]
+      operationId: createAdminMembershipPlan
+      summary: 在当前所选产品中创建会员套餐
+      x-permission: product.plan.membership.create
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminMembershipPlanCreateRequest' }
+      responses:
+        '201':
+          description: 创建会员套餐成功
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminMembershipPlanEnvelope' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /admin/v1/membership-plans/{id}:
+    parameters:
+      - { $ref: '#/components/parameters/ProductKeyHeader' }
+      - { $ref: '#/components/parameters/ResourceID' }
+    get:
+      tags: [Plans]
+      operationId: getAdminMembershipPlan
+      summary: 获取当前所选产品中的单条未软删除会员套餐详情
+      x-permission: product.plan.membership.read
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: 会员套餐详情
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminMembershipPlanEnvelope' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+    patch:
+      tags: [Plans]
+      operationId: updateAdminMembershipPlan
+      summary: 修改当前所选产品中的会员套餐（支持启停切换）
+      x-permission: product.plan.membership.update
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminMembershipPlanUpdateRequest' }
+      responses:
+        '200':
+          description: 更新会员套餐成功
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminMembershipPlanEnvelope' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+    delete:
+      tags: [Plans]
+      operationId: deleteAdminMembershipPlan
+      summary: 软删除当前所选产品中的会员套餐
+      x-permission: product.plan.membership.delete
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/Empty' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /admin/v1/points-plans:
+    get:
+      tags: [Plans]
+      operationId: listAdminPointsPlans
+      summary: 当前所选产品的积分套餐分页列表（过滤已软删除记录）
+      x-permission: product.plan.points.read
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - { name: keyword, in: query, schema: { type: string } }
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/PlanStatus' } }
+        - { name: wechatMchId, in: query, schema: { type: string } }
+        - { name: alipayMchId, in: query, schema: { type: string } }
+        - { name: iosProductId, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: 积分套餐分页列表
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminPointsPlanListEnvelope' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+    post:
+      tags: [Plans]
+      operationId: createAdminPointsPlan
+      summary: 在当前所选产品中创建积分套餐
+      x-permission: product.plan.points.create
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminPointsPlanCreateRequest' }
+      responses:
+        '201':
+          description: 创建积分套餐成功
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminPointsPlanEnvelope' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /admin/v1/points-plans/{id}:
+    parameters:
+      - { $ref: '#/components/parameters/ProductKeyHeader' }
+      - { $ref: '#/components/parameters/ResourceID' }
+    get:
+      tags: [Plans]
+      operationId: getAdminPointsPlan
+      summary: 获取当前所选产品中的单条未软删除积分套餐详情
+      x-permission: product.plan.points.read
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: 积分套餐详情
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminPointsPlanEnvelope' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+    patch:
+      tags: [Plans]
+      operationId: updateAdminPointsPlan
+      summary: 修改当前所选产品中的积分套餐（支持启停切换）
+      x-permission: product.plan.points.update
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminPointsPlanUpdateRequest' }
+      responses:
+        '200':
+          description: 更新积分套餐成功
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminPointsPlanEnvelope' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+    delete:
+      tags: [Plans]
+      operationId: deleteAdminPointsPlan
+      summary: 软删除当前所选产品中的积分套餐
+      x-permission: product.plan.points.delete
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/Empty' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
   /admin/v1/sources:
     get:
       tags: [Sources]
@@ -1563,6 +1791,52 @@ paths:
         '200': { $ref: '#/components/responses/PublicUser' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /api/v1/plans:
+    get:
+      tags: [Plans]
+      operationId: listClientPlans
+      summary: 客户端按套餐类型获取当前产品的已启用套餐列表（脱敏隐藏后端收单商户与内部备注）
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+        - { $ref: '#/components/parameters/DeviceCodeHeader' }
+        - { $ref: '#/components/parameters/DeviceOsHeader' }
+        - name: type
+          in: query
+          required: true
+          description: 套餐类型（1=会员套餐, 2=积分套餐）
+          schema: { $ref: '#/components/schemas/PlanType' }
+      responses:
+        '200':
+          description: 启用态套餐列表
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClientPlanListEnvelope' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /api/v1/plans/{id}:
+    parameters:
+      - { $ref: '#/components/parameters/ProductKeyHeader' }
+      - { $ref: '#/components/parameters/DeviceCodeHeader' }
+      - { $ref: '#/components/parameters/DeviceOsHeader' }
+      - { $ref: '#/components/parameters/ResourceID' }
+    get:
+      tags: [Plans]
+      operationId: getClientPlan
+      summary: 客户端获取当前产品的唯一启用态套餐详情（禁用或已软删除返回 404）
+      responses:
+        '200':
+          description: 唯一套餐详情
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClientPlanEnvelope' }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/InternalError' }
@@ -3065,3 +3339,255 @@ components:
       properties:
         email: { type: string, format: email, maxLength: 128 }
         code: { type: string, minLength: 4, maxLength: 8 }
+    PlanType:
+      type: integer
+      enum: [1, 2]
+      description: '套餐类型（1=会员套餐, 2=积分套餐）'
+    PlanStatus:
+      type: integer
+      enum: [0, 1]
+      description: '套餐状态（0=禁用, 1=启用）'
+    PlanDurationUnit:
+      type: string
+      enum: [day, month, year, lifetime]
+      description: '会员授权时长单位（day=天, month=月, year=年, lifetime=永久）'
+    AdminPlanPaymentConfig:
+      type: object
+      additionalProperties: false
+      properties:
+        wechatMchId: { type: string, maxLength: 64 }
+        alipayMchId: { type: string, maxLength: 64 }
+        iosProductId: { type: string, maxLength: 128 }
+        androidProductId: { type: string, maxLength: 128 }
+        autoRenew: { type: boolean }
+    ClientPlanPaymentConfig:
+      type: object
+      additionalProperties: false
+      properties:
+        iosProductId: { type: string }
+        androidProductId: { type: string }
+        autoRenew: { type: boolean }
+    MembershipPlanInfo:
+      type: object
+      additionalProperties: false
+      required: [durationUnit, durationValue, bonusPoints]
+      properties:
+        level: { type: integer, minimum: 1, default: 1 }
+        durationUnit: { $ref: '#/components/schemas/PlanDurationUnit' }
+        durationValue: { type: integer, minimum: 0 }
+        bonusPoints: { type: integer, format: int64, minimum: 0 }
+    PointsPlanInfo:
+      type: object
+      additionalProperties: false
+      required: [points, bonusPoints, expireDays]
+      properties:
+        points: { type: integer, format: int64, minimum: 1 }
+        bonusPoints: { type: integer, format: int64, minimum: 0 }
+        expireDays: { type: integer, minimum: 0 }
+    AdminMembershipPlan:
+      type: object
+      required: [id, planType, code, name, subtitle, badge, currency, priceCents, originalPriceCents, status, sortOrder, paymentConfig, planInfo, params, remark, createdAt, updatedAt]
+      properties:
+        id: { type: integer }
+        planType: { $ref: '#/components/schemas/PlanType' }
+        code: { type: string }
+        name: { type: string }
+        subtitle: { type: string }
+        badge: { type: string }
+        currency: { type: string }
+        priceCents: { type: integer, format: int64 }
+        originalPriceCents: { type: integer, format: int64 }
+        status: { $ref: '#/components/schemas/PlanStatus' }
+        sortOrder: { type: integer }
+        paymentConfig: { $ref: '#/components/schemas/AdminPlanPaymentConfig' }
+        planInfo: { $ref: '#/components/schemas/MembershipPlanInfo' }
+        params:
+          type: object
+          additionalProperties: true
+        remark: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    AdminMembershipPlanEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/AdminMembershipPlan' } }
+    AdminMembershipPlanListData:
+      type: object
+      required: [items, total, page, pageSize]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/AdminMembershipPlan' }
+        total: { type: integer }
+        page: { type: integer }
+        pageSize: { type: integer }
+    AdminMembershipPlanListEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/AdminMembershipPlanListData' } }
+    AdminMembershipPlanCreateRequest:
+      type: object
+      additionalProperties: false
+      required: [code, name, priceCents, planInfo]
+      properties:
+        code: { type: string, minLength: 2, maxLength: 64 }
+        name: { type: string, minLength: 1, maxLength: 100 }
+        subtitle: { type: string, maxLength: 255 }
+        badge: { type: string, maxLength: 32 }
+        currency: { type: string, minLength: 3, maxLength: 8 }
+        priceCents: { type: integer, format: int64, minimum: 0 }
+        originalPriceCents: { type: integer, format: int64, minimum: 0 }
+        status: { $ref: '#/components/schemas/PlanStatus' }
+        sortOrder: { type: integer }
+        paymentConfig: { $ref: '#/components/schemas/AdminPlanPaymentConfig' }
+        planInfo: { $ref: '#/components/schemas/MembershipPlanInfo' }
+        params:
+          type: object
+          additionalProperties: true
+        remark: { type: string, maxLength: 500 }
+    AdminMembershipPlanUpdateRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        code: { type: string, minLength: 2, maxLength: 64 }
+        name: { type: string, minLength: 1, maxLength: 100 }
+        subtitle: { type: string, maxLength: 255 }
+        badge: { type: string, maxLength: 32 }
+        currency: { type: string, minLength: 3, maxLength: 8 }
+        priceCents: { type: integer, format: int64, minimum: 0 }
+        originalPriceCents: { type: integer, format: int64, minimum: 0 }
+        status: { $ref: '#/components/schemas/PlanStatus' }
+        sortOrder: { type: integer }
+        paymentConfig: { $ref: '#/components/schemas/AdminPlanPaymentConfig' }
+        planInfo: { $ref: '#/components/schemas/MembershipPlanInfo' }
+        params:
+          type: object
+          additionalProperties: true
+        remark: { type: string, maxLength: 500 }
+    AdminPointsPlan:
+      type: object
+      required: [id, planType, code, name, subtitle, badge, currency, priceCents, originalPriceCents, status, sortOrder, paymentConfig, planInfo, params, remark, createdAt, updatedAt]
+      properties:
+        id: { type: integer }
+        planType: { $ref: '#/components/schemas/PlanType' }
+        code: { type: string }
+        name: { type: string }
+        subtitle: { type: string }
+        badge: { type: string }
+        currency: { type: string }
+        priceCents: { type: integer, format: int64 }
+        originalPriceCents: { type: integer, format: int64 }
+        status: { $ref: '#/components/schemas/PlanStatus' }
+        sortOrder: { type: integer }
+        paymentConfig: { $ref: '#/components/schemas/AdminPlanPaymentConfig' }
+        planInfo: { $ref: '#/components/schemas/PointsPlanInfo' }
+        params:
+          type: object
+          additionalProperties: true
+        remark: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    AdminPointsPlanEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/AdminPointsPlan' } }
+    AdminPointsPlanListData:
+      type: object
+      required: [items, total, page, pageSize]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/AdminPointsPlan' }
+        total: { type: integer }
+        page: { type: integer }
+        pageSize: { type: integer }
+    AdminPointsPlanListEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/AdminPointsPlanListData' } }
+    AdminPointsPlanCreateRequest:
+      type: object
+      additionalProperties: false
+      required: [code, name, priceCents, planInfo]
+      properties:
+        code: { type: string, minLength: 2, maxLength: 64 }
+        name: { type: string, minLength: 1, maxLength: 100 }
+        subtitle: { type: string, maxLength: 255 }
+        badge: { type: string, maxLength: 32 }
+        currency: { type: string, minLength: 3, maxLength: 8 }
+        priceCents: { type: integer, format: int64, minimum: 0 }
+        originalPriceCents: { type: integer, format: int64, minimum: 0 }
+        status: { $ref: '#/components/schemas/PlanStatus' }
+        sortOrder: { type: integer }
+        paymentConfig: { $ref: '#/components/schemas/AdminPlanPaymentConfig' }
+        planInfo: { $ref: '#/components/schemas/PointsPlanInfo' }
+        params:
+          type: object
+          additionalProperties: true
+        remark: { type: string, maxLength: 500 }
+    AdminPointsPlanUpdateRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        code: { type: string, minLength: 2, maxLength: 64 }
+        name: { type: string, minLength: 1, maxLength: 100 }
+        subtitle: { type: string, maxLength: 255 }
+        badge: { type: string, maxLength: 32 }
+        currency: { type: string, minLength: 3, maxLength: 8 }
+        priceCents: { type: integer, format: int64, minimum: 0 }
+        originalPriceCents: { type: integer, format: int64, minimum: 0 }
+        status: { $ref: '#/components/schemas/PlanStatus' }
+        sortOrder: { type: integer }
+        paymentConfig: { $ref: '#/components/schemas/AdminPlanPaymentConfig' }
+        planInfo: { $ref: '#/components/schemas/PointsPlanInfo' }
+        params:
+          type: object
+          additionalProperties: true
+        remark: { type: string, maxLength: 500 }
+    ClientPlan:
+      type: object
+      required: [id, planType, code, name, subtitle, badge, currency, priceCents, originalPriceCents, sortOrder, paymentConfig, params]
+      properties:
+        id: { type: integer }
+        planType: { $ref: '#/components/schemas/PlanType' }
+        code: { type: string }
+        name: { type: string }
+        subtitle: { type: string }
+        badge: { type: string }
+        currency: { type: string }
+        priceCents: { type: integer, format: int64 }
+        originalPriceCents: { type: integer, format: int64 }
+        sortOrder: { type: integer }
+        paymentConfig: { $ref: '#/components/schemas/ClientPlanPaymentConfig' }
+        membershipInfo: { $ref: '#/components/schemas/MembershipPlanInfo' }
+        pointsInfo: { $ref: '#/components/schemas/PointsPlanInfo' }
+        params:
+          type: object
+          additionalProperties: true
+    ClientPlanEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/ClientPlan' } }
+    ClientPlanListData:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/ClientPlan' }
+    ClientPlanListEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/ClientPlanListData' } }

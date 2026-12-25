@@ -6,6 +6,9 @@ import (
 	"entgo.io/ent/dialect/sql"
 )
 
+// Plan is the predicate function for plan builders.
+type Plan func(*sql.Selector)
+
 // ProcessedMessage is the predicate function for processedmessage builders.
 type ProcessedMessage func(*sql.Selector)
 

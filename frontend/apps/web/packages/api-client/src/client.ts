@@ -6,6 +6,7 @@ import { createAuthModule, type AuthModule } from './modules/auth';
 import { createCaptchaModule, type CaptchaModule } from './modules/captcha';
 import { createEventModule, type EventModule } from './modules/event';
 import { createOAuthModule, type OAuthModule } from './modules/oauth';
+import { createPlanModule, type PlanModule } from './modules/plan';
 import { createStorageModule, type StorageModule } from './modules/storage';
 import { createSystemModule, type SystemModule } from './modules/system';
 import { createUserModule, type UserModule } from './modules/user';
@@ -22,6 +23,7 @@ export interface WebSdk {
   readonly user: UserModule;
   readonly storage: StorageModule;
   readonly event: EventModule;
+  readonly plan: PlanModule;
   readonly system: SystemModule;
   readonly session: SessionManager;
   readonly device: DeviceProvider;
@@ -62,6 +64,7 @@ export function createWebSdk(options: CreateWebSdkOptions): WebSdk {
   const user = createUserModule(request, session, getProductKey);
   const storage = createStorageModule(request);
   const event = createEventModule(request);
+  const plan = createPlanModule(request);
   const system = createSystemModule(request);
   const ready = session.hydrate(getProductKey()).then(() => undefined);
 
@@ -72,6 +75,7 @@ export function createWebSdk(options: CreateWebSdkOptions): WebSdk {
     user,
     storage,
     event,
+    plan,
     system,
     session,
     device: platform.device,

@@ -202,10 +202,19 @@ func buildQueueConsumers(input queueConsumerBuildInput) []*consumer.Consumer {
 	return consumers
 }
 
-// buildHousekeepingScheduler 按 worker.housekeeping 配置装配公共串行清理服务及独立启停的清理任务。
+// buildHousekeepingScheduler 按 worker.housekeeping 配置装配公共串行清理服务及独立启停的分区维护与清理任务。
 func buildHousekeepingScheduler(deps Deps, location *time.Location, logger *slog.Logger) *purge.Scheduler {
 	hk := deps.Config.Worker.Housekeeping
 	scheduler := purge.NewHousekeepingScheduler(hk, location, deps.Outbox, logger, deps.Metrics)
+	if hk.Tasks.LogPartitions.IsEnabled() {
+		scheduler.AddTask(newProductLogPartitionsTask(
+			deps.Products,
+			deps.ProductDBs,
+			location,
+			hk.Tasks.LogPartitions.AheadMonths,
+			logger,
+		))
+	}
 	if hk.Tasks.SourceAnalytics.IsEnabled() {
 		scheduler.AddTask(newProductAnalyticsPurgeTask(
 			deps.Products,

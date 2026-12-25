@@ -17,4 +17,5 @@ var ProviderSet = wire.NewSet(
 	NewProductSettingRepository,
 	NewSourceRepository,
 	NewOAuthAppRepository,
+	NewPlanRepository,
 )

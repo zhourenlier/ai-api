@@ -39,4 +39,12 @@ var PermissionCatalog = []PermissionInput{
 	{Code: "product.source.create", Name: "新增推广渠道", Module: "推广统计"},
 	{Code: "product.source.delete", Name: "删除推广渠道", Module: "推广统计"},
 	{Code: "product.analytics.read", Name: "查看事件统计与设备日志", Module: "推广统计"},
+	{Code: "product.plan.membership.read", Name: "查看会员套餐", Module: "套餐管理"},
+	{Code: "product.plan.membership.create", Name: "创建会员套餐", Module: "套餐管理"},
+	{Code: "product.plan.membership.update", Name: "编辑会员套餐", Module: "套餐管理"},
+	{Code: "product.plan.membership.delete", Name: "删除会员套餐", Module: "套餐管理"},
+	{Code: "product.plan.points.read", Name: "查看积分套餐", Module: "套餐管理"},
+	{Code: "product.plan.points.create", Name: "创建积分套餐", Module: "套餐管理"},
+	{Code: "product.plan.points.update", Name: "编辑积分套餐", Module: "套餐管理"},
+	{Code: "product.plan.points.delete", Name: "删除积分套餐", Module: "套餐管理"},
 }

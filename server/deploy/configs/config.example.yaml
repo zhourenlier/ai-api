@@ -90,6 +90,9 @@ worker:
     time: "03:00"
     batch_size: 1000
     tasks:
+      log_partitions:
+        enabled: true
+        ahead_months: 3
       outbox_sent:
         enabled: true
         retention_days: 7

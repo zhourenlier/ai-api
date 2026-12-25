@@ -12,6 +12,7 @@ import (
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"project.com/conf"
 	"project.com/data/default/ent"
+	"project.com/pkg/atlasmigrate"
 )
 
 // ProviderSet 聚合主库客户端与全部表级 Provider，供 Wire 依赖注入使用。
@@ -32,11 +33,12 @@ var ProviderSet = wire.NewSet(
 	NewProductOAuthAppProvider,
 )
 
-// Data 封装主库 Ent 客户端与底层 SQL 驱动，供表级 Provider 与事务编排共享。
+// Data 封装主库 Ent 客户端、底层 SQL 驱动与数据源 DSN，供表级 Provider 与受控 Atlas 迁移共享。
 type Data struct {
 	client *ent.Client
 	driver dialect.Driver
 	sqlDB  *stdsql.DB
+	source string
 }
 
 // NewData 打开主库 PostgreSQL Ent 客户端，并返回进程退出时关闭资源的清理函数。
@@ -63,7 +65,7 @@ func NewData(config *conf.Configs) (*Data, func(), error) {
 		}
 	}
 	client := ent.NewClient(ent.Driver(driver))
-	return &Data{client: client, driver: driver, sqlDB: driver.DB()}, func() { _ = client.Close() }, nil
+	return &Data{client: client, driver: driver, sqlDB: driver.DB(), source: database.Source}, func() { _ = client.Close() }, nil
 }
 
 // SQLDB 返回主库底层 *sql.DB，供 FOR UPDATE SKIP LOCKED、命名锁与分批删除使用。
@@ -105,12 +107,10 @@ func (d *Data) AdminGroupCounts(ctx context.Context) (map[int]int, error) {
 	return result, rows.Err()
 }
 
-// Migrate 显式执行主库幂等预迁移与 Ent schema 迁移，仅允许 cmd/migrate 调用，服务启动流程不得调用。
+// Migrate 显式通过 Atlas CLI 执行主库版本化 SQL 迁移，仅允许 cmd/migrate 调用，服务启动流程不得调用。
 func (d *Data) Migrate(ctx context.Context) error {
-	if err := preMigrateMasterSchema(ctx, d.sqlDB); err != nil {
-		return err
-	}
-	return d.client.Schema.Create(ctx)
+	_, err := atlasmigrate.ApplyMaster(ctx, d.source)
+	return err
 }
 
 // IsNotFound 判断底层持久化错误是否为主库记录不存在，供上层解耦 Ent 导入。

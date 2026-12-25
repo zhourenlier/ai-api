@@ -704,6 +704,90 @@ export interface paths {
     patch: operations['updateAdminProductAuthSetting'];
     trace?: never;
   };
+  '/admin/v1/membership-plans': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** 当前所选产品的会员套餐分页列表（过滤已软删除记录） */
+    get: operations['listAdminMembershipPlans'];
+    put?: never;
+    /** 在当前所选产品中创建会员套餐 */
+    post: operations['createAdminMembershipPlan'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/v1/membership-plans/{id}': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path: {
+        id: components['parameters']['ResourceID'];
+      };
+      cookie?: never;
+    };
+    /** 获取当前所选产品中的单条未软删除会员套餐详情 */
+    get: operations['getAdminMembershipPlan'];
+    put?: never;
+    post?: never;
+    /** 软删除当前所选产品中的会员套餐 */
+    delete: operations['deleteAdminMembershipPlan'];
+    options?: never;
+    head?: never;
+    /** 修改当前所选产品中的会员套餐（支持启停切换） */
+    patch: operations['updateAdminMembershipPlan'];
+    trace?: never;
+  };
+  '/admin/v1/points-plans': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** 当前所选产品的积分套餐分页列表（过滤已软删除记录） */
+    get: operations['listAdminPointsPlans'];
+    put?: never;
+    /** 在当前所选产品中创建积分套餐 */
+    post: operations['createAdminPointsPlan'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/v1/points-plans/{id}': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path: {
+        id: components['parameters']['ResourceID'];
+      };
+      cookie?: never;
+    };
+    /** 获取当前所选产品中的单条未软删除积分套餐详情 */
+    get: operations['getAdminPointsPlan'];
+    put?: never;
+    post?: never;
+    /** 软删除当前所选产品中的积分套餐 */
+    delete: operations['deleteAdminPointsPlan'];
+    options?: never;
+    head?: never;
+    /** 修改当前所选产品中的积分套餐（支持启停切换） */
+    patch: operations['updateAdminPointsPlan'];
+    trace?: never;
+  };
   '/admin/v1/sources': {
     parameters: {
       query?: never;
@@ -1188,6 +1272,49 @@ export interface paths {
     };
     /** 查询当前产品子库中本人的用户公开信息（需登录且仅允许访问本人） */
     get: operations['getUser'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/plans': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** 客户端按套餐类型获取当前产品的已启用套餐列表（脱敏隐藏后端收单商户与内部备注） */
+    get: operations['listClientPlans'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/plans/{id}': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+        /** @description 客户端设备唯一标识（1~120 字符；若携带有效客户端登录 Bearer Token，则优先使用 Token 内的 deviceCode 覆盖本值） */
+        'X-Device-Code': components['parameters']['DeviceCodeHeader'];
+        /** @description 客户端操作系统平台（支持名称 android/ios/harmony/windows/macos/web 或整数 0~6；缺失或非法时不拦截，统一归为 0=unknown） */
+        'X-Device-Os'?: components['parameters']['DeviceOsHeader'];
+      };
+      path: {
+        id: components['parameters']['ResourceID'];
+      };
+      cookie?: never;
+    };
+    /** 客户端获取当前产品的唯一启用态套餐详情（禁用或已软删除返回 404） */
+    get: operations['getClientPlan'];
     put?: never;
     post?: never;
     delete?: never;
@@ -2253,6 +2380,227 @@ export interface components {
       /** Format: email */
       email: string;
       code: string;
+    };
+    /**
+     * @description 套餐类型（1=会员套餐, 2=积分套餐）
+     * @enum {integer}
+     */
+    PlanType: 1 | 2;
+    /**
+     * @description 套餐状态（0=禁用, 1=启用）
+     * @enum {integer}
+     */
+    PlanStatus: 0 | 1;
+    /**
+     * @description 会员授权时长单位（day=天, month=月, year=年, lifetime=永久）
+     * @enum {string}
+     */
+    PlanDurationUnit: 'day' | 'month' | 'year' | 'lifetime';
+    AdminPlanPaymentConfig: {
+      wechatMchId?: string;
+      alipayMchId?: string;
+      iosProductId?: string;
+      androidProductId?: string;
+      autoRenew?: boolean;
+    };
+    ClientPlanPaymentConfig: {
+      iosProductId?: string;
+      androidProductId?: string;
+      autoRenew?: boolean;
+    };
+    MembershipPlanInfo: {
+      /** @default 1 */
+      level: number;
+      durationUnit: components['schemas']['PlanDurationUnit'];
+      durationValue: number;
+      /** Format: int64 */
+      bonusPoints: number;
+    };
+    PointsPlanInfo: {
+      /** Format: int64 */
+      points: number;
+      /** Format: int64 */
+      bonusPoints: number;
+      expireDays: number;
+    };
+    AdminMembershipPlan: {
+      id: number;
+      planType: components['schemas']['PlanType'];
+      code: string;
+      name: string;
+      subtitle: string;
+      badge: string;
+      currency: string;
+      /** Format: int64 */
+      priceCents: number;
+      /** Format: int64 */
+      originalPriceCents: number;
+      status: components['schemas']['PlanStatus'];
+      sortOrder: number;
+      paymentConfig: components['schemas']['AdminPlanPaymentConfig'];
+      planInfo: components['schemas']['MembershipPlanInfo'];
+      params: {
+        [key: string]: unknown;
+      };
+      remark: string;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      updatedAt: string;
+    };
+    AdminMembershipPlanEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['AdminMembershipPlan'];
+    };
+    AdminMembershipPlanListData: {
+      items: components['schemas']['AdminMembershipPlan'][];
+      total: number;
+      page: number;
+      pageSize: number;
+    };
+    AdminMembershipPlanListEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['AdminMembershipPlanListData'];
+    };
+    AdminMembershipPlanCreateRequest: {
+      code: string;
+      name: string;
+      subtitle?: string;
+      badge?: string;
+      currency?: string;
+      /** Format: int64 */
+      priceCents: number;
+      /** Format: int64 */
+      originalPriceCents?: number;
+      status?: components['schemas']['PlanStatus'];
+      sortOrder?: number;
+      paymentConfig?: components['schemas']['AdminPlanPaymentConfig'];
+      planInfo: components['schemas']['MembershipPlanInfo'];
+      params?: {
+        [key: string]: unknown;
+      };
+      remark?: string;
+    };
+    AdminMembershipPlanUpdateRequest: {
+      code?: string;
+      name?: string;
+      subtitle?: string;
+      badge?: string;
+      currency?: string;
+      /** Format: int64 */
+      priceCents?: number;
+      /** Format: int64 */
+      originalPriceCents?: number;
+      status?: components['schemas']['PlanStatus'];
+      sortOrder?: number;
+      paymentConfig?: components['schemas']['AdminPlanPaymentConfig'];
+      planInfo?: components['schemas']['MembershipPlanInfo'];
+      params?: {
+        [key: string]: unknown;
+      };
+      remark?: string;
+    };
+    AdminPointsPlan: {
+      id: number;
+      planType: components['schemas']['PlanType'];
+      code: string;
+      name: string;
+      subtitle: string;
+      badge: string;
+      currency: string;
+      /** Format: int64 */
+      priceCents: number;
+      /** Format: int64 */
+      originalPriceCents: number;
+      status: components['schemas']['PlanStatus'];
+      sortOrder: number;
+      paymentConfig: components['schemas']['AdminPlanPaymentConfig'];
+      planInfo: components['schemas']['PointsPlanInfo'];
+      params: {
+        [key: string]: unknown;
+      };
+      remark: string;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      updatedAt: string;
+    };
+    AdminPointsPlanEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['AdminPointsPlan'];
+    };
+    AdminPointsPlanListData: {
+      items: components['schemas']['AdminPointsPlan'][];
+      total: number;
+      page: number;
+      pageSize: number;
+    };
+    AdminPointsPlanListEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['AdminPointsPlanListData'];
+    };
+    AdminPointsPlanCreateRequest: {
+      code: string;
+      name: string;
+      subtitle?: string;
+      badge?: string;
+      currency?: string;
+      /** Format: int64 */
+      priceCents: number;
+      /** Format: int64 */
+      originalPriceCents?: number;
+      status?: components['schemas']['PlanStatus'];
+      sortOrder?: number;
+      paymentConfig?: components['schemas']['AdminPlanPaymentConfig'];
+      planInfo: components['schemas']['PointsPlanInfo'];
+      params?: {
+        [key: string]: unknown;
+      };
+      remark?: string;
+    };
+    AdminPointsPlanUpdateRequest: {
+      code?: string;
+      name?: string;
+      subtitle?: string;
+      badge?: string;
+      currency?: string;
+      /** Format: int64 */
+      priceCents?: number;
+      /** Format: int64 */
+      originalPriceCents?: number;
+      status?: components['schemas']['PlanStatus'];
+      sortOrder?: number;
+      paymentConfig?: components['schemas']['AdminPlanPaymentConfig'];
+      planInfo?: components['schemas']['PointsPlanInfo'];
+      params?: {
+        [key: string]: unknown;
+      };
+      remark?: string;
+    };
+    ClientPlan: {
+      id: number;
+      planType: components['schemas']['PlanType'];
+      code: string;
+      name: string;
+      subtitle: string;
+      badge: string;
+      currency: string;
+      /** Format: int64 */
+      priceCents: number;
+      /** Format: int64 */
+      originalPriceCents: number;
+      sortOrder: number;
+      paymentConfig: components['schemas']['ClientPlanPaymentConfig'];
+      membershipInfo?: components['schemas']['MembershipPlanInfo'];
+      pointsInfo?: components['schemas']['PointsPlanInfo'];
+      params: {
+        [key: string]: unknown;
+      };
+    };
+    ClientPlanEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['ClientPlan'];
+    };
+    ClientPlanListData: {
+      items: components['schemas']['ClientPlan'][];
+    };
+    ClientPlanListEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['ClientPlanListData'];
     };
   };
   responses: {
@@ -3874,6 +4222,328 @@ export interface operations {
       503: components['responses']['ServiceUnavailable'];
     };
   };
+  listAdminMembershipPlans: {
+    parameters: {
+      query?: {
+        page?: components['parameters']['Page'];
+        pageSize?: components['parameters']['PageSize'];
+        keyword?: string;
+        status?: components['schemas']['PlanStatus'];
+        wechatMchId?: string;
+        alipayMchId?: string;
+        iosProductId?: string;
+      };
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description 会员套餐分页列表 */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AdminMembershipPlanListEnvelope'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  createAdminMembershipPlan: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AdminMembershipPlanCreateRequest'];
+      };
+    };
+    responses: {
+      /** @description 创建会员套餐成功 */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AdminMembershipPlanEnvelope'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  getAdminMembershipPlan: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path: {
+        id: components['parameters']['ResourceID'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description 会员套餐详情 */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AdminMembershipPlanEnvelope'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  deleteAdminMembershipPlan: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path: {
+        id: components['parameters']['ResourceID'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components['responses']['Empty'];
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  updateAdminMembershipPlan: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path: {
+        id: components['parameters']['ResourceID'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AdminMembershipPlanUpdateRequest'];
+      };
+    };
+    responses: {
+      /** @description 更新会员套餐成功 */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AdminMembershipPlanEnvelope'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  listAdminPointsPlans: {
+    parameters: {
+      query?: {
+        page?: components['parameters']['Page'];
+        pageSize?: components['parameters']['PageSize'];
+        keyword?: string;
+        status?: components['schemas']['PlanStatus'];
+        wechatMchId?: string;
+        alipayMchId?: string;
+        iosProductId?: string;
+      };
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description 积分套餐分页列表 */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AdminPointsPlanListEnvelope'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  createAdminPointsPlan: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AdminPointsPlanCreateRequest'];
+      };
+    };
+    responses: {
+      /** @description 创建积分套餐成功 */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AdminPointsPlanEnvelope'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  getAdminPointsPlan: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path: {
+        id: components['parameters']['ResourceID'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description 积分套餐详情 */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AdminPointsPlanEnvelope'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  deleteAdminPointsPlan: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path: {
+        id: components['parameters']['ResourceID'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components['responses']['Empty'];
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  updateAdminPointsPlan: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path: {
+        id: components['parameters']['ResourceID'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AdminPointsPlanUpdateRequest'];
+      };
+    };
+    responses: {
+      /** @description 更新积分套餐成功 */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AdminPointsPlanEnvelope'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
   listAdminSources: {
     parameters: {
       query?: {
@@ -4702,6 +5372,75 @@ export interface operations {
       200: components['responses']['PublicUser'];
       400: components['responses']['BadRequest'];
       401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  listClientPlans: {
+    parameters: {
+      query: {
+        /** @description 套餐类型（1=会员套餐, 2=积分套餐） */
+        type: components['schemas']['PlanType'];
+      };
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+        /** @description 客户端设备唯一标识（1~120 字符；若携带有效客户端登录 Bearer Token，则优先使用 Token 内的 deviceCode 覆盖本值） */
+        'X-Device-Code': components['parameters']['DeviceCodeHeader'];
+        /** @description 客户端操作系统平台（支持名称 android/ios/harmony/windows/macos/web 或整数 0~6；缺失或非法时不拦截，统一归为 0=unknown） */
+        'X-Device-Os'?: components['parameters']['DeviceOsHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description 启用态套餐列表 */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ClientPlanListEnvelope'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  getClientPlan: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+        /** @description 客户端设备唯一标识（1~120 字符；若携带有效客户端登录 Bearer Token，则优先使用 Token 内的 deviceCode 覆盖本值） */
+        'X-Device-Code': components['parameters']['DeviceCodeHeader'];
+        /** @description 客户端操作系统平台（支持名称 android/ios/harmony/windows/macos/web 或整数 0~6；缺失或非法时不拦截，统一归为 0=unknown） */
+        'X-Device-Os'?: components['parameters']['DeviceOsHeader'];
+      };
+      path: {
+        id: components['parameters']['ResourceID'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description 唯一套餐详情 */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ClientPlanEnvelope'];
+        };
+      };
+      400: components['responses']['BadRequest'];
       403: components['responses']['Forbidden'];
       404: components['responses']['NotFound'];
       500: components['responses']['InternalError'];

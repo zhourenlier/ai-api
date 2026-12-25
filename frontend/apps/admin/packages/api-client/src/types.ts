@@ -123,6 +123,28 @@ export type ListSourceDailyStatsQuery = NonNullable<
 export type ListSourceEventLogsQuery = NonNullable<
   operations['listAdminSourceEventLogs']['parameters']['query']
 >;
+export type PlanType = components['schemas']['PlanType'];
+export type PlanStatus = components['schemas']['PlanStatus'];
+export type PlanDurationUnit = components['schemas']['PlanDurationUnit'];
+export type AdminPlanPaymentConfig = components['schemas']['AdminPlanPaymentConfig'];
+export type MembershipPlanInfo = components['schemas']['MembershipPlanInfo'];
+export type PointsPlanInfo = components['schemas']['PointsPlanInfo'];
+export type AdminMembershipPlan = components['schemas']['AdminMembershipPlan'];
+export type AdminMembershipPlanPage = components['schemas']['AdminMembershipPlanListData'];
+export type AdminMembershipPlanCreateInput =
+  components['schemas']['AdminMembershipPlanCreateRequest'];
+export type AdminMembershipPlanUpdateInput =
+  components['schemas']['AdminMembershipPlanUpdateRequest'];
+export type AdminPointsPlan = components['schemas']['AdminPointsPlan'];
+export type AdminPointsPlanPage = components['schemas']['AdminPointsPlanListData'];
+export type AdminPointsPlanCreateInput = components['schemas']['AdminPointsPlanCreateRequest'];
+export type AdminPointsPlanUpdateInput = components['schemas']['AdminPointsPlanUpdateRequest'];
+export type ListMembershipPlansQuery = NonNullable<
+  operations['listAdminMembershipPlans']['parameters']['query']
+>;
+export type ListPointsPlansQuery = NonNullable<
+  operations['listAdminPointsPlans']['parameters']['query']
+>;
 
 export type Envelope<T> = components['schemas']['BaseEnvelope'] & { data: T };
 
@@ -284,4 +306,34 @@ export interface AdminClient {
     input: ProductOAuthSettingUpdateInput,
     options?: RequestOptions,
   ): Promise<ProductOAuthSetting>;
+  listMembershipPlans(
+    query?: ListMembershipPlansQuery,
+    options?: RequestOptions,
+  ): Promise<AdminMembershipPlanPage>;
+  getMembershipPlan(id: number, options?: RequestOptions): Promise<AdminMembershipPlan>;
+  createMembershipPlan(
+    input: AdminMembershipPlanCreateInput,
+    options?: RequestOptions,
+  ): Promise<AdminMembershipPlan>;
+  updateMembershipPlan(
+    id: number,
+    input: AdminMembershipPlanUpdateInput,
+    options?: RequestOptions,
+  ): Promise<AdminMembershipPlan>;
+  deleteMembershipPlan(id: number, options?: RequestOptions): Promise<Record<string, never>>;
+  listPointsPlans(
+    query?: ListPointsPlansQuery,
+    options?: RequestOptions,
+  ): Promise<AdminPointsPlanPage>;
+  getPointsPlan(id: number, options?: RequestOptions): Promise<AdminPointsPlan>;
+  createPointsPlan(
+    input: AdminPointsPlanCreateInput,
+    options?: RequestOptions,
+  ): Promise<AdminPointsPlan>;
+  updatePointsPlan(
+    id: number,
+    input: AdminPointsPlanUpdateInput,
+    options?: RequestOptions,
+  ): Promise<AdminPointsPlan>;
+  deletePointsPlan(id: number, options?: RequestOptions): Promise<Record<string, never>>;
 }

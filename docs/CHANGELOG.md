@@ -2,6 +2,31 @@
 
 本文件是项目唯一的核心业务更新日志。新增条目必须按日期倒序放在最前方，并使用规定标题和完整字段。
 
+## [2026-12-25] 产品套餐中心 — 新增多类型套餐表、后台双菜单软删除管理与客户端脱敏查询接口
+
+- 需求/业务域编号：PRODUCT-PLAN-001（完整规格落盘于 `docs/features/product-plans.md`）。
+- 变更范围：
+  1. 共享模型与产品子库多类型套餐表（`server/model/{plan,product}.go`、`server/data/product/{ent/schema/plan.go,plan.go,data.go,errors.go}`、`server/migrations/product/20261225000002_add_plans.sql`、`server/pkg/redisx/keys/plan.go`）：在产品子库新增 `plans` 表，支持会员套餐（`plan_type=1`）与积分套餐（`plan_type=2`）单表多态与软删除（`deleted_at`）；售价与划线价采用整数分（`price_cents`/`original_price_cents`）；对 `code` 与 `payment_config->>'ios_product_id'` 建立未软删部分唯一二级索引，对 `wechat_mch_id` 与 `alipay_mch_id` 建立未软删部分二级索引；`ProductSchemaVersion` 升级至 `"20261225000002"`。
+  2. 管理端与客户端分层服务（`server/services/admin/{model/{plan,permissions}.go,internal/{repository,biz}/plan.go,api/v1/{plan,api,ports}.go,api/router.go,cmd/server/wire.go}`、`server/services/api/{model/plan.go,internal/{repository,biz}/plan.go,api/v1/{plan,api}.go,api/router.go,cmd/server/wire.go}`）：Admin 新增 8 个按类型细分的套餐权限码与 `/admin/v1/membership-plans`、`/admin/v1/points-plans` 独立软删除 CRUD 接口（写后主动失效 Redis 缓存，跨类型 ID 操作返回 `404 PLAN_NOT_FOUND`）；API 新增免强制登录的 `GET /api/v1/plans?type=1|2` 与 `GET /api/v1/plans/:id`，脱敏隐藏后端收单商户号与后台备注，并通过 `pkg/redisx` 防穿透缓存加速且异常自动回源产品子库。
+  3. 契约、双端 SDK 与管理后台双菜单（`server/third_party/openapi/openapi.yaml`、`frontend/apps/{admin,web}/packages/api-client/`、`frontend/apps/admin/src/{modules/plan/,navigation/,shared/status.ts}`）：同步双端 OpenAPI 客户端并封装 `plan` SDK 模块；管理后台新增 `'套餐'` 侧栏分组，下设「会员套餐」（`/plans/membership`）与「积分套餐」（`/plans/points`）独立菜单页，支持按元/分无损换算编辑、二级索引通道筛选、快捷启停与软删除。
+- API/数据/权限/消息影响：新增管理端 `/admin/v1/{membership-plans,points-plans}` 及客户端 `/api/v1/plans`、`/api/v1/plans/:id`；产品子库新增 `plans` 表（需执行 `task migration:run -- --scope=products`）；主库新增 8 个 `product.plan.*` 权限码（需执行 `task seed:run`）；无新增 MQ 队列。
+- 验证：新增 `server/tests/unit/plan_test.go`，执行 `task atlas:validate`、后端静态门禁与 `-race` 单测、以及双前端格式/Lint/类型/契约/单测/构建全量门禁 `task validate`。
+- 流程日志与性能影响：C 端高频套餐查询命中 `product:{pid}:plans:{list,detail}` Redis 缓存（TTL 5m，防穿透空值 30s），写操作精准失效，避免产品子库读压力；后台关键写操作接入标准审计日志。
+- 风险和回滚：未执行本地真实数据库 E2E 联调（仅完成全量静态门禁、单测与双端构建）；上线前需按序执行 `task migration:run -- --scope=products` 与 `task seed:run`。如需回滚可下线新接口并保留 `plans` 表，严禁物理删表。
+
+## [2026-12-25] 数据架构 — 全面切换 Atlas 版本化 SQL 迁移与日志表按月分区自动维护
+
+- 需求/业务域编号：DB-MIGRATION-ATLAS-001。
+- 变更范围：
+  1. Atlas 版本化迁移体系与双库基线（`server/atlas.hcl`、`server/migrations/{embed.go,master/20261225000001_init.sql,product/20261225000001_init.sql,*/atlas.sum}`、`server/pkg/atlasmigrate/runner.go`、`server/model/product.go`）：引入官方 `ariga.io/atlas-go-sdk/atlasexec`，通过内嵌 `embed.FS` 释放至临时目录并调用系统 `atlas CLI` 执行 `atlas migrate apply`；彻底移除主库与产品子库的 Ent `Schema.Create` 及历史 `premigrate.go`，Ent 仅保留为业务 CRUD 查询层，`ProductSchemaVersion` 升级对齐为 `"20261225000001"`。
+  2. 两张日志大表按月声明式分区（`server/migrations/product/20261225000001_init.sql`、`server/data/product/{partitions.go,provisioner.go}`）：产品子库 `source_event_logs` 与 `user_operation_logs` 均定义为 PostgreSQL 声明式按月范围分区表（`PARTITION BY RANGE (created_at)`，复合主键 `(id, created_at)`，自带 `_default` 兜底分区）；`Provisioner` 在新库迁移后自动幂等创建当月及未来 3 个月子分区。
+  3. Worker 定时分区预建与过期整月分区释放（`server/conf/config.go`、`server/deploy/configs/config.example.yaml`、`server/services/worker/internal/worker/{purge_partitions.go,purge_tasks.go,application.go}`）：新增 `worker.housekeeping.tasks.log_partitions`（默认开启、`ahead_months: 3`）定时为全部就绪产品子库预建未来月份分区；`source_analytics` 清理任务优先对 `source_event_logs` 超保留期的整月分区执行 `DETACH PARTITION CONCURRENTLY + DROP TABLE` 秒级释放磁盘并辅以分批兜底删除；`user_operation_logs` 含注销备份审计证据默认永久保留不自动删除。
+  4. 任务入口与文档同步（`Taskfile.yml`、`docs/features/README.md`、`docs/00_project_map.md`）：新增 `task atlas:hash`、`task atlas:validate` 与 `task worker:partitions`。
+- API/数据/权限/消息影响：无外部 HTTP 接口与消息契约变化；主库与产品子库 DDL 迁移完全收口至 Atlas（记录于 `atlas_schema_revisions` 表）；`source_event_logs` 与 `user_operation_logs` 改为按月分区表（项目未上线，新建库或重建测试库生效）。
+- 验证：新增 `server/tests/unit/atlas_and_partitions_test.go`，执行 `task atlas:validate`、后端静态门禁、`-race` 单测与全量校验。
+- 流程日志与性能影响：Worker 新增 `log_partitions.ensure.product_finished` 与 `source_analytics.purge.product_finished`（含 `dropped_partitions`）结构化日志；过期日志清理从循环 `DELETE` 升级为 `DROP TABLE` 整月秒级释放，消除表膨胀与 VACUUM 压力。
+- 风险和回滚：所有执行 `cmd/migrate`、`cmd/seed` 与 `worker` 的开发机、CI 与生产主机必须安装 `atlas` CLI（可通过 `ATLAS_BIN` 指定路径）；后续所有表和字段变更须在 `server/migrations/{master,product}/` 新增版本 SQL 并运行 `task atlas:hash`。
+
 ## [2026-12-24] 用户认证、对象存储与 URL 变量化 — OAuth 绑定瘦身、纯对象 Key 头像接入多云阿里云 OSS 及 url_vars 动态域名替换
 
 - 需求/业务域编号：STORAGE-OAUTH-URLVARS-001。

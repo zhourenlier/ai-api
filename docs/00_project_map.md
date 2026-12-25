@@ -65,7 +65,8 @@ cmd → internal/server → api/router → api/v1 → internal/biz → internal/
 | --- | --- | --- |
 | `server/model/admin.go` | `admins` | `AdminStatus*`（`0=停用, 1=启用, 2=已删除`）及校验/中英文映射 |
 | `server/model/user.go` & `user_rules.go` & `user_log.go` & `user_session.go` & `product_setting.go` & `sms.go` & `email.go` & `oauth.go` | `users` / `settings` / `user_sessions` / `user_operation_logs` / `user_oauth_bindings` / `oauth_*` | `UserStatus*`、`UserRegisterWay*`（含手机号/邮箱/微信/QQ/抖音/快手/小程序/公众号H5）、`UserOp*`（含绑定邮箱与绑定/解绑第三方）、`SessionRevokeReason*`、`AuthSetting`、`SmsScene*`、`EmailScene*`、`OAuthProvider*`/`OAuthAppType*`/`OAuthAppConfig` |
-| `server/model/product.go` | `products` | `ProductStatus*`（`0=停用, 1=待建库, 2=建库中, 3=已就绪, 4=失败`）、`ProductQueueMode*`、`ProductSchemaVersion = "2026.12.v7"` |
+| `server/model/product.go` | `products` | `ProductStatus*`（`0=停用, 1=待建库, 2=建库中, 3=已就绪, 4=失败`）、`ProductQueueMode*`、`ProductSchemaVersion = "20261225000002"` |
+| `server/model/plan.go` | `plans` | `PlanType*`（`1=会员套餐, 2=积分套餐`）、`PlanStatus*`（`0=禁用, 1=启用`）、`PlanDurationUnit*`、`PlanPaymentConfig`、`MembershipPlanInfo`、`PointsPlanInfo` 与强校验函数 |
 | `server/model/maintenance_notice.go` | `maintenance_notices` | `MaintenanceStatus*`（`0=关闭, 1=维护中`）及校验/映射 |
 | `server/model/outbox_event.go` | `outbox_events` | `OutboxStatus*`（`1=待补发, 2=已发送, 3=死信`）、`OutboxSource*` |
 | `server/model/source_event.go` | `sources` / `source_event_logs` / `source_daily_stats` | `DefaultSourceName = "default"`、`SourceEvent*`（`1~10`含`6=online, 8=order, 9=buy`）、`DeviceOs*`（`0~6`）及解析/映射 |
@@ -83,12 +84,13 @@ cmd → internal/server → api/router → api/v1 → internal/biz → internal/
 
 | 目录 / 文件 | 核心职责 |
 | --- | --- |
-| `server/data/default/ent/schema/` | **主库 13 张 Ent Schema**：`admin`、`admin_group`、`admin_session`、`permission`、`admin_login_log`、`admin_operation_log`、`product`、`maintenance_notice`、`outbox_event`、`processed_message`、`oauth_subject`、`oauth_app`、`product_oauth_app` |
-| `server/data/default/data.go` & `premigrate.go` | 主库连接池初始化、受控 `Migrate()` 及存量 `varchar` 状态列转 `smallint` 幂等预迁移 |
+| `server/atlas.hcl` & `server/migrations/{master,product}/` | **Atlas 版本化 SQL 迁移真相源**：内嵌主库（15 表）与产品子库（9 表，含 `source_event_logs`、`user_operation_logs` 按月范围分区表）的 `.sql` 与 `atlas.sum` 校验和 |
+| `server/data/default/ent/schema/` | **主库 13 张 Ent Schema**（仅作 CRUD 查询模型）：`admin`、`admin_group`、`admin_session`、`permission`、`admin_login_log`、`admin_operation_log`、`product`、`maintenance_notice`、`outbox_event`、`processed_message`、`oauth_subject`、`oauth_app`、`product_oauth_app` |
+| `server/data/default/data.go` | 主库连接池初始化与受控 `Migrate()`（经 `pkg/atlasmigrate` 调用 `atlas CLI` 执行版本化 SQL 迁移） |
 | `server/data/default/*.go` & `operate/*.go` | 主库单表 DAO 与跨表事务操作（如管理员/组原子写、单产品维护通知互斥开启、第三方主体/账号池/产品映射） |
-| `server/data/product/ent/schema/` | **产品子库 9 张 Ent Schema**：`user`、`user_oauth_binding`（同主体多端互通与各端独立 `open_id`）、`setting`、`user_session`、`user_operation_log`、`source`、`source_event_log`、`source_daily_stat`、`processed_message` |
+| `server/data/product/ent/schema/` | **产品子库 10 张 Ent Schema**（仅作 CRUD 查询模型）：`user`、`user_oauth_binding`（同主体多端互通与各端独立 `open_id`）、`setting`、`user_session`、`user_operation_log`、`source`、`source_event_log`、`source_daily_stat`、`processed_message`、`plan`（多类型套餐表，软删除 + 支付扩展二级索引） |
 | `server/data/product/manager.go` | `ProductDBManager`：按整数 `productId` 复用连接池、有界 LRU 与延迟关闭宽限期、跨进程停用感知 |
-| `server/data/product/provisioner.go` & `premigrate.go` | 受控建库与表结构升级、幂等初始化 `default` 渠道与默认 `auth` 设置、产品库 `stat_date`/`users.status` 预迁移 |
+| `server/data/product/provisioner.go` & `partitions.go` | 受控建库与 Atlas 版本化表结构升级、按月分区自动预建与过期整月分区 `DETACH CONCURRENTLY + DROP`、幂等初始化 `default` 渠道与默认 `auth` 设置 |
 | `server/data/product/*.go` | 产品子库各表 DAO 与同事务写方法（`user.go`、`user_write_tx.go`、`setting.go`、`user_session.go`、`user_session_tx.go`、`user_operation_log.go`、`errors.go`、`source.go`、`source_event_log.go`、`source_daily_stat.go`、`processed_message.go`） |
 | `server/data/bridge/` | 桥接层：把 `data/default` 与 `data/product` 适配为 `pkg/messaging`、`services/common` 所需的窄接口 |
 
@@ -97,6 +99,7 @@ cmd → internal/server → api/router → api/v1 → internal/biz → internal/
 | 目录 / 核心文件 | 核心职责 |
 | --- | --- |
 | `server/pkg/app/http.go` | HTTP 服务生命周期与优雅停机封装 |
+| `server/pkg/atlasmigrate/` | 基于官方 `atlasexec` SDK 的外部 `atlas CLI` 受控迁移执行器（释放内嵌 `server/migrations` 并执行 `atlas migrate apply`） |
 | `server/pkg/auth/jwt.go` & `refresh_token.go` | Admin JWT 与 Client `UserClaims`（携带 `uid`/`pid`/`sid`/`gen`/`dc`）签发验签，及 `<sid>.<secret>` 刷新凭证生成、解析与 SHA-256 摘要 |
 | `server/pkg/storage/` | 多云对象存储统一接口 `Storage`（阿里云 OSS SDK v2 驱动、预留字节火山 TOS 槽位、`NoopStorage` 降级驱动与统一 `BuildObjectKey`） |
 | `server/pkg/internalauth/` | 内部子系统 `sysKey` 短时效 HS256 JWT 签发/验签、IP/CIDR 白名单与禁止路由黑名单匹配 |
@@ -157,6 +160,7 @@ cmd → internal/server → api/router → api/v1 → internal/biz → internal/
 | `src/modules/maintenance/` | 单产品维护通知管理（`MaintenanceNoticesPage.vue`） |
 | `src/modules/product-user/` | 当前产品子库用户全生命周期管理（`ProductUsersPage.vue` + `useProductUsersPage.ts`：新建/编辑/重置密码/注销/操作日志/在线设备强制下线及注册与设备上限设置） |
 | `src/modules/source/` | 推广渠道管理（`SourcesPage.vue`）、事件统计与游标分页轨迹（`SourceAnalyticsPage.vue`）、事件/平台常量（`event-types.ts`） |
+| `src/modules/plan/` | 套餐管理独立分组双菜单：会员套餐（`MembershipPlansPage.vue` + `useMembershipPlansPage.ts`）、积分套餐（`PointsPlansPage.vue` + `usePointsPlansPage.ts`）及公共表单分片组件 |
 | `src/modules/oauth/` | 第三方登录账号池（`OAuthAppsPage.vue` + `useOAuthAppsPage.ts`：主体与账号池管理）与产品第三方登录选用配置（`ProductOAuthSettingsPage.vue`） |
 | `src/modules/audit/` | 操作日志与登录日志（`AuditLogList.vue` + `useAuditLogList.ts`） |
 

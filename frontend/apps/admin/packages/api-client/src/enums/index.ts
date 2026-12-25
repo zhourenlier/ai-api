@@ -53,6 +53,18 @@ export function formatUserOperationType(type: number): string {
   return USER_OPERATION_TYPE_LABELS[type] ?? `操作(${type})`;
 }
 
+/** 套餐类型编码常量（1=会员套餐，2=积分套餐）。 */
+export const PLAN_TYPE = {
+  MEMBERSHIP: 1,
+  POINTS: 2,
+} as const;
+
+/** 套餐类型中文标签映射。 */
+export const PLAN_TYPE_LABELS: Record<number, string> = {
+  1: '会员套餐',
+  2: '积分套餐',
+};
+
 /** 格式化会话失效原因中文名称。 */
 export function formatRevokeReason(reason?: number | null): string {
   if (!reason) return '-';

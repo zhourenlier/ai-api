@@ -3,7 +3,9 @@ module project.com
 go 1.24
 
 require (
+	ariga.io/atlas-go-sdk v0.7.2
 	entgo.io/ent v0.14.6
+	github.com/aliyun/alibabacloud-oss-go-sdk-v2 v1.6.2
 	github.com/bytedance/douyin-openapi-credential-go v0.0.0-20240627133153-7f4587ca06ce
 	github.com/bytedance/douyin-openapi-sdk-go v1.0.3
 	github.com/gin-gonic/gin v1.10.0
@@ -27,7 +29,6 @@ require (
 	github.com/agext/levenshtein v1.2.3 // indirect
 	github.com/alibabacloud-go/debug v1.0.0 // indirect
 	github.com/alibabacloud-go/tea v1.2.2 // indirect
-	github.com/aliyun/alibabacloud-oss-go-sdk-v2 v1.6.2 // indirect
 	github.com/apparentlymart/go-textseg/v15 v15.0.0 // indirect
 	github.com/bmatcuk/doublestar v1.3.4 // indirect
 	github.com/bradfitz/gomemcache v0.0.0-20220106215444-fb4bf637b56d // indirect
