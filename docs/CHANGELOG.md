@@ -2,6 +2,41 @@
 
 本文件是项目唯一的核心业务更新日志。新增条目必须按日期倒序放在最前方，并使用规定标题和完整字段。
 
+## [2026-12-28] 订单、优惠券与会员支付 — 垂直子包拆分、统一支付策略层、Worker 自愈巡检与高频缓存优化
+
+- 需求/业务域编号：ORDER-COUPON-MEMBERSHIP-003（架构演进与规范收尾）。
+- 变更范围：
+  1. 垂直子包拆分解除 20 文件上限：将 `services/admin/internal/{repository,biz}/{coupon,membership,order}.go` 与 `services/api/internal/biz/{coupon,membership,order}.go` 迁入独立 `commerce/` 子包（配套中文 `README.md` 与 Wire `ProviderSet`），将 Admin `repository`（20→17）、Admin `biz`（19→16）与 API `biz`（17→14）文件水位降至安全区间。
+  2. 统一支付/退款通道策略层：新增 `server/pkg/paygateway/{gateway,coupon}.go`，抽象 `Gateway` 接口与 `Registry` 路由器，内置 `CouponFreeGateway`（`PayChannelCoupon=1`）并接入 Admin/API 订单用例，为后续扩展微信/支付宝/Apple IAP 解耦支付状态机。
+  3. Worker 自动自愈与无延迟插件兜底：在 `data/product/order` 新增 `ListStuckPendingFulfill` 与 `ListDueCallbacks`，并在 `services/worker/internal/worker/order_reconciler.go` 实现每 60 秒周期自愈协程，自动补发极端崩溃滞留的待履约订单及到期未重试外部回调任务。
+  4. 高频读缓存与文档/索引同步：为 `GET /api/v1/coupons` 增加 60s 短 TTL Redis 缓存（`rediskeys.PublicCoupons`）及后台写操作主动失效；兼容历史非分区表 `partitions.go`（检查 `relkind = 'p'`）；对齐 `orders`（`paid_at DESC`）与 `user_coupons`（`expire_at ASC`）复合索引消除内存 `Sort`；补齐 `docs/01_requirements.md` 与 `docs/00_project_map.md` 索引。
+- API/数据/权限/消息影响：无破坏性 API 变更，无新增数据表。
+- 验证：新增 `TestPayGatewayRegistryAndCouponFreeGateway`，执行 `wire` 重新生成、全部后端静态/目录/注释/规模/导入图/契约门禁及 `-race` 单元测试（当前环境未安装全局 `task` CLI，已等效执行全部底层命令）。
+- 流程日志与性能影响：公开领券接口经 Redis 60s 缓存显著降低产品子库读压力；订单与可用优惠券列表实测纯 `Index Scan`（零 `Sort`），Worker 周期自愈保障跨库最终一致性。
+
+## [2026-12-25] 订单、优惠券与会员支付 — 架构加固、强类型契约与前后端全栈闭环
+
+- 需求/业务域编号：ORDER-COUPON-MEMBERSHIP-002（补充加固与全栈前端交付，见 `server/docs/domains/commerce/README.md` 与 `frontend/docs/domains/commerce/README.md`）。
+- 变更范围：
+  1. 后端事务与并发安全加固：`order_callbacks.CreateOrGet` 改用 PostgreSQL `ON CONFLICT DO NOTHING` 消除 `WithTx` 内 `25P02` 事务中止隐患；消除 Worker 履约/退款事务内吞错逻辑；`orders.MergeParamsByOrderNo` 回调写回包裹 `db.WithTx` 激活 `FOR UPDATE` 行锁；领券/兑券引入 `Redis 用户级锁 + coupons 行锁 (FOR UPDATE)` 双防线；`pkg/webhook` 复用全局连接池、禁止 30x 重定向并在非 `dev` 环境于 `DialContext` 层拦截环回/私网/云元数据 IP；全局回调 `signSecret` 改为脱敏回显（新增 `hasSignSecret`）且掩码/留空自动保留原密钥；新增 `POST /admin/v1/orders/:id/retry-fulfill` 滞留单手动重推补偿接口；渠道购买转化 `buy` 补齐 `source_event_logs` UV 去重；收敛 `RecalculateFromGrants` 与 `openAdminProductDB`/`openClientProductDB` 重复代码；新增 `server/tests/unit/commerce_services_test.go`。
+  2. OpenAPI 强类型与前后端全栈交付：为全部 34 个电商接口补齐强类型 Response Schema 并重新生成双端 `generated.ts`；封装双端 `@project/api-client` 的 `coupon`、`membership`、`order` 模块；落地 Admin 后台 `/coupons`、`/membership-grants`、`/orders` 管理页面与 Web 端 `/commerce`（PC + Mobile）联调沙盒；同步 `config.example.yaml` 的 `temp_orders` 配置。
+- API/数据/权限/消息影响：新增 `POST /admin/v1/orders/:id/retry-fulfill`（权限 `product.order.refund`）；`AdminPaymentCallbackSetting` 新增 `hasSignSecret` 字段；无新增数据表。
+- 验证：执行全套后端静态/边界/注释/代码规模/契约/Wire 门禁、`-race` 单测，以及双端前端格式化、Lint、TypeScript、契约、物理隔离、单元测试与生产构建（当前环境未安装 `task` CLI，已逐项等效执行底层命令）。
+- 流程日志与性能影响：Webhook 改为长连接池复用显著降低高并发回调端口开销；渠道 `buy` 事件同步写入设备明细实现完整 PV/UV 转化漏斗。
+
+## [2026-12-25] 订单、优惠券、会员套餐授权与支付退款中心 — 单套餐改价收单、优惠券/0元免付统一队列、会员双态版本授权回收与异步回调通知
+
+- 需求/业务域编号：ORDER-COUPON-MEMBERSHIP-001（完整规格落盘于 `docs/features/order-coupon-membership-payment.md`）。
+- 变更范围：
+  1. 共享领域模型与产品子库 10 表数据底座（`server/model/{product,product_setting,plan,coupon,membership,order}.go`、`server/data/product/{ent/schema/*,data.go,plan.go,setting.go}`、`server/data/product/{coupon,membership,order}/`、`server/migrations/product/20261225000003_add_orders_coupons_memberships.sql`、`server/pkg/redisx/keys/commerce.go`、`server/pkg/webhook/`）：`plans` 新增 `allow_custom_price` 与会员版本数字枚举（`1=标准, 2=高级, 3=超级, 4=旗舰`）；`settings` 新增 `payment_callback` 全局统一支付/退款回调配置；新增产品子库 10 张表（`coupons`、`user_coupons`、`coupon_usages`、`user_memberships`、`membership_grants`、`temp_orders`、`orders`、`order_extras`、`order_refunds`、`order_callbacks`），`ProductSchemaVersion` 升级至 `"20261225000003"`；实现未支付仅写 `temp_orders`、支付转正拆写 `orders + order_extras`（零未付孤儿数据）及 3 天未付清理连带优惠券失效不回退。
+  2. 管理端与用户端分层接口（`server/services/admin/{model/{permissions,coupon,membership,order}.go,internal/{repository,biz}/{coupon,membership,order}.go,api/v1/commerce/,api/router.go,cmd/server/wire.go}`、`server/services/api/{model/{coupon,membership,order}.go,internal/{repository,biz}/{coupon,membership,order}.go,api/v1/{coupon,membership,order,user}.go,api/router.go,cmd/server/wire.go}`）：Admin 新增 11 个 `product.{coupon,membership,order}.*` 权限码及优惠券 CRUD/统计/定向派发/单张作废/使用记录、会员状态与管理员手动授权撤销、订单/临时单/退款单查询、后台整单退款、全局回调设置与回调监控重推接口；API 新增公开领券、兑换码领券、我的优惠券、`/users/me` 轻量会员摘要与惰性跨版本降级刷新、单套餐试算与创建临时单（`sysKey` 在 `allow_custom_price=true` 时可自定义改价与单笔覆盖回调地址，`clientRequestId` 防连点幂等）、优惠券/0元统一免付确认及查单接口。
+  3. 统一支付/退款异步队列与 3 天未付清理（`server/pkg/messaging/event.go`、`server/services/worker/consumer/handlers/{order_paid,order_refunded,order_callback}.go`、`server/services/worker/internal/worker/{adapter_order,purge_temp_orders,application}.go`）：新增 `product.order.paid`、`product.order.refunded`、`product.order.callback_requested` 事件及幂等处理器，完成异步会员版本授权、按 `order_extras.source_id` 记渠道购买统计、退款精准回收会员授权（含永久退回定期）+ 优惠券原路退回、带 HMAC-SHA256 签名与 5 秒超时校验的外部 HTTP 回调（失败阶梯延迟重试，回传 `data` 自动增量合并入 `orders.params` 且限 `<= 16KB`）；新增 `temp_orders` 公共清理任务。
+  4. OpenAPI 契约与双端客户端同步（`server/third_party/openapi/openapi.yaml`、`frontend/apps/{admin,web}/packages/api-client/`）：全量补齐管理端与用户端新增接口契约并重新生成双端 TypeScript API Client。
+- API/数据/权限/消息影响：新增 22 个 Admin 商业化路由与 11 个 API 商业化路由；产品子库新增 10 张表并扩展 `plans.allow_custom_price`（需执行 `cmd/migrate --scope=products`）；主库新增 11 个权限码（需执行 `cmd/seed`）；复用既有 `product` 队列与延迟交换机新增 3 类事件与 `temp_orders` Housekeeping 任务。
+- 验证：新增 `server/tests/unit/commerce_model_test.go`，执行 `atlas migrate validate`、全套后端静态/边界/注释/代码规模/契约/Wire 门禁、`-race` 单测及双端前端契约/Lint/类型/构建全量门禁。
+- 流程日志与性能影响：支付/退款 HTTP 入口仅执行极速短事务并投递 RabbitMQ（失败自动落主库 Outbox），会员权益发放/回收、渠道转化统计与外部 HTTP 回调全部异步解耦；用户会员查询经 Redis 缓存加速且跨版本自然到期自动惰性降级；订单列表纯单表 0 JOIN，归因冷数据与原始报文隔离至 `order_extras`。
+- 风险和回滚：未执行真实外部数据库/RabbitMQ 进程联调（已通过全部静态门禁、`-race` 单测与契约构建校验）；上线前需按序执行 `cmd/migrate --scope=products` 与 `cmd/seed`。如需回滚可下线新路由并保留已迁移数据表，严禁物理删表。
+
 ## [2026-12-25] 产品套餐中心 — 新增多类型套餐表、后台双菜单软删除管理与客户端脱敏查询接口
 
 - 需求/业务域编号：PRODUCT-PLAN-001（完整规格落盘于 `docs/features/product-plans.md`）。

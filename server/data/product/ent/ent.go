@@ -12,13 +12,23 @@ import (
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
+	"project.com/data/product/ent/coupon"
+	"project.com/data/product/ent/couponusage"
+	"project.com/data/product/ent/membershipgrant"
+	"project.com/data/product/ent/order"
+	"project.com/data/product/ent/ordercallback"
+	"project.com/data/product/ent/orderextra"
+	"project.com/data/product/ent/orderrefund"
 	"project.com/data/product/ent/plan"
 	"project.com/data/product/ent/processedmessage"
 	"project.com/data/product/ent/setting"
 	"project.com/data/product/ent/source"
 	"project.com/data/product/ent/sourcedailystat"
 	"project.com/data/product/ent/sourceeventlog"
+	"project.com/data/product/ent/temporder"
 	"project.com/data/product/ent/user"
+	"project.com/data/product/ent/usercoupon"
+	"project.com/data/product/ent/usermembership"
 	"project.com/data/product/ent/useroauthbinding"
 	"project.com/data/product/ent/useroperationlog"
 	"project.com/data/product/ent/usersession"
@@ -82,13 +92,23 @@ var (
 func checkColumn(t, c string) error {
 	initCheck.Do(func() {
 		columnCheck = sql.NewColumnCheck(map[string]func(string) bool{
+			coupon.Table:           coupon.ValidColumn,
+			couponusage.Table:      couponusage.ValidColumn,
+			membershipgrant.Table:  membershipgrant.ValidColumn,
+			order.Table:            order.ValidColumn,
+			ordercallback.Table:    ordercallback.ValidColumn,
+			orderextra.Table:       orderextra.ValidColumn,
+			orderrefund.Table:      orderrefund.ValidColumn,
 			plan.Table:             plan.ValidColumn,
 			processedmessage.Table: processedmessage.ValidColumn,
 			setting.Table:          setting.ValidColumn,
 			source.Table:           source.ValidColumn,
 			sourcedailystat.Table:  sourcedailystat.ValidColumn,
 			sourceeventlog.Table:   sourceeventlog.ValidColumn,
+			temporder.Table:        temporder.ValidColumn,
 			user.Table:             user.ValidColumn,
+			usercoupon.Table:       usercoupon.ValidColumn,
+			usermembership.Table:   usermembership.ValidColumn,
 			useroauthbinding.Table: useroauthbinding.ValidColumn,
 			useroperationlog.Table: useroperationlog.ValidColumn,
 			usersession.Table:      usersession.ValidColumn,

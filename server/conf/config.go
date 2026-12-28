@@ -191,6 +191,7 @@ type HousekeepingTasks struct {
 	SourceAnalytics HousekeepingTaskToggle `yaml:"source_analytics" mapstructure:"source_analytics"`
 	AdminAuditLogs  AuditLogPurgeTask      `yaml:"admin_audit_logs" mapstructure:"admin_audit_logs"`
 	UserSessions    HousekeepingTaskToggle `yaml:"user_sessions" mapstructure:"user_sessions"`
+	TempOrders      HousekeepingTaskToggle `yaml:"temp_orders" mapstructure:"temp_orders"`
 }
 
 // Housekeeping 描述 Worker 公共串行定时清理服务的调度周期与任务配置。

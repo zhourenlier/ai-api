@@ -32,8 +32,10 @@ const (
 	PlanDefaultCurrency = "CNY"
 	// PlanDefaultSortOrder 表示套餐默认列表排序权重（升序，数值越小越靠前）。
 	PlanDefaultSortOrder = 100
-	// PlanDefaultMembershipLevel 表示会员套餐默认等级标识（1=标准 VIP）。
+	// PlanDefaultMembershipLevel 表示会员套餐保留等级字段的默认值（不做会员授权）。
 	PlanDefaultMembershipLevel = 1
+	// PlanDefaultMembershipVersion 表示会员套餐默认版本数字（1=标准）。
+	PlanDefaultMembershipVersion = MembershipVersionStandard
 	// PlanMaxParamsBytes 表示套餐自定义扩展参数 params 的 JSON 序列化最大字节数（16KB）。
 	PlanMaxParamsBytes = 16 * 1024
 )
@@ -69,8 +71,9 @@ type PlanPaymentConfig struct {
 	AutoRenew        bool   `json:"auto_renew,omitempty"`
 }
 
-// MembershipPlanInfo 描述会员套餐专属的权益配置（plan_type = 1）。
+// MembershipPlanInfo 描述会员套餐专属的权益配置（plan_type = 1）；会员授权仅按 Version（1~4）生效，Level 仅保留兼容字段。
 type MembershipPlanInfo struct {
+	Version       int    `json:"version"`
 	Level         int    `json:"level"`
 	DurationUnit  string `json:"duration_unit"`
 	DurationValue int    `json:"duration_value"`
@@ -186,8 +189,14 @@ func ValidatePlanPricing(priceCents, originalPriceCents int64) error {
 	return nil
 }
 
-// NormalizeMembershipPlanInfo 归一化并校验会员套餐权益配置（自动补齐默认等级并校验时长与赠分边界）。
+// NormalizeMembershipPlanInfo 归一化并校验会员套餐权益配置（自动兼容存量缺失版本为 1=标准，并校验时长与赠分边界）。
 func NormalizeMembershipPlanInfo(info MembershipPlanInfo) (MembershipPlanInfo, error) {
+	if info.Version == 0 {
+		info.Version = PlanDefaultMembershipVersion
+	}
+	if !IsValidMembershipVersion(info.Version) {
+		return MembershipPlanInfo{}, errors.New("membership version must be 1..4")
+	}
 	if info.Level == 0 {
 		info.Level = PlanDefaultMembershipLevel
 	}

@@ -27,6 +27,7 @@ export interface PlanRowBase {
   currency: string;
   priceCents: number;
   originalPriceCents: number;
+  allowCustomPrice?: boolean;
   status: PlanStatus;
   sortOrder: number;
   paymentConfig: AdminPlanPaymentConfig;
@@ -54,6 +55,7 @@ export interface PlanCrudBasePayload {
   currency: string;
   priceCents: number;
   originalPriceCents: number;
+  allowCustomPrice?: boolean;
   status: PlanStatus;
   sortOrder: number;
   paymentConfig: AdminPlanPaymentConfig;
@@ -164,6 +166,7 @@ export function usePlanCrudPage<TRow extends PlanRowBase, TInfoForm, TCreateInpu
       currency: row.currency,
       priceYuan: centsToYuan(row.priceCents),
       originalPriceYuan: centsToYuan(row.originalPriceCents),
+      allowCustomPrice: Boolean(row.allowCustomPrice),
       status: row.status,
       sortOrder: row.sortOrder,
       remark: row.remark,
@@ -199,6 +202,7 @@ export function usePlanCrudPage<TRow extends PlanRowBase, TInfoForm, TCreateInpu
       currency: baseForm.value.currency.trim().toUpperCase() || 'CNY',
       priceCents: yuanToCents(baseForm.value.priceYuan),
       originalPriceCents: yuanToCents(baseForm.value.originalPriceYuan),
+      allowCustomPrice: baseForm.value.allowCustomPrice,
       status: baseForm.value.status,
       sortOrder: baseForm.value.sortOrder,
       paymentConfig: buildPaymentConfigPayload(baseForm.value),

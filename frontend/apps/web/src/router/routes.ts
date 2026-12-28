@@ -17,6 +17,12 @@ export const webRouteDefinitions: readonly WebRouteDefinition[] = [
     mobile: () => import('../modules/home/mobile/HomeMobileView.vue'),
   },
   {
+    name: 'commerce',
+    path: '/commerce',
+    pc: () => import('../modules/commerce/pc/CommercePcView.vue'),
+    mobile: () => import('../modules/commerce/mobile/CommerceMobileView.vue'),
+  },
+  {
     name: 'not-found',
     path: '/:pathMatch(.*)*',
     pc: () => import('../modules/not-found/pc/NotFoundPcView.vue'),

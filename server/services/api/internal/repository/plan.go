@@ -2,7 +2,6 @@ package repository
 
 import (
 	"context"
-	"errors"
 	"log/slog"
 
 	productdata "project.com/data/product"
@@ -28,7 +27,7 @@ func NewPlanRepository(manager *productdata.ProductDBManager) PlanRepository {
 
 // ListActiveByType 查询指定产品子库下启用态且未软删除的某类型套餐列表并执行 C 端脱敏转换。
 func (r *planRepository) ListActiveByType(ctx context.Context, productID, planType int) ([]model.ClientPlan, error) {
-	db, err := r.openProductDB(ctx, productID)
+	db, err := openClientProductDB(ctx, r.manager, productID)
 	if err != nil {
 		return nil, err
 	}
@@ -45,7 +44,7 @@ func (r *planRepository) ListActiveByType(ctx context.Context, productID, planTy
 
 // GetActiveByID 按主键查询指定产品子库下的唯一启用态未软删除套餐，禁用或已软删除返回 PLAN_NOT_FOUND。
 func (r *planRepository) GetActiveByID(ctx context.Context, productID, planID int) (model.ClientPlan, error) {
-	db, err := r.openProductDB(ctx, productID)
+	db, err := openClientProductDB(ctx, r.manager, productID)
 	if err != nil {
 		return model.ClientPlan{}, err
 	}
@@ -54,24 +53,6 @@ func (r *planRepository) GetActiveByID(ctx context.Context, productID, planID in
 		return model.ClientPlan{}, mapClientPlanError(err)
 	}
 	return toClientPlanModel(row), nil
-}
-
-// openProductDB 经 ProductDBManager 获取复用产品子库连接池并映射稳定领域错误。
-func (r *planRepository) openProductDB(ctx context.Context, productID int) (*productdata.ProductData, error) {
-	db, err := r.manager.Get(ctx, productID)
-	if err == nil {
-		return db, nil
-	}
-	switch {
-	case errors.Is(err, productdata.ErrProductNotFound):
-		return nil, model.NewError(model.ErrorNotFound, "PRODUCT_NOT_FOUND", "指定产品不存在")
-	case errors.Is(err, productdata.ErrProductNotReady):
-		return nil, model.NewError(model.ErrorForbidden, "PRODUCT_UNAVAILABLE", "指定产品尚未就绪或已停用")
-	case errors.Is(err, productdata.ErrProductDBUnavailable):
-		return nil, model.WrapError(model.ErrorUnavailable, "PRODUCT_DB_UNAVAILABLE", "目标产品数据库暂不可用", err)
-	default:
-		return nil, model.WrapError(model.ErrorInternal, "INTERNAL_ERROR", "服务暂时不可用", err)
-	}
 }
 
 // toClientPlanModel 将产品子库 Ent 套餐记录转换为 C 端脱敏对象（严格剥离后端收单商户号与后台备注）。

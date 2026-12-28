@@ -29,6 +29,8 @@ const (
 	FieldPriceCents = "price_cents"
 	// FieldOriginalPriceCents holds the string denoting the original_price_cents field in the database.
 	FieldOriginalPriceCents = "original_price_cents"
+	// FieldAllowCustomPrice holds the string denoting the allow_custom_price field in the database.
+	FieldAllowCustomPrice = "allow_custom_price"
 	// FieldStatus holds the string denoting the status field in the database.
 	FieldStatus = "status"
 	// FieldSortOrder holds the string denoting the sort_order field in the database.
@@ -62,6 +64,7 @@ var Columns = []string{
 	FieldCurrency,
 	FieldPriceCents,
 	FieldOriginalPriceCents,
+	FieldAllowCustomPrice,
 	FieldStatus,
 	FieldSortOrder,
 	FieldPaymentConfig,
@@ -104,6 +107,8 @@ var (
 	DefaultPriceCents int64
 	// DefaultOriginalPriceCents holds the default value on creation for the "original_price_cents" field.
 	DefaultOriginalPriceCents int64
+	// DefaultAllowCustomPrice holds the default value on creation for the "allow_custom_price" field.
+	DefaultAllowCustomPrice bool
 	// DefaultStatus holds the default value on creation for the "status" field.
 	DefaultStatus int
 	// DefaultSortOrder holds the default value on creation for the "sort_order" field.
@@ -166,6 +171,11 @@ func ByPriceCents(opts ...sql.OrderTermOption) OrderOption {
 // ByOriginalPriceCents orders the results by the original_price_cents field.
 func ByOriginalPriceCents(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldOriginalPriceCents, opts...).ToFunc()
+}
+
+// ByAllowCustomPrice orders the results by the allow_custom_price field.
+func ByAllowCustomPrice(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldAllowCustomPrice, opts...).ToFunc()
 }
 
 // ByStatus orders the results by the status field.

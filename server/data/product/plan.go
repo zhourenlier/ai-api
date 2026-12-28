@@ -34,6 +34,7 @@ type PlanCreateInput struct {
 	Currency           string
 	PriceCents         int64
 	OriginalPriceCents int64
+	AllowCustomPrice   bool
 	Status             int
 	SortOrder          int
 	PaymentConfig      sharedmodel.PlanPaymentConfig
@@ -51,6 +52,7 @@ type PlanUpdateInput struct {
 	Currency           string
 	PriceCents         int64
 	OriginalPriceCents int64
+	AllowCustomPrice   bool
 	Status             int
 	SortOrder          int
 	PaymentConfig      sharedmodel.PlanPaymentConfig
@@ -154,6 +156,7 @@ func (p *PlanProvider) Create(ctx context.Context, input PlanCreateInput) (*ent.
 		SetCurrency(input.Currency).
 		SetPriceCents(input.PriceCents).
 		SetOriginalPriceCents(input.OriginalPriceCents).
+		SetAllowCustomPrice(input.AllowCustomPrice).
 		SetStatus(input.Status).
 		SetSortOrder(input.SortOrder).
 		SetPaymentConfig(input.PaymentConfig).
@@ -186,6 +189,7 @@ func (p *PlanProvider) Update(ctx context.Context, id, planType int, input PlanU
 		SetCurrency(input.Currency).
 		SetPriceCents(input.PriceCents).
 		SetOriginalPriceCents(input.OriginalPriceCents).
+		SetAllowCustomPrice(input.AllowCustomPrice).
 		SetStatus(input.Status).
 		SetSortOrder(input.SortOrder).
 		SetPaymentConfig(input.PaymentConfig).

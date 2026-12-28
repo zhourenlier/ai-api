@@ -168,6 +168,7 @@ func buildPlanCreateInput(input model.PlanCreateInput) (model.PlanPersistCreateI
 		Currency:           currency,
 		PriceCents:         input.PriceCents,
 		OriginalPriceCents: input.OriginalPriceCents,
+		AllowCustomPrice:   input.AllowCustomPrice,
 		Status:             status,
 		SortOrder:          sortOrder,
 		PaymentConfig:      payCfg,
@@ -199,6 +200,10 @@ func mergePlanUpdateInput(current model.Plan, input model.PlanUpdateInput) (mode
 	origPriceCents := pickInt64(input.OriginalPriceCents, current.OriginalPriceCents)
 	if err := sharedmodel.ValidatePlanPricing(priceCents, origPriceCents); err != nil {
 		return model.PlanPersistUpdateInput{}, model.NewError(model.ErrorInvalid, "INVALID_ARGUMENT", "价格必须为非负整数分，且划线价非 0 时不得低于售价")
+	}
+	allowCustomPrice := current.AllowCustomPrice
+	if input.AllowCustomPrice != nil {
+		allowCustomPrice = *input.AllowCustomPrice
 	}
 	status := pickInt(input.Status, current.Status)
 	if !sharedmodel.IsValidPlanStatus(status) {
@@ -241,6 +246,7 @@ func mergePlanUpdateInput(current model.Plan, input model.PlanUpdateInput) (mode
 		Currency:           currency,
 		PriceCents:         priceCents,
 		OriginalPriceCents: origPriceCents,
+		AllowCustomPrice:   allowCustomPrice,
 		Status:             status,
 		SortOrder:          sortOrder,
 		PaymentConfig:      normalizedPayCfg,

@@ -74,22 +74,32 @@ type userLoginResponse struct {
 }
 
 type publicUserResponse struct {
-	ID        int       `json:"id"`
-	Username  string    `json:"username"`
-	Nickname  string    `json:"nickname"`
-	Avatar    string    `json:"avatar"`
-	Phone     *string   `json:"phone,omitempty"`
-	Email     *string   `json:"email,omitempty"`
-	Status    int       `json:"status"`
-	CreatedAt time.Time `json:"createdAt"`
+	ID         int                            `json:"id"`
+	Username   string                         `json:"username"`
+	Nickname   string                         `json:"nickname"`
+	Avatar     string                         `json:"avatar"`
+	Phone      *string                        `json:"phone,omitempty"`
+	Email      *string                        `json:"email,omitempty"`
+	Status     int                            `json:"status"`
+	Membership *model.ClientMembershipSummary `json:"membership,omitempty"`
+	CreatedAt  time.Time                      `json:"createdAt"`
 }
 
 // UserServer 处理用户端注册、双 Token 登录/刷新/退出、资料维护、改密与注销 HTTP 接口。
-type UserServer struct{ users UserService }
+type UserServer struct {
+	users       UserService
+	memberships MembershipService
+}
 
 // NewUserServer 创建用户端用户 HTTP Handler。
 func NewUserServer(users UserService) *UserServer {
 	return &UserServer{users: users}
+}
+
+// SetMembershipService 注入可选会员服务，用于在 /api/v1/users/me 响应中附带轻量会员摘要。
+func (s *UserServer) SetMembershipService(memberships MembershipService) *UserServer {
+	s.memberships = memberships
+	return s
 }
 
 // Register 在当前产品子库中注册新用户，成功返回 HTTP 201。
@@ -323,7 +333,13 @@ func (s *UserServer) Me(ctx *gin.Context) {
 		writeError(ctx, err)
 		return
 	}
-	httpx.Success(ctx, publicUserView(found), "user loaded")
+	view := publicUserView(found)
+	if s.memberships != nil {
+		if summary, mErr := s.memberships.GetMyMembership(ctx.Request.Context(), productTarget(prod), principal.UserID); mErr == nil {
+			view.Membership = &summary
+		}
+	}
+	httpx.Success(ctx, view, "user loaded")
 }
 
 // UpdateProfile 允许当前已登录用户自助修改昵称与头像。

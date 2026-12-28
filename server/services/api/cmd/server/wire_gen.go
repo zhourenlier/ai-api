@@ -21,10 +21,12 @@ import (
 	"project.com/pkg/logging"
 	"project.com/pkg/oauthx"
 	"project.com/pkg/observability"
+	"project.com/pkg/paygateway"
 	"project.com/pkg/redisx"
 	"project.com/pkg/storage"
 	"project.com/services/api/api/v1"
 	"project.com/services/api/internal/biz"
+	"project.com/services/api/internal/biz/commerce"
 	"project.com/services/api/internal/repository"
 	"project.com/services/api/internal/server"
 	"project.com/services/common"
@@ -83,7 +85,9 @@ func wireApp() (*app.HTTPApplication, func(), error) {
 	verifier := auth.New(configs)
 	locker := redisx.NewLocker(client)
 	userUsecase := biz.NewUserUsecase(userRepository, userSessionRepository, authConfigUsecase, smsUsecase, emailUsecase, publisher, verifier, configs, cache, locker)
-	userServer := v1.NewUserServer(userUsecase)
+	membershipRepository := repository.NewMembershipRepository(productDBManager)
+	membershipUsecase := commerce.NewMembershipUsecase(membershipRepository, cache, logger)
+	userServer := v1.NewWiredUserServer(userUsecase, membershipUsecase)
 	registry, err := oauthx.NewRegistry(configs)
 	if err != nil {
 		cleanup4()
@@ -111,6 +115,14 @@ func wireApp() (*app.HTTPApplication, func(), error) {
 	planRepository := repository.NewPlanRepository(productDBManager)
 	planUsecase := biz.NewPlanUsecase(planRepository, cache)
 	planServer := v1.NewPlanServer(planUsecase)
+	couponRepository := repository.NewCouponRepository(productDBManager)
+	couponUsecase := commerce.NewCouponUsecase(couponRepository, cache, locker)
+	couponServer := v1.NewCouponServer(couponUsecase)
+	membershipServer := v1.NewMembershipServer(membershipUsecase)
+	orderRepository := repository.NewOrderRepository(productDBManager)
+	paygatewayRegistry := paygateway.DefaultRegistry()
+	orderUsecase := commerce.NewOrderUsecase(orderRepository, paygatewayRegistry, publisher, cache, locker, logger)
+	orderServer := v1.NewOrderServer(orderUsecase)
 	servers := &v1.Servers{
 		AuthConfig: authConfigServer,
 		Captcha:    captchaServer,
@@ -122,6 +134,9 @@ func wireApp() (*app.HTTPApplication, func(), error) {
 		Crypto:     cryptoServer,
 		Storage:    storageServer,
 		Plan:       planServer,
+		Coupon:     couponServer,
+		Membership: membershipServer,
+		Order:      orderServer,
 	}
 	productResolverMiddleware := common.NewCachedProductResolver(masterLookupAdapter, cache)
 	productMaintenanceMiddleware := common.NewCachedProductMaintenance(masterLookupAdapter, cache)

@@ -60,6 +60,39 @@ export type MembershipPlanInfo = components['schemas']['MembershipPlanInfo'];
 export type PointsPlanInfo = components['schemas']['PointsPlanInfo'];
 export type ClientPlan = components['schemas']['ClientPlan'];
 export type ClientPlanListData = components['schemas']['ClientPlanListData'];
+export type ClientCoupon = components['schemas']['ClientCoupon'];
+export type ClientCouponListData = components['schemas']['ClientCouponListData'];
+export type ClientUserCoupon = components['schemas']['ClientUserCoupon'];
+export type ClientUserCouponPage = components['schemas']['ClientUserCouponPage'];
+export type ClientMembershipSummary = components['schemas']['ClientMembershipSummary'];
+export type ClientMembershipGrant = components['schemas']['ClientMembershipGrant'];
+export type ClientMembershipGrantPage = components['schemas']['ClientMembershipGrantPage'];
+export type ClientOrderPreview = components['schemas']['ClientOrderPreview'];
+export type ClientOrderView = components['schemas']['ClientOrderView'];
+export type ClientOrderPage = components['schemas']['ClientOrderPage'];
+
+export interface PageQuery {
+  page?: number;
+  pageSize?: number;
+}
+export interface ListMyCouponsQuery extends PageQuery {
+  status?: number;
+}
+export interface ClientOrderPreviewInput {
+  planId: number;
+  userCouponId?: number;
+  customPriceCents?: number;
+}
+export interface ClientOrderCreateInput {
+  planId: number;
+  userCouponId?: number;
+  customPriceCents?: number;
+  bizOrderNo?: string;
+  notifyUrl?: string;
+  source?: string;
+  clientRequestId?: string;
+  params?: Record<string, unknown>;
+}
 
 /** 单产品 503 维护公告详情。 */
 export interface MaintenanceBannerInfo {

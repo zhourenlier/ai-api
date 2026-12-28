@@ -93,6 +93,13 @@ func RegisterRoutes(
 	if resolveProduct != nil {
 		productScoped.Use(resolveProduct)
 	}
+	registerProductScopedRoutes(productScoped, servers, middlewares)
+}
+
+// registerProductScopedRoutes 注册挂载于产品上下文（X-Product-Key）下的全部产品子库业务路由。
+func registerProductScopedRoutes(productScoped *gin.RouterGroup, servers *v1.Servers, middlewares RouteMiddlewares) {
+	authorize := middlewares.Authorize
+	audit := middlewares.Audit
 	productScoped.GET("/product-users", authorize("product.user.read"), servers.ProductUser.List)
 	productScoped.POST("/product-users", audit("product.user.create", "product-user.create", "product_user"), authorize("product.user.create"), servers.ProductUser.Create)
 	productScoped.GET("/product-users/:id", authorize("product.user.read"), servers.ProductUser.Get)
@@ -130,5 +137,34 @@ func RegisterRoutes(
 		productScoped.GET("/points-plans/:id", authorize("product.plan.points.read"), servers.Plan.GetPoints)
 		productScoped.PATCH("/points-plans/:id", audit("product.plan.points.update", "points-plan.update", "plan"), authorize("product.plan.points.update"), servers.Plan.UpdatePoints)
 		productScoped.DELETE("/points-plans/:id", audit("product.plan.points.delete", "points-plan.delete", "plan"), authorize("product.plan.points.delete"), servers.Plan.DeletePoints)
+	}
+	if servers.Coupon != nil {
+		productScoped.GET("/coupons", authorize("product.coupon.read"), servers.Coupon.List)
+		productScoped.POST("/coupons", audit("product.coupon.create", "coupon.create", "coupon"), authorize("product.coupon.create"), servers.Coupon.Create)
+		productScoped.GET("/coupons/:id", authorize("product.coupon.read"), servers.Coupon.Get)
+		productScoped.PATCH("/coupons/:id", audit("product.coupon.update", "coupon.update", "coupon"), authorize("product.coupon.update"), servers.Coupon.Update)
+		productScoped.DELETE("/coupons/:id", audit("product.coupon.delete", "coupon.delete", "coupon"), authorize("product.coupon.delete"), servers.Coupon.Delete)
+		productScoped.POST("/coupons/:id/grant", audit("product.coupon.grant", "coupon.grant", "coupon"), authorize("product.coupon.grant"), servers.Coupon.Grant)
+		productScoped.GET("/user-coupons", authorize("product.coupon.read"), servers.Coupon.ListUserCoupons)
+		productScoped.POST("/user-coupons/:id/revoke", audit("product.coupon.update", "user-coupon.revoke", "user_coupon"), authorize("product.coupon.update"), servers.Coupon.RevokeUserCoupon)
+		productScoped.GET("/coupon-usages", authorize("product.coupon.read"), servers.Coupon.ListUsages)
+	}
+	if servers.Membership != nil {
+		productScoped.GET("/product-users/:id/membership", authorize("product.membership.read"), servers.Membership.GetUserMembership)
+		productScoped.GET("/membership-grants", authorize("product.membership.read"), servers.Membership.ListGrants)
+		productScoped.POST("/membership-grants", audit("product.membership.grant", "membership-grant.create", "membership_grant"), authorize("product.membership.grant"), servers.Membership.GrantByAdmin)
+		productScoped.POST("/membership-grants/:id/revoke", audit("product.membership.revoke", "membership-grant.revoke", "membership_grant"), authorize("product.membership.revoke"), servers.Membership.RevokeGrant)
+	}
+	if servers.Order != nil {
+		productScoped.GET("/orders", authorize("product.order.read"), servers.Order.ListOrders)
+		productScoped.GET("/orders/:id", authorize("product.order.read"), servers.Order.GetOrder)
+		productScoped.GET("/temp-orders", authorize("product.order.read"), servers.Order.ListTempOrders)
+		productScoped.POST("/orders/:id/refund", audit("product.order.refund", "order.refund", "order"), authorize("product.order.refund"), servers.Order.RefundOrder)
+		productScoped.POST("/orders/:id/retry-fulfill", audit("product.order.refund", "order.retry-fulfill", "order"), authorize("product.order.refund"), servers.Order.RetryFulfill)
+		productScoped.GET("/order-refunds", authorize("product.order.read"), servers.Order.ListRefunds)
+		productScoped.GET("/product-settings/payment-callback", authorize("product.order.callback"), servers.Order.GetPaymentCallbackSetting)
+		productScoped.PATCH("/product-settings/payment-callback", audit("product.order.callback", "payment-callback-setting.update", "product_setting"), authorize("product.order.callback"), servers.Order.UpdatePaymentCallbackSetting)
+		productScoped.GET("/order-callbacks", authorize("product.order.callback"), servers.Order.ListCallbacks)
+		productScoped.POST("/order-callbacks/:id/retry", audit("product.order.callback", "order-callback.retry", "order_callback"), authorize("product.order.callback"), servers.Order.RetryCallback)
 	}
 }

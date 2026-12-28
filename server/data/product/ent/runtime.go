@@ -5,6 +5,13 @@ package ent
 import (
 	"time"
 
+	"project.com/data/product/ent/coupon"
+	"project.com/data/product/ent/couponusage"
+	"project.com/data/product/ent/membershipgrant"
+	"project.com/data/product/ent/order"
+	"project.com/data/product/ent/ordercallback"
+	"project.com/data/product/ent/orderextra"
+	"project.com/data/product/ent/orderrefund"
 	"project.com/data/product/ent/plan"
 	"project.com/data/product/ent/processedmessage"
 	"project.com/data/product/ent/schema"
@@ -12,7 +19,10 @@ import (
 	"project.com/data/product/ent/source"
 	"project.com/data/product/ent/sourcedailystat"
 	"project.com/data/product/ent/sourceeventlog"
+	"project.com/data/product/ent/temporder"
 	"project.com/data/product/ent/user"
+	"project.com/data/product/ent/usercoupon"
+	"project.com/data/product/ent/usermembership"
 	"project.com/data/product/ent/useroauthbinding"
 	"project.com/data/product/ent/useroperationlog"
 	"project.com/data/product/ent/usersession"
@@ -22,6 +32,584 @@ import (
 // (default values, validators, hooks and policies) and stitches it
 // to their package variables.
 func init() {
+	couponFields := schema.Coupon{}.Fields()
+	_ = couponFields
+	// couponDescCode is the schema descriptor for code field.
+	couponDescCode := couponFields[0].Descriptor()
+	// coupon.CodeValidator is a validator for the "code" field. It is called by the builders before save.
+	coupon.CodeValidator = func() func(string) error {
+		validators := couponDescCode.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(code string) error {
+			for _, fn := range fns {
+				if err := fn(code); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// couponDescName is the schema descriptor for name field.
+	couponDescName := couponFields[1].Descriptor()
+	// coupon.NameValidator is a validator for the "name" field. It is called by the builders before save.
+	coupon.NameValidator = func() func(string) error {
+		validators := couponDescName.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(name string) error {
+			for _, fn := range fns {
+				if err := fn(name); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// couponDescIsPublic is the schema descriptor for is_public field.
+	couponDescIsPublic := couponFields[2].Descriptor()
+	// coupon.DefaultIsPublic holds the default value on creation for the is_public field.
+	coupon.DefaultIsPublic = couponDescIsPublic.Default.(bool)
+	// couponDescScopeType is the schema descriptor for scope_type field.
+	couponDescScopeType := couponFields[3].Descriptor()
+	// coupon.DefaultScopeType holds the default value on creation for the scope_type field.
+	coupon.DefaultScopeType = couponDescScopeType.Default.(int)
+	// couponDescPlanTypes is the schema descriptor for plan_types field.
+	couponDescPlanTypes := couponFields[4].Descriptor()
+	// coupon.DefaultPlanTypes holds the default value on creation for the plan_types field.
+	coupon.DefaultPlanTypes = couponDescPlanTypes.Default.([]int)
+	// couponDescPlanIds is the schema descriptor for plan_ids field.
+	couponDescPlanIds := couponFields[5].Descriptor()
+	// coupon.DefaultPlanIds holds the default value on creation for the plan_ids field.
+	coupon.DefaultPlanIds = couponDescPlanIds.Default.([]int)
+	// couponDescDiscountValue is the schema descriptor for discount_value field.
+	couponDescDiscountValue := couponFields[7].Descriptor()
+	// coupon.DefaultDiscountValue holds the default value on creation for the discount_value field.
+	coupon.DefaultDiscountValue = couponDescDiscountValue.Default.(int64)
+	// couponDescMinAmountCents is the schema descriptor for min_amount_cents field.
+	couponDescMinAmountCents := couponFields[8].Descriptor()
+	// coupon.DefaultMinAmountCents holds the default value on creation for the min_amount_cents field.
+	coupon.DefaultMinAmountCents = couponDescMinAmountCents.Default.(int64)
+	// couponDescExpireType is the schema descriptor for expire_type field.
+	couponDescExpireType := couponFields[11].Descriptor()
+	// coupon.DefaultExpireType holds the default value on creation for the expire_type field.
+	coupon.DefaultExpireType = couponDescExpireType.Default.(int)
+	// couponDescExpireDays is the schema descriptor for expire_days field.
+	couponDescExpireDays := couponFields[12].Descriptor()
+	// coupon.DefaultExpireDays holds the default value on creation for the expire_days field.
+	coupon.DefaultExpireDays = couponDescExpireDays.Default.(int)
+	// couponDescTotalCount is the schema descriptor for total_count field.
+	couponDescTotalCount := couponFields[14].Descriptor()
+	// coupon.DefaultTotalCount holds the default value on creation for the total_count field.
+	coupon.DefaultTotalCount = couponDescTotalCount.Default.(int)
+	// couponDescPerUserLimit is the schema descriptor for per_user_limit field.
+	couponDescPerUserLimit := couponFields[15].Descriptor()
+	// coupon.DefaultPerUserLimit holds the default value on creation for the per_user_limit field.
+	coupon.DefaultPerUserLimit = couponDescPerUserLimit.Default.(int)
+	// couponDescClaimedCount is the schema descriptor for claimed_count field.
+	couponDescClaimedCount := couponFields[16].Descriptor()
+	// coupon.DefaultClaimedCount holds the default value on creation for the claimed_count field.
+	coupon.DefaultClaimedCount = couponDescClaimedCount.Default.(int)
+	// couponDescClaimedUserCount is the schema descriptor for claimed_user_count field.
+	couponDescClaimedUserCount := couponFields[17].Descriptor()
+	// coupon.DefaultClaimedUserCount holds the default value on creation for the claimed_user_count field.
+	coupon.DefaultClaimedUserCount = couponDescClaimedUserCount.Default.(int)
+	// couponDescUsedCount is the schema descriptor for used_count field.
+	couponDescUsedCount := couponFields[18].Descriptor()
+	// coupon.DefaultUsedCount holds the default value on creation for the used_count field.
+	coupon.DefaultUsedCount = couponDescUsedCount.Default.(int)
+	// couponDescUsedUserCount is the schema descriptor for used_user_count field.
+	couponDescUsedUserCount := couponFields[19].Descriptor()
+	// coupon.DefaultUsedUserCount holds the default value on creation for the used_user_count field.
+	coupon.DefaultUsedUserCount = couponDescUsedUserCount.Default.(int)
+	// couponDescStatus is the schema descriptor for status field.
+	couponDescStatus := couponFields[20].Descriptor()
+	// coupon.DefaultStatus holds the default value on creation for the status field.
+	coupon.DefaultStatus = couponDescStatus.Default.(int)
+	// couponDescRemark is the schema descriptor for remark field.
+	couponDescRemark := couponFields[21].Descriptor()
+	// coupon.DefaultRemark holds the default value on creation for the remark field.
+	coupon.DefaultRemark = couponDescRemark.Default.(string)
+	// coupon.RemarkValidator is a validator for the "remark" field. It is called by the builders before save.
+	coupon.RemarkValidator = couponDescRemark.Validators[0].(func(string) error)
+	// couponDescCreatedAt is the schema descriptor for created_at field.
+	couponDescCreatedAt := couponFields[22].Descriptor()
+	// coupon.DefaultCreatedAt holds the default value on creation for the created_at field.
+	coupon.DefaultCreatedAt = couponDescCreatedAt.Default.(func() time.Time)
+	// couponDescUpdatedAt is the schema descriptor for updated_at field.
+	couponDescUpdatedAt := couponFields[23].Descriptor()
+	// coupon.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	coupon.DefaultUpdatedAt = couponDescUpdatedAt.Default.(func() time.Time)
+	// coupon.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	coupon.UpdateDefaultUpdatedAt = couponDescUpdatedAt.UpdateDefault.(func() time.Time)
+	couponusageFields := schema.CouponUsage{}.Fields()
+	_ = couponusageFields
+	// couponusageDescCouponID is the schema descriptor for coupon_id field.
+	couponusageDescCouponID := couponusageFields[0].Descriptor()
+	// couponusage.CouponIDValidator is a validator for the "coupon_id" field. It is called by the builders before save.
+	couponusage.CouponIDValidator = couponusageDescCouponID.Validators[0].(func(int) error)
+	// couponusageDescUserCouponID is the schema descriptor for user_coupon_id field.
+	couponusageDescUserCouponID := couponusageFields[1].Descriptor()
+	// couponusage.UserCouponIDValidator is a validator for the "user_coupon_id" field. It is called by the builders before save.
+	couponusage.UserCouponIDValidator = couponusageDescUserCouponID.Validators[0].(func(int) error)
+	// couponusageDescUserID is the schema descriptor for user_id field.
+	couponusageDescUserID := couponusageFields[2].Descriptor()
+	// couponusage.UserIDValidator is a validator for the "user_id" field. It is called by the builders before save.
+	couponusage.UserIDValidator = couponusageDescUserID.Validators[0].(func(int) error)
+	// couponusageDescOrderNo is the schema descriptor for order_no field.
+	couponusageDescOrderNo := couponusageFields[3].Descriptor()
+	// couponusage.OrderNoValidator is a validator for the "order_no" field. It is called by the builders before save.
+	couponusage.OrderNoValidator = func() func(string) error {
+		validators := couponusageDescOrderNo.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(order_no string) error {
+			for _, fn := range fns {
+				if err := fn(order_no); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// couponusageDescDiscountCents is the schema descriptor for discount_cents field.
+	couponusageDescDiscountCents := couponusageFields[4].Descriptor()
+	// couponusage.DefaultDiscountCents holds the default value on creation for the discount_cents field.
+	couponusage.DefaultDiscountCents = couponusageDescDiscountCents.Default.(int64)
+	// couponusageDescStatus is the schema descriptor for status field.
+	couponusageDescStatus := couponusageFields[5].Descriptor()
+	// couponusage.DefaultStatus holds the default value on creation for the status field.
+	couponusage.DefaultStatus = couponusageDescStatus.Default.(int)
+	// couponusageDescUsedAt is the schema descriptor for used_at field.
+	couponusageDescUsedAt := couponusageFields[6].Descriptor()
+	// couponusage.DefaultUsedAt holds the default value on creation for the used_at field.
+	couponusage.DefaultUsedAt = couponusageDescUsedAt.Default.(func() time.Time)
+	membershipgrantFields := schema.MembershipGrant{}.Fields()
+	_ = membershipgrantFields
+	// membershipgrantDescUserID is the schema descriptor for user_id field.
+	membershipgrantDescUserID := membershipgrantFields[0].Descriptor()
+	// membershipgrant.UserIDValidator is a validator for the "user_id" field. It is called by the builders before save.
+	membershipgrant.UserIDValidator = membershipgrantDescUserID.Validators[0].(func(int) error)
+	// membershipgrantDescOrderNo is the schema descriptor for order_no field.
+	membershipgrantDescOrderNo := membershipgrantFields[2].Descriptor()
+	// membershipgrant.DefaultOrderNo holds the default value on creation for the order_no field.
+	membershipgrant.DefaultOrderNo = membershipgrantDescOrderNo.Default.(string)
+	// membershipgrant.OrderNoValidator is a validator for the "order_no" field. It is called by the builders before save.
+	membershipgrant.OrderNoValidator = membershipgrantDescOrderNo.Validators[0].(func(string) error)
+	// membershipgrantDescPlanID is the schema descriptor for plan_id field.
+	membershipgrantDescPlanID := membershipgrantFields[3].Descriptor()
+	// membershipgrant.DefaultPlanID holds the default value on creation for the plan_id field.
+	membershipgrant.DefaultPlanID = membershipgrantDescPlanID.Default.(int)
+	// membershipgrantDescOperatorAdminID is the schema descriptor for operator_admin_id field.
+	membershipgrantDescOperatorAdminID := membershipgrantFields[4].Descriptor()
+	// membershipgrant.DefaultOperatorAdminID holds the default value on creation for the operator_admin_id field.
+	membershipgrant.DefaultOperatorAdminID = membershipgrantDescOperatorAdminID.Default.(int)
+	// membershipgrantDescIsLifetime is the schema descriptor for is_lifetime field.
+	membershipgrantDescIsLifetime := membershipgrantFields[6].Descriptor()
+	// membershipgrant.DefaultIsLifetime holds the default value on creation for the is_lifetime field.
+	membershipgrant.DefaultIsLifetime = membershipgrantDescIsLifetime.Default.(bool)
+	// membershipgrantDescDurationUnit is the schema descriptor for duration_unit field.
+	membershipgrantDescDurationUnit := membershipgrantFields[7].Descriptor()
+	// membershipgrant.DurationUnitValidator is a validator for the "duration_unit" field. It is called by the builders before save.
+	membershipgrant.DurationUnitValidator = func() func(string) error {
+		validators := membershipgrantDescDurationUnit.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(duration_unit string) error {
+			for _, fn := range fns {
+				if err := fn(duration_unit); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// membershipgrantDescDurationValue is the schema descriptor for duration_value field.
+	membershipgrantDescDurationValue := membershipgrantFields[8].Descriptor()
+	// membershipgrant.DefaultDurationValue holds the default value on creation for the duration_value field.
+	membershipgrant.DefaultDurationValue = membershipgrantDescDurationValue.Default.(int)
+	// membershipgrantDescGrantedSeconds is the schema descriptor for granted_seconds field.
+	membershipgrantDescGrantedSeconds := membershipgrantFields[9].Descriptor()
+	// membershipgrant.DefaultGrantedSeconds holds the default value on creation for the granted_seconds field.
+	membershipgrant.DefaultGrantedSeconds = membershipgrantDescGrantedSeconds.Default.(int64)
+	// membershipgrantDescStatus is the schema descriptor for status field.
+	membershipgrantDescStatus := membershipgrantFields[12].Descriptor()
+	// membershipgrant.DefaultStatus holds the default value on creation for the status field.
+	membershipgrant.DefaultStatus = membershipgrantDescStatus.Default.(int)
+	// membershipgrantDescRemark is the schema descriptor for remark field.
+	membershipgrantDescRemark := membershipgrantFields[14].Descriptor()
+	// membershipgrant.DefaultRemark holds the default value on creation for the remark field.
+	membershipgrant.DefaultRemark = membershipgrantDescRemark.Default.(string)
+	// membershipgrant.RemarkValidator is a validator for the "remark" field. It is called by the builders before save.
+	membershipgrant.RemarkValidator = membershipgrantDescRemark.Validators[0].(func(string) error)
+	// membershipgrantDescCreatedAt is the schema descriptor for created_at field.
+	membershipgrantDescCreatedAt := membershipgrantFields[15].Descriptor()
+	// membershipgrant.DefaultCreatedAt holds the default value on creation for the created_at field.
+	membershipgrant.DefaultCreatedAt = membershipgrantDescCreatedAt.Default.(func() time.Time)
+	// membershipgrantDescUpdatedAt is the schema descriptor for updated_at field.
+	membershipgrantDescUpdatedAt := membershipgrantFields[16].Descriptor()
+	// membershipgrant.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	membershipgrant.DefaultUpdatedAt = membershipgrantDescUpdatedAt.Default.(func() time.Time)
+	// membershipgrant.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	membershipgrant.UpdateDefaultUpdatedAt = membershipgrantDescUpdatedAt.UpdateDefault.(func() time.Time)
+	orderFields := schema.Order{}.Fields()
+	_ = orderFields
+	// orderDescOrderNo is the schema descriptor for order_no field.
+	orderDescOrderNo := orderFields[0].Descriptor()
+	// order.OrderNoValidator is a validator for the "order_no" field. It is called by the builders before save.
+	order.OrderNoValidator = func() func(string) error {
+		validators := orderDescOrderNo.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(order_no string) error {
+			for _, fn := range fns {
+				if err := fn(order_no); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// orderDescBizOrderNo is the schema descriptor for biz_order_no field.
+	orderDescBizOrderNo := orderFields[1].Descriptor()
+	// order.DefaultBizOrderNo holds the default value on creation for the biz_order_no field.
+	order.DefaultBizOrderNo = orderDescBizOrderNo.Default.(string)
+	// order.BizOrderNoValidator is a validator for the "biz_order_no" field. It is called by the builders before save.
+	order.BizOrderNoValidator = orderDescBizOrderNo.Validators[0].(func(string) error)
+	// orderDescSourceClient is the schema descriptor for source_client field.
+	orderDescSourceClient := orderFields[2].Descriptor()
+	// order.DefaultSourceClient holds the default value on creation for the source_client field.
+	order.DefaultSourceClient = orderDescSourceClient.Default.(string)
+	// order.SourceClientValidator is a validator for the "source_client" field. It is called by the builders before save.
+	order.SourceClientValidator = orderDescSourceClient.Validators[0].(func(string) error)
+	// orderDescUserID is the schema descriptor for user_id field.
+	orderDescUserID := orderFields[3].Descriptor()
+	// order.UserIDValidator is a validator for the "user_id" field. It is called by the builders before save.
+	order.UserIDValidator = orderDescUserID.Validators[0].(func(int) error)
+	// orderDescPlanID is the schema descriptor for plan_id field.
+	orderDescPlanID := orderFields[4].Descriptor()
+	// order.PlanIDValidator is a validator for the "plan_id" field. It is called by the builders before save.
+	order.PlanIDValidator = orderDescPlanID.Validators[0].(func(int) error)
+	// orderDescPlanName is the schema descriptor for plan_name field.
+	orderDescPlanName := orderFields[6].Descriptor()
+	// order.PlanNameValidator is a validator for the "plan_name" field. It is called by the builders before save.
+	order.PlanNameValidator = func() func(string) error {
+		validators := orderDescPlanName.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(plan_name string) error {
+			for _, fn := range fns {
+				if err := fn(plan_name); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// orderDescCurrency is the schema descriptor for currency field.
+	orderDescCurrency := orderFields[8].Descriptor()
+	// order.DefaultCurrency holds the default value on creation for the currency field.
+	order.DefaultCurrency = orderDescCurrency.Default.(string)
+	// order.CurrencyValidator is a validator for the "currency" field. It is called by the builders before save.
+	order.CurrencyValidator = orderDescCurrency.Validators[0].(func(string) error)
+	// orderDescIsCustomPrice is the schema descriptor for is_custom_price field.
+	orderDescIsCustomPrice := orderFields[9].Descriptor()
+	// order.DefaultIsCustomPrice holds the default value on creation for the is_custom_price field.
+	order.DefaultIsCustomPrice = orderDescIsCustomPrice.Default.(bool)
+	// orderDescPlanPriceCents is the schema descriptor for plan_price_cents field.
+	orderDescPlanPriceCents := orderFields[10].Descriptor()
+	// order.DefaultPlanPriceCents holds the default value on creation for the plan_price_cents field.
+	order.DefaultPlanPriceCents = orderDescPlanPriceCents.Default.(int64)
+	// orderDescOrderAmountCents is the schema descriptor for order_amount_cents field.
+	orderDescOrderAmountCents := orderFields[11].Descriptor()
+	// order.DefaultOrderAmountCents holds the default value on creation for the order_amount_cents field.
+	order.DefaultOrderAmountCents = orderDescOrderAmountCents.Default.(int64)
+	// orderDescDiscountCents is the schema descriptor for discount_cents field.
+	orderDescDiscountCents := orderFields[12].Descriptor()
+	// order.DefaultDiscountCents holds the default value on creation for the discount_cents field.
+	order.DefaultDiscountCents = orderDescDiscountCents.Default.(int64)
+	// orderDescPaidCents is the schema descriptor for paid_cents field.
+	orderDescPaidCents := orderFields[13].Descriptor()
+	// order.DefaultPaidCents holds the default value on creation for the paid_cents field.
+	order.DefaultPaidCents = orderDescPaidCents.Default.(int64)
+	// orderDescRefundedCents is the schema descriptor for refunded_cents field.
+	orderDescRefundedCents := orderFields[14].Descriptor()
+	// order.DefaultRefundedCents holds the default value on creation for the refunded_cents field.
+	order.DefaultRefundedCents = orderDescRefundedCents.Default.(int64)
+	// orderDescUserCouponID is the schema descriptor for user_coupon_id field.
+	orderDescUserCouponID := orderFields[15].Descriptor()
+	// order.DefaultUserCouponID holds the default value on creation for the user_coupon_id field.
+	order.DefaultUserCouponID = orderDescUserCouponID.Default.(int)
+	// orderDescCouponID is the schema descriptor for coupon_id field.
+	orderDescCouponID := orderFields[16].Descriptor()
+	// order.DefaultCouponID holds the default value on creation for the coupon_id field.
+	order.DefaultCouponID = orderDescCouponID.Default.(int)
+	// orderDescChannelTradeNo is the schema descriptor for channel_trade_no field.
+	orderDescChannelTradeNo := orderFields[18].Descriptor()
+	// order.DefaultChannelTradeNo holds the default value on creation for the channel_trade_no field.
+	order.DefaultChannelTradeNo = orderDescChannelTradeNo.Default.(string)
+	// order.ChannelTradeNoValidator is a validator for the "channel_trade_no" field. It is called by the builders before save.
+	order.ChannelTradeNoValidator = orderDescChannelTradeNo.Validators[0].(func(string) error)
+	// orderDescPayStatus is the schema descriptor for pay_status field.
+	orderDescPayStatus := orderFields[19].Descriptor()
+	// order.DefaultPayStatus holds the default value on creation for the pay_status field.
+	order.DefaultPayStatus = orderDescPayStatus.Default.(int)
+	// orderDescFulfillStatus is the schema descriptor for fulfill_status field.
+	orderDescFulfillStatus := orderFields[20].Descriptor()
+	// order.DefaultFulfillStatus holds the default value on creation for the fulfill_status field.
+	order.DefaultFulfillStatus = orderDescFulfillStatus.Default.(int)
+	// orderDescNotifyURL is the schema descriptor for notify_url field.
+	orderDescNotifyURL := orderFields[21].Descriptor()
+	// order.DefaultNotifyURL holds the default value on creation for the notify_url field.
+	order.DefaultNotifyURL = orderDescNotifyURL.Default.(string)
+	// order.NotifyURLValidator is a validator for the "notify_url" field. It is called by the builders before save.
+	order.NotifyURLValidator = orderDescNotifyURL.Validators[0].(func(string) error)
+	// orderDescCreatedAt is the schema descriptor for created_at field.
+	orderDescCreatedAt := orderFields[27].Descriptor()
+	// order.DefaultCreatedAt holds the default value on creation for the created_at field.
+	order.DefaultCreatedAt = orderDescCreatedAt.Default.(func() time.Time)
+	// orderDescUpdatedAt is the schema descriptor for updated_at field.
+	orderDescUpdatedAt := orderFields[28].Descriptor()
+	// order.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	order.DefaultUpdatedAt = orderDescUpdatedAt.Default.(func() time.Time)
+	// order.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	order.UpdateDefaultUpdatedAt = orderDescUpdatedAt.UpdateDefault.(func() time.Time)
+	ordercallbackFields := schema.OrderCallback{}.Fields()
+	_ = ordercallbackFields
+	// ordercallbackDescOrderID is the schema descriptor for order_id field.
+	ordercallbackDescOrderID := ordercallbackFields[0].Descriptor()
+	// ordercallback.OrderIDValidator is a validator for the "order_id" field. It is called by the builders before save.
+	ordercallback.OrderIDValidator = ordercallbackDescOrderID.Validators[0].(func(int) error)
+	// ordercallbackDescOrderNo is the schema descriptor for order_no field.
+	ordercallbackDescOrderNo := ordercallbackFields[1].Descriptor()
+	// ordercallback.OrderNoValidator is a validator for the "order_no" field. It is called by the builders before save.
+	ordercallback.OrderNoValidator = func() func(string) error {
+		validators := ordercallbackDescOrderNo.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(order_no string) error {
+			for _, fn := range fns {
+				if err := fn(order_no); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// ordercallbackDescRefundNo is the schema descriptor for refund_no field.
+	ordercallbackDescRefundNo := ordercallbackFields[2].Descriptor()
+	// ordercallback.DefaultRefundNo holds the default value on creation for the refund_no field.
+	ordercallback.DefaultRefundNo = ordercallbackDescRefundNo.Default.(string)
+	// ordercallback.RefundNoValidator is a validator for the "refund_no" field. It is called by the builders before save.
+	ordercallback.RefundNoValidator = ordercallbackDescRefundNo.Validators[0].(func(string) error)
+	// ordercallbackDescNotifyURL is the schema descriptor for notify_url field.
+	ordercallbackDescNotifyURL := ordercallbackFields[4].Descriptor()
+	// ordercallback.NotifyURLValidator is a validator for the "notify_url" field. It is called by the builders before save.
+	ordercallback.NotifyURLValidator = func() func(string) error {
+		validators := ordercallbackDescNotifyURL.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(notify_url string) error {
+			for _, fn := range fns {
+				if err := fn(notify_url); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// ordercallbackDescStatus is the schema descriptor for status field.
+	ordercallbackDescStatus := ordercallbackFields[7].Descriptor()
+	// ordercallback.DefaultStatus holds the default value on creation for the status field.
+	ordercallback.DefaultStatus = ordercallbackDescStatus.Default.(int)
+	// ordercallbackDescFailCount is the schema descriptor for fail_count field.
+	ordercallbackDescFailCount := ordercallbackFields[8].Descriptor()
+	// ordercallback.DefaultFailCount holds the default value on creation for the fail_count field.
+	ordercallback.DefaultFailCount = ordercallbackDescFailCount.Default.(int)
+	// ordercallbackDescMaxRetries is the schema descriptor for max_retries field.
+	ordercallbackDescMaxRetries := ordercallbackFields[9].Descriptor()
+	// ordercallback.DefaultMaxRetries holds the default value on creation for the max_retries field.
+	ordercallback.DefaultMaxRetries = ordercallbackDescMaxRetries.Default.(int)
+	// ordercallbackDescLastHTTPCode is the schema descriptor for last_http_code field.
+	ordercallbackDescLastHTTPCode := ordercallbackFields[11].Descriptor()
+	// ordercallback.DefaultLastHTTPCode holds the default value on creation for the last_http_code field.
+	ordercallback.DefaultLastHTTPCode = ordercallbackDescLastHTTPCode.Default.(int)
+	// ordercallbackDescLastError is the schema descriptor for last_error field.
+	ordercallbackDescLastError := ordercallbackFields[12].Descriptor()
+	// ordercallback.DefaultLastError holds the default value on creation for the last_error field.
+	ordercallback.DefaultLastError = ordercallbackDescLastError.Default.(string)
+	// ordercallback.LastErrorValidator is a validator for the "last_error" field. It is called by the builders before save.
+	ordercallback.LastErrorValidator = ordercallbackDescLastError.Validators[0].(func(string) error)
+	// ordercallbackDescCreatedAt is the schema descriptor for created_at field.
+	ordercallbackDescCreatedAt := ordercallbackFields[14].Descriptor()
+	// ordercallback.DefaultCreatedAt holds the default value on creation for the created_at field.
+	ordercallback.DefaultCreatedAt = ordercallbackDescCreatedAt.Default.(func() time.Time)
+	// ordercallbackDescUpdatedAt is the schema descriptor for updated_at field.
+	ordercallbackDescUpdatedAt := ordercallbackFields[15].Descriptor()
+	// ordercallback.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	ordercallback.DefaultUpdatedAt = ordercallbackDescUpdatedAt.Default.(func() time.Time)
+	// ordercallback.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	ordercallback.UpdateDefaultUpdatedAt = ordercallbackDescUpdatedAt.UpdateDefault.(func() time.Time)
+	orderextraFields := schema.OrderExtra{}.Fields()
+	_ = orderextraFields
+	// orderextraDescOrderID is the schema descriptor for order_id field.
+	orderextraDescOrderID := orderextraFields[0].Descriptor()
+	// orderextra.OrderIDValidator is a validator for the "order_id" field. It is called by the builders before save.
+	orderextra.OrderIDValidator = orderextraDescOrderID.Validators[0].(func(int) error)
+	// orderextraDescOrderNo is the schema descriptor for order_no field.
+	orderextraDescOrderNo := orderextraFields[1].Descriptor()
+	// orderextra.OrderNoValidator is a validator for the "order_no" field. It is called by the builders before save.
+	orderextra.OrderNoValidator = func() func(string) error {
+		validators := orderextraDescOrderNo.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(order_no string) error {
+			for _, fn := range fns {
+				if err := fn(order_no); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// orderextraDescSourceID is the schema descriptor for source_id field.
+	orderextraDescSourceID := orderextraFields[2].Descriptor()
+	// orderextra.DefaultSourceID holds the default value on creation for the source_id field.
+	orderextra.DefaultSourceID = orderextraDescSourceID.Default.(int)
+	// orderextraDescDeviceCode is the schema descriptor for device_code field.
+	orderextraDescDeviceCode := orderextraFields[3].Descriptor()
+	// orderextra.DefaultDeviceCode holds the default value on creation for the device_code field.
+	orderextra.DefaultDeviceCode = orderextraDescDeviceCode.Default.(string)
+	// orderextra.DeviceCodeValidator is a validator for the "device_code" field. It is called by the builders before save.
+	orderextra.DeviceCodeValidator = orderextraDescDeviceCode.Validators[0].(func(string) error)
+	// orderextraDescDeviceOs is the schema descriptor for device_os field.
+	orderextraDescDeviceOs := orderextraFields[4].Descriptor()
+	// orderextra.DefaultDeviceOs holds the default value on creation for the device_os field.
+	orderextra.DefaultDeviceOs = orderextraDescDeviceOs.Default.(int)
+	// orderextraDescClientIP is the schema descriptor for client_ip field.
+	orderextraDescClientIP := orderextraFields[5].Descriptor()
+	// orderextra.DefaultClientIP holds the default value on creation for the client_ip field.
+	orderextra.DefaultClientIP = orderextraDescClientIP.Default.(string)
+	// orderextra.ClientIPValidator is a validator for the "client_ip" field. It is called by the builders before save.
+	orderextra.ClientIPValidator = orderextraDescClientIP.Validators[0].(func(string) error)
+	// orderextraDescUserAgent is the schema descriptor for user_agent field.
+	orderextraDescUserAgent := orderextraFields[6].Descriptor()
+	// orderextra.DefaultUserAgent holds the default value on creation for the user_agent field.
+	orderextra.DefaultUserAgent = orderextraDescUserAgent.Default.(string)
+	// orderextra.UserAgentValidator is a validator for the "user_agent" field. It is called by the builders before save.
+	orderextra.UserAgentValidator = orderextraDescUserAgent.Validators[0].(func(string) error)
+	// orderextraDescCreatedAt is the schema descriptor for created_at field.
+	orderextraDescCreatedAt := orderextraFields[8].Descriptor()
+	// orderextra.DefaultCreatedAt holds the default value on creation for the created_at field.
+	orderextra.DefaultCreatedAt = orderextraDescCreatedAt.Default.(func() time.Time)
+	// orderextraDescUpdatedAt is the schema descriptor for updated_at field.
+	orderextraDescUpdatedAt := orderextraFields[9].Descriptor()
+	// orderextra.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	orderextra.DefaultUpdatedAt = orderextraDescUpdatedAt.Default.(func() time.Time)
+	// orderextra.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	orderextra.UpdateDefaultUpdatedAt = orderextraDescUpdatedAt.UpdateDefault.(func() time.Time)
+	orderrefundFields := schema.OrderRefund{}.Fields()
+	_ = orderrefundFields
+	// orderrefundDescRefundNo is the schema descriptor for refund_no field.
+	orderrefundDescRefundNo := orderrefundFields[0].Descriptor()
+	// orderrefund.RefundNoValidator is a validator for the "refund_no" field. It is called by the builders before save.
+	orderrefund.RefundNoValidator = func() func(string) error {
+		validators := orderrefundDescRefundNo.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(refund_no string) error {
+			for _, fn := range fns {
+				if err := fn(refund_no); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// orderrefundDescOrderID is the schema descriptor for order_id field.
+	orderrefundDescOrderID := orderrefundFields[1].Descriptor()
+	// orderrefund.OrderIDValidator is a validator for the "order_id" field. It is called by the builders before save.
+	orderrefund.OrderIDValidator = orderrefundDescOrderID.Validators[0].(func(int) error)
+	// orderrefundDescOrderNo is the schema descriptor for order_no field.
+	orderrefundDescOrderNo := orderrefundFields[2].Descriptor()
+	// orderrefund.OrderNoValidator is a validator for the "order_no" field. It is called by the builders before save.
+	orderrefund.OrderNoValidator = func() func(string) error {
+		validators := orderrefundDescOrderNo.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(order_no string) error {
+			for _, fn := range fns {
+				if err := fn(order_no); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// orderrefundDescUserID is the schema descriptor for user_id field.
+	orderrefundDescUserID := orderrefundFields[3].Descriptor()
+	// orderrefund.UserIDValidator is a validator for the "user_id" field. It is called by the builders before save.
+	orderrefund.UserIDValidator = orderrefundDescUserID.Validators[0].(func(int) error)
+	// orderrefundDescRefundCents is the schema descriptor for refund_cents field.
+	orderrefundDescRefundCents := orderrefundFields[5].Descriptor()
+	// orderrefund.DefaultRefundCents holds the default value on creation for the refund_cents field.
+	orderrefund.DefaultRefundCents = orderrefundDescRefundCents.Default.(int64)
+	// orderrefundDescUserCouponID is the schema descriptor for user_coupon_id field.
+	orderrefundDescUserCouponID := orderrefundFields[6].Descriptor()
+	// orderrefund.DefaultUserCouponID holds the default value on creation for the user_coupon_id field.
+	orderrefund.DefaultUserCouponID = orderrefundDescUserCouponID.Default.(int)
+	// orderrefundDescStatus is the schema descriptor for status field.
+	orderrefundDescStatus := orderrefundFields[7].Descriptor()
+	// orderrefund.DefaultStatus holds the default value on creation for the status field.
+	orderrefund.DefaultStatus = orderrefundDescStatus.Default.(int)
+	// orderrefundDescChannelRefundNo is the schema descriptor for channel_refund_no field.
+	orderrefundDescChannelRefundNo := orderrefundFields[8].Descriptor()
+	// orderrefund.DefaultChannelRefundNo holds the default value on creation for the channel_refund_no field.
+	orderrefund.DefaultChannelRefundNo = orderrefundDescChannelRefundNo.Default.(string)
+	// orderrefund.ChannelRefundNoValidator is a validator for the "channel_refund_no" field. It is called by the builders before save.
+	orderrefund.ChannelRefundNoValidator = orderrefundDescChannelRefundNo.Validators[0].(func(string) error)
+	// orderrefundDescReason is the schema descriptor for reason field.
+	orderrefundDescReason := orderrefundFields[9].Descriptor()
+	// orderrefund.DefaultReason holds the default value on creation for the reason field.
+	orderrefund.DefaultReason = orderrefundDescReason.Default.(string)
+	// orderrefund.ReasonValidator is a validator for the "reason" field. It is called by the builders before save.
+	orderrefund.ReasonValidator = orderrefundDescReason.Validators[0].(func(string) error)
+	// orderrefundDescOperatorAdminID is the schema descriptor for operator_admin_id field.
+	orderrefundDescOperatorAdminID := orderrefundFields[10].Descriptor()
+	// orderrefund.DefaultOperatorAdminID holds the default value on creation for the operator_admin_id field.
+	orderrefund.DefaultOperatorAdminID = orderrefundDescOperatorAdminID.Default.(int)
+	// orderrefundDescCreatedAt is the schema descriptor for created_at field.
+	orderrefundDescCreatedAt := orderrefundFields[13].Descriptor()
+	// orderrefund.DefaultCreatedAt holds the default value on creation for the created_at field.
+	orderrefund.DefaultCreatedAt = orderrefundDescCreatedAt.Default.(func() time.Time)
+	// orderrefundDescUpdatedAt is the schema descriptor for updated_at field.
+	orderrefundDescUpdatedAt := orderrefundFields[14].Descriptor()
+	// orderrefund.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	orderrefund.DefaultUpdatedAt = orderrefundDescUpdatedAt.Default.(func() time.Time)
+	// orderrefund.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	orderrefund.UpdateDefaultUpdatedAt = orderrefundDescUpdatedAt.UpdateDefault.(func() time.Time)
 	planFields := schema.Plan{}.Fields()
 	_ = planFields
 	// planDescCode is the schema descriptor for code field.
@@ -86,26 +674,30 @@ func init() {
 	planDescOriginalPriceCents := planFields[7].Descriptor()
 	// plan.DefaultOriginalPriceCents holds the default value on creation for the original_price_cents field.
 	plan.DefaultOriginalPriceCents = planDescOriginalPriceCents.Default.(int64)
+	// planDescAllowCustomPrice is the schema descriptor for allow_custom_price field.
+	planDescAllowCustomPrice := planFields[8].Descriptor()
+	// plan.DefaultAllowCustomPrice holds the default value on creation for the allow_custom_price field.
+	plan.DefaultAllowCustomPrice = planDescAllowCustomPrice.Default.(bool)
 	// planDescStatus is the schema descriptor for status field.
-	planDescStatus := planFields[8].Descriptor()
+	planDescStatus := planFields[9].Descriptor()
 	// plan.DefaultStatus holds the default value on creation for the status field.
 	plan.DefaultStatus = planDescStatus.Default.(int)
 	// planDescSortOrder is the schema descriptor for sort_order field.
-	planDescSortOrder := planFields[9].Descriptor()
+	planDescSortOrder := planFields[10].Descriptor()
 	// plan.DefaultSortOrder holds the default value on creation for the sort_order field.
 	plan.DefaultSortOrder = planDescSortOrder.Default.(int)
 	// planDescRemark is the schema descriptor for remark field.
-	planDescRemark := planFields[13].Descriptor()
+	planDescRemark := planFields[14].Descriptor()
 	// plan.DefaultRemark holds the default value on creation for the remark field.
 	plan.DefaultRemark = planDescRemark.Default.(string)
 	// plan.RemarkValidator is a validator for the "remark" field. It is called by the builders before save.
 	plan.RemarkValidator = planDescRemark.Validators[0].(func(string) error)
 	// planDescCreatedAt is the schema descriptor for created_at field.
-	planDescCreatedAt := planFields[14].Descriptor()
+	planDescCreatedAt := planFields[15].Descriptor()
 	// plan.DefaultCreatedAt holds the default value on creation for the created_at field.
 	plan.DefaultCreatedAt = planDescCreatedAt.Default.(func() time.Time)
 	// planDescUpdatedAt is the schema descriptor for updated_at field.
-	planDescUpdatedAt := planFields[15].Descriptor()
+	planDescUpdatedAt := planFields[16].Descriptor()
 	// plan.DefaultUpdatedAt holds the default value on creation for the updated_at field.
 	plan.DefaultUpdatedAt = planDescUpdatedAt.Default.(func() time.Time)
 	// plan.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
@@ -248,6 +840,140 @@ func init() {
 	sourceeventlog.DefaultUpdatedAt = sourceeventlogDescUpdatedAt.Default.(func() time.Time)
 	// sourceeventlog.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	sourceeventlog.UpdateDefaultUpdatedAt = sourceeventlogDescUpdatedAt.UpdateDefault.(func() time.Time)
+	temporderFields := schema.TempOrder{}.Fields()
+	_ = temporderFields
+	// temporderDescOrderNo is the schema descriptor for order_no field.
+	temporderDescOrderNo := temporderFields[0].Descriptor()
+	// temporder.OrderNoValidator is a validator for the "order_no" field. It is called by the builders before save.
+	temporder.OrderNoValidator = func() func(string) error {
+		validators := temporderDescOrderNo.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(order_no string) error {
+			for _, fn := range fns {
+				if err := fn(order_no); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// temporderDescBizOrderNo is the schema descriptor for biz_order_no field.
+	temporderDescBizOrderNo := temporderFields[1].Descriptor()
+	// temporder.DefaultBizOrderNo holds the default value on creation for the biz_order_no field.
+	temporder.DefaultBizOrderNo = temporderDescBizOrderNo.Default.(string)
+	// temporder.BizOrderNoValidator is a validator for the "biz_order_no" field. It is called by the builders before save.
+	temporder.BizOrderNoValidator = temporderDescBizOrderNo.Validators[0].(func(string) error)
+	// temporderDescSourceClient is the schema descriptor for source_client field.
+	temporderDescSourceClient := temporderFields[2].Descriptor()
+	// temporder.DefaultSourceClient holds the default value on creation for the source_client field.
+	temporder.DefaultSourceClient = temporderDescSourceClient.Default.(string)
+	// temporder.SourceClientValidator is a validator for the "source_client" field. It is called by the builders before save.
+	temporder.SourceClientValidator = temporderDescSourceClient.Validators[0].(func(string) error)
+	// temporderDescUserID is the schema descriptor for user_id field.
+	temporderDescUserID := temporderFields[3].Descriptor()
+	// temporder.UserIDValidator is a validator for the "user_id" field. It is called by the builders before save.
+	temporder.UserIDValidator = temporderDescUserID.Validators[0].(func(int) error)
+	// temporderDescPlanID is the schema descriptor for plan_id field.
+	temporderDescPlanID := temporderFields[4].Descriptor()
+	// temporder.PlanIDValidator is a validator for the "plan_id" field. It is called by the builders before save.
+	temporder.PlanIDValidator = temporderDescPlanID.Validators[0].(func(int) error)
+	// temporderDescPlanName is the schema descriptor for plan_name field.
+	temporderDescPlanName := temporderFields[6].Descriptor()
+	// temporder.PlanNameValidator is a validator for the "plan_name" field. It is called by the builders before save.
+	temporder.PlanNameValidator = func() func(string) error {
+		validators := temporderDescPlanName.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(plan_name string) error {
+			for _, fn := range fns {
+				if err := fn(plan_name); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// temporderDescCurrency is the schema descriptor for currency field.
+	temporderDescCurrency := temporderFields[8].Descriptor()
+	// temporder.DefaultCurrency holds the default value on creation for the currency field.
+	temporder.DefaultCurrency = temporderDescCurrency.Default.(string)
+	// temporder.CurrencyValidator is a validator for the "currency" field. It is called by the builders before save.
+	temporder.CurrencyValidator = temporderDescCurrency.Validators[0].(func(string) error)
+	// temporderDescIsCustomPrice is the schema descriptor for is_custom_price field.
+	temporderDescIsCustomPrice := temporderFields[9].Descriptor()
+	// temporder.DefaultIsCustomPrice holds the default value on creation for the is_custom_price field.
+	temporder.DefaultIsCustomPrice = temporderDescIsCustomPrice.Default.(bool)
+	// temporderDescPlanPriceCents is the schema descriptor for plan_price_cents field.
+	temporderDescPlanPriceCents := temporderFields[10].Descriptor()
+	// temporder.DefaultPlanPriceCents holds the default value on creation for the plan_price_cents field.
+	temporder.DefaultPlanPriceCents = temporderDescPlanPriceCents.Default.(int64)
+	// temporderDescOrderAmountCents is the schema descriptor for order_amount_cents field.
+	temporderDescOrderAmountCents := temporderFields[11].Descriptor()
+	// temporder.DefaultOrderAmountCents holds the default value on creation for the order_amount_cents field.
+	temporder.DefaultOrderAmountCents = temporderDescOrderAmountCents.Default.(int64)
+	// temporderDescDiscountCents is the schema descriptor for discount_cents field.
+	temporderDescDiscountCents := temporderFields[12].Descriptor()
+	// temporder.DefaultDiscountCents holds the default value on creation for the discount_cents field.
+	temporder.DefaultDiscountCents = temporderDescDiscountCents.Default.(int64)
+	// temporderDescPayableCents is the schema descriptor for payable_cents field.
+	temporderDescPayableCents := temporderFields[13].Descriptor()
+	// temporder.DefaultPayableCents holds the default value on creation for the payable_cents field.
+	temporder.DefaultPayableCents = temporderDescPayableCents.Default.(int64)
+	// temporderDescUserCouponID is the schema descriptor for user_coupon_id field.
+	temporderDescUserCouponID := temporderFields[14].Descriptor()
+	// temporder.DefaultUserCouponID holds the default value on creation for the user_coupon_id field.
+	temporder.DefaultUserCouponID = temporderDescUserCouponID.Default.(int)
+	// temporderDescCouponID is the schema descriptor for coupon_id field.
+	temporderDescCouponID := temporderFields[15].Descriptor()
+	// temporder.DefaultCouponID holds the default value on creation for the coupon_id field.
+	temporder.DefaultCouponID = temporderDescCouponID.Default.(int)
+	// temporderDescNotifyURL is the schema descriptor for notify_url field.
+	temporderDescNotifyURL := temporderFields[16].Descriptor()
+	// temporder.DefaultNotifyURL holds the default value on creation for the notify_url field.
+	temporder.DefaultNotifyURL = temporderDescNotifyURL.Default.(string)
+	// temporder.NotifyURLValidator is a validator for the "notify_url" field. It is called by the builders before save.
+	temporder.NotifyURLValidator = temporderDescNotifyURL.Validators[0].(func(string) error)
+	// temporderDescSourceID is the schema descriptor for source_id field.
+	temporderDescSourceID := temporderFields[18].Descriptor()
+	// temporder.DefaultSourceID holds the default value on creation for the source_id field.
+	temporder.DefaultSourceID = temporderDescSourceID.Default.(int)
+	// temporderDescDeviceCode is the schema descriptor for device_code field.
+	temporderDescDeviceCode := temporderFields[19].Descriptor()
+	// temporder.DefaultDeviceCode holds the default value on creation for the device_code field.
+	temporder.DefaultDeviceCode = temporderDescDeviceCode.Default.(string)
+	// temporder.DeviceCodeValidator is a validator for the "device_code" field. It is called by the builders before save.
+	temporder.DeviceCodeValidator = temporderDescDeviceCode.Validators[0].(func(string) error)
+	// temporderDescDeviceOs is the schema descriptor for device_os field.
+	temporderDescDeviceOs := temporderFields[20].Descriptor()
+	// temporder.DefaultDeviceOs holds the default value on creation for the device_os field.
+	temporder.DefaultDeviceOs = temporderDescDeviceOs.Default.(int)
+	// temporderDescClientIP is the schema descriptor for client_ip field.
+	temporderDescClientIP := temporderFields[21].Descriptor()
+	// temporder.DefaultClientIP holds the default value on creation for the client_ip field.
+	temporder.DefaultClientIP = temporderDescClientIP.Default.(string)
+	// temporder.ClientIPValidator is a validator for the "client_ip" field. It is called by the builders before save.
+	temporder.ClientIPValidator = temporderDescClientIP.Validators[0].(func(string) error)
+	// temporderDescUserAgent is the schema descriptor for user_agent field.
+	temporderDescUserAgent := temporderFields[22].Descriptor()
+	// temporder.DefaultUserAgent holds the default value on creation for the user_agent field.
+	temporder.DefaultUserAgent = temporderDescUserAgent.Default.(string)
+	// temporder.UserAgentValidator is a validator for the "user_agent" field. It is called by the builders before save.
+	temporder.UserAgentValidator = temporderDescUserAgent.Validators[0].(func(string) error)
+	// temporderDescCreatedAt is the schema descriptor for created_at field.
+	temporderDescCreatedAt := temporderFields[24].Descriptor()
+	// temporder.DefaultCreatedAt holds the default value on creation for the created_at field.
+	temporder.DefaultCreatedAt = temporderDescCreatedAt.Default.(func() time.Time)
+	// temporderDescUpdatedAt is the schema descriptor for updated_at field.
+	temporderDescUpdatedAt := temporderFields[25].Descriptor()
+	// temporder.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	temporder.DefaultUpdatedAt = temporderDescUpdatedAt.Default.(func() time.Time)
+	// temporder.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	temporder.UpdateDefaultUpdatedAt = temporderDescUpdatedAt.UpdateDefault.(func() time.Time)
 	userFields := schema.User{}.Fields()
 	_ = userFields
 	// userDescUsername is the schema descriptor for username field.
@@ -326,6 +1052,64 @@ func init() {
 	user.DefaultUpdatedAt = userDescUpdatedAt.Default.(func() time.Time)
 	// user.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	user.UpdateDefaultUpdatedAt = userDescUpdatedAt.UpdateDefault.(func() time.Time)
+	usercouponFields := schema.UserCoupon{}.Fields()
+	_ = usercouponFields
+	// usercouponDescCouponID is the schema descriptor for coupon_id field.
+	usercouponDescCouponID := usercouponFields[0].Descriptor()
+	// usercoupon.CouponIDValidator is a validator for the "coupon_id" field. It is called by the builders before save.
+	usercoupon.CouponIDValidator = usercouponDescCouponID.Validators[0].(func(int) error)
+	// usercouponDescUserID is the schema descriptor for user_id field.
+	usercouponDescUserID := usercouponFields[1].Descriptor()
+	// usercoupon.UserIDValidator is a validator for the "user_id" field. It is called by the builders before save.
+	usercoupon.UserIDValidator = usercouponDescUserID.Validators[0].(func(int) error)
+	// usercouponDescStatus is the schema descriptor for status field.
+	usercouponDescStatus := usercouponFields[2].Descriptor()
+	// usercoupon.DefaultStatus holds the default value on creation for the status field.
+	usercoupon.DefaultStatus = usercouponDescStatus.Default.(int)
+	// usercouponDescOrderNo is the schema descriptor for order_no field.
+	usercouponDescOrderNo := usercouponFields[3].Descriptor()
+	// usercoupon.DefaultOrderNo holds the default value on creation for the order_no field.
+	usercoupon.DefaultOrderNo = usercouponDescOrderNo.Default.(string)
+	// usercoupon.OrderNoValidator is a validator for the "order_no" field. It is called by the builders before save.
+	usercoupon.OrderNoValidator = usercouponDescOrderNo.Validators[0].(func(string) error)
+	// usercouponDescClaimedAt is the schema descriptor for claimed_at field.
+	usercouponDescClaimedAt := usercouponFields[5].Descriptor()
+	// usercoupon.DefaultClaimedAt holds the default value on creation for the claimed_at field.
+	usercoupon.DefaultClaimedAt = usercouponDescClaimedAt.Default.(func() time.Time)
+	// usercouponDescUpdatedAt is the schema descriptor for updated_at field.
+	usercouponDescUpdatedAt := usercouponFields[7].Descriptor()
+	// usercoupon.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	usercoupon.DefaultUpdatedAt = usercouponDescUpdatedAt.Default.(func() time.Time)
+	// usercoupon.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	usercoupon.UpdateDefaultUpdatedAt = usercouponDescUpdatedAt.UpdateDefault.(func() time.Time)
+	usermembershipFields := schema.UserMembership{}.Fields()
+	_ = usermembershipFields
+	// usermembershipDescUserID is the schema descriptor for user_id field.
+	usermembershipDescUserID := usermembershipFields[0].Descriptor()
+	// usermembership.UserIDValidator is a validator for the "user_id" field. It is called by the builders before save.
+	usermembership.UserIDValidator = usermembershipDescUserID.Validators[0].(func(int) error)
+	// usermembershipDescStatus is the schema descriptor for status field.
+	usermembershipDescStatus := usermembershipFields[1].Descriptor()
+	// usermembership.DefaultStatus holds the default value on creation for the status field.
+	usermembership.DefaultStatus = usermembershipDescStatus.Default.(int)
+	// usermembershipDescVersion is the schema descriptor for version field.
+	usermembershipDescVersion := usermembershipFields[2].Descriptor()
+	// usermembership.DefaultVersion holds the default value on creation for the version field.
+	usermembership.DefaultVersion = usermembershipDescVersion.Default.(int)
+	// usermembershipDescLevel is the schema descriptor for level field.
+	usermembershipDescLevel := usermembershipFields[3].Descriptor()
+	// usermembership.DefaultLevel holds the default value on creation for the level field.
+	usermembership.DefaultLevel = usermembershipDescLevel.Default.(int)
+	// usermembershipDescCreatedAt is the schema descriptor for created_at field.
+	usermembershipDescCreatedAt := usermembershipFields[7].Descriptor()
+	// usermembership.DefaultCreatedAt holds the default value on creation for the created_at field.
+	usermembership.DefaultCreatedAt = usermembershipDescCreatedAt.Default.(func() time.Time)
+	// usermembershipDescUpdatedAt is the schema descriptor for updated_at field.
+	usermembershipDescUpdatedAt := usermembershipFields[8].Descriptor()
+	// usermembership.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	usermembership.DefaultUpdatedAt = usermembershipDescUpdatedAt.Default.(func() time.Time)
+	// usermembership.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	usermembership.UpdateDefaultUpdatedAt = usermembershipDescUpdatedAt.UpdateDefault.(func() time.Time)
 	useroauthbindingFields := schema.UserOAuthBinding{}.Fields()
 	_ = useroauthbindingFields
 	// useroauthbindingDescAppType is the schema descriptor for app_type field.

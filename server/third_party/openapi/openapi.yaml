@@ -1948,6 +1948,529 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '500': { $ref: '#/components/responses/InternalError' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /admin/v1/coupons:
+    get:
+      tags: [Coupons]
+      operationId: listAdminCoupons
+      summary: 管理端分页查询当前产品的优惠券模板及领取/已用人数统计
+      security: [{ bearerAuth: [] }]
+      x-permission: product.coupon.read
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/AdminCouponListEnvelope' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+    post:
+      tags: [Coupons]
+      operationId: createAdminCoupon
+      summary: 管理端新增优惠券模板
+      security: [{ bearerAuth: [] }]
+      x-permission: product.coupon.create
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/AdminCouponUpsertRequest' } } }
+      responses:
+        '201': { description: created, content: { application/json: { schema: { $ref: '#/components/schemas/AdminCouponEnvelope' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /admin/v1/coupons/{id}:
+    get:
+      tags: [Coupons]
+      operationId: getAdminCoupon
+      summary: 管理端查询单条优惠券模板详情
+      security: [{ bearerAuth: [] }]
+      x-permission: product.coupon.read
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+        - { $ref: '#/components/parameters/ResourceID' }
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/AdminCouponEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    patch:
+      tags: [Coupons]
+      operationId: updateAdminCoupon
+      summary: 管理端更新优惠券模板配置
+      security: [{ bearerAuth: [] }]
+      x-permission: product.coupon.update
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+        - { $ref: '#/components/parameters/ResourceID' }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/AdminCouponUpsertRequest' } } }
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/AdminCouponEnvelope' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    delete:
+      tags: [Coupons]
+      operationId: deleteAdminCoupon
+      summary: 管理端软删除优惠券模板
+      security: [{ bearerAuth: [] }]
+      x-permission: product.coupon.delete
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+        - { $ref: '#/components/parameters/ResourceID' }
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/EmptyEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /admin/v1/coupons/{id}/grant:
+    post:
+      tags: [Coupons]
+      operationId: grantAdminCoupon
+      summary: 管理端向指定用户定向派发一张优惠券
+      security: [{ bearerAuth: [] }]
+      x-permission: product.coupon.grant
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+        - { $ref: '#/components/parameters/ResourceID' }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/AdminCouponGrantRequest' } } }
+      responses:
+        '201': { description: created, content: { application/json: { schema: { $ref: '#/components/schemas/AdminUserCouponEnvelope' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /admin/v1/user-coupons:
+    get:
+      tags: [Coupons]
+      operationId: listAdminUserCoupons
+      summary: 管理端分页查询用户领券明细
+      security: [{ bearerAuth: [] }]
+      x-permission: product.coupon.read
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/AdminUserCouponListEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /admin/v1/user-coupons/{id}/revoke:
+    post:
+      tags: [Coupons]
+      operationId: revokeAdminUserCoupon
+      summary: 管理端紧急作废单张未使用的用户优惠券
+      security: [{ bearerAuth: [] }]
+      x-permission: product.coupon.update
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+        - { $ref: '#/components/parameters/ResourceID' }
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/EmptyEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /admin/v1/coupon-usages:
+    get:
+      tags: [Coupons]
+      operationId: listAdminCouponUsages
+      summary: 管理端分页查询优惠券使用与原路退回记录
+      security: [{ bearerAuth: [] }]
+      x-permission: product.coupon.read
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/AdminCouponUsageListEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /admin/v1/product-users/{id}/membership:
+    get:
+      tags: [Memberships]
+      operationId: getAdminUserMembership
+      summary: 管理端查询指定用户的实时会员状态（status=1永久/status=0+expireAt定期）
+      security: [{ bearerAuth: [] }]
+      x-permission: product.membership.read
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+        - { $ref: '#/components/parameters/ResourceID' }
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/AdminUserMembershipEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /admin/v1/membership-grants:
+    get:
+      tags: [Memberships]
+      operationId: listAdminMembershipGrants
+      summary: 管理端分页查询会员版本授权记录账本
+      security: [{ bearerAuth: [] }]
+      x-permission: product.membership.read
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/AdminMembershipGrantListEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    post:
+      tags: [Memberships]
+      operationId: grantAdminMembership
+      summary: 管理端由管理员手动向指定用户授予 1~4 版本会员
+      security: [{ bearerAuth: [] }]
+      x-permission: product.membership.grant
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/AdminMembershipGrantRequest' } } }
+      responses:
+        '201': { description: created, content: { application/json: { schema: { $ref: '#/components/schemas/AdminMembershipGrantResultEnvelope' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /admin/v1/membership-grants/{id}/revoke:
+    post:
+      tags: [Memberships]
+      operationId: revokeAdminMembershipGrant
+      summary: 管理端撤销指定会员授权记录并重算回退用户会员状态
+      security: [{ bearerAuth: [] }]
+      x-permission: product.membership.revoke
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+        - { $ref: '#/components/parameters/ResourceID' }
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/AdminUserMembershipEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /admin/v1/orders:
+    get:
+      tags: [Orders]
+      operationId: listAdminOrders
+      summary: 管理端分页查询正式订单列表
+      security: [{ bearerAuth: [] }]
+      x-permission: product.order.read
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/AdminOrderListEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /admin/v1/orders/{id}:
+    get:
+      tags: [Orders]
+      operationId: getAdminOrder
+      summary: 管理端查询单笔正式订单完整详情（含 order_extras 归因环境与原始报文）
+      security: [{ bearerAuth: [] }]
+      x-permission: product.order.read
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+        - { $ref: '#/components/parameters/ResourceID' }
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/AdminOrderEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /admin/v1/temp-orders:
+    get:
+      tags: [Orders]
+      operationId: listAdminTempOrders
+      summary: 管理端分页查询未支付临时订单列表
+      security: [{ bearerAuth: [] }]
+      x-permission: product.order.read
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/AdminTempOrderListEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /admin/v1/orders/{id}/refund:
+    post:
+      tags: [Orders]
+      operationId: refundAdminOrder
+      summary: 管理端对已支付订单发起退款（异步队列回收会员权益并原路退回优惠券）
+      security: [{ bearerAuth: [] }]
+      x-permission: product.order.refund
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+        - { $ref: '#/components/parameters/ResourceID' }
+      responses:
+        '201': { description: created, content: { application/json: { schema: { $ref: '#/components/schemas/AdminOrderRefundEnvelope' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /admin/v1/orders/{id}/retry-fulfill:
+    post:
+      tags: [Orders]
+      operationId: retryAdminOrderFulfill
+      summary: 管理端对滞留待履约或履约失败的已支付订单手动重推异步履约
+      security: [{ bearerAuth: [] }]
+      x-permission: product.order.refund
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+        - { $ref: '#/components/parameters/ResourceID' }
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/AdminOrderEnvelope' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /admin/v1/order-refunds:
+    get:
+      tags: [Orders]
+      operationId: listAdminOrderRefunds
+      summary: 管理端分页查询订单退款记录
+      security: [{ bearerAuth: [] }]
+      x-permission: product.order.read
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/AdminOrderRefundListEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /admin/v1/product-settings/payment-callback:
+    get:
+      tags: [Orders]
+      operationId: getAdminPaymentCallbackSetting
+      summary: 管理端读取全局统一支付/退款异步回调设置（密钥脱敏回显）
+      security: [{ bearerAuth: [] }]
+      x-permission: product.order.callback
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/AdminPaymentCallbackSettingEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    patch:
+      tags: [Orders]
+      operationId: updateAdminPaymentCallbackSetting
+      summary: 管理端修改全局统一支付/退款异步回调设置
+      security: [{ bearerAuth: [] }]
+      x-permission: product.order.callback
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/AdminPaymentCallbackSettingEnvelope' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /admin/v1/order-callbacks:
+    get:
+      tags: [Orders]
+      operationId: listAdminOrderCallbacks
+      summary: 管理端分页监控订单支付/退款外部回调通知任务
+      security: [{ bearerAuth: [] }]
+      x-permission: product.order.callback
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/AdminOrderCallbackListEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /admin/v1/order-callbacks/{id}/retry:
+    post:
+      tags: [Orders]
+      operationId: retryAdminOrderCallback
+      summary: 管理端手动重新推送指定订单外部回调通知
+      security: [{ bearerAuth: [] }]
+      x-permission: product.order.callback
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+        - { $ref: '#/components/parameters/ResourceID' }
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/AdminOrderCallbackEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /api/v1/coupons:
+    get:
+      tags: [ClientCoupons]
+      operationId: listClientCoupons
+      summary: 用户端查询当前产品公开可领取的优惠券列表
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/ClientCouponListEnvelope' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /api/v1/coupons/{id}/claim:
+    post:
+      tags: [ClientCoupons]
+      operationId: claimClientCoupon
+      summary: 用户端领取指定公开优惠券
+      security: [{ bearerAuth: [] }, { sysKeyAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+        - { $ref: '#/components/parameters/ResourceID' }
+      responses:
+        '201': { description: created, content: { application/json: { schema: { $ref: '#/components/schemas/ClientUserCouponEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /api/v1/coupons/redeem:
+    post:
+      tags: [ClientCoupons]
+      operationId: redeemClientCoupon
+      summary: 用户端凭兑换码领取优惠券（支持隐藏券）
+      security: [{ bearerAuth: [] }, { sysKeyAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+      responses:
+        '201': { description: created, content: { application/json: { schema: { $ref: '#/components/schemas/ClientUserCouponEnvelope' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /api/v1/users/me/coupons:
+    get:
+      tags: [ClientCoupons]
+      operationId: listMyCoupons
+      summary: 用户端分页查询我的优惠券
+      security: [{ bearerAuth: [] }, { sysKeyAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/ClientUserCouponListEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /api/v1/users/me/membership:
+    get:
+      tags: [ClientMemberships]
+      operationId: getMyMembership
+      summary: 用户端查询当前实时会员状态（status=1永久/status=0+expireAt定期）
+      security: [{ bearerAuth: [] }, { sysKeyAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/ClientMembershipSummaryEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /api/v1/users/me/membership-grants:
+    get:
+      tags: [ClientMemberships]
+      operationId: listMyMembershipGrants
+      summary: 用户端分页查询个人会员版本授权记录
+      security: [{ bearerAuth: [] }, { sysKeyAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/ClientMembershipGrantListEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /api/v1/orders/preview:
+    post:
+      tags: [ClientOrders]
+      operationId: previewClientOrder
+      summary: 用户端单套餐与优惠券下单前试算
+      security: [{ bearerAuth: [] }, { sysKeyAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/ClientOrderPreviewEnvelope' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /api/v1/orders:
+    get:
+      tags: [ClientOrders]
+      operationId: listClientOrders
+      summary: 用户端分页查询我的正式订单列表
+      security: [{ bearerAuth: [] }, { sysKeyAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/ClientOrderListEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+    post:
+      tags: [ClientOrders]
+      operationId: createClientOrder
+      summary: 创建单套餐未支付临时订单（支持 sysKey 子系统在 allowCustomPrice=true 时自定义价格）
+      security: [{ bearerAuth: [] }, { sysKeyAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+      responses:
+        '201': { description: created, content: { application/json: { schema: { $ref: '#/components/schemas/ClientOrderEnvelope' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /api/v1/orders/pay/coupon:
+    post:
+      tags: [ClientOrders]
+      operationId: payClientOrderByCoupon
+      summary: 优惠券/0元免付统一确认支付（减免后应付为0时迁入正式表并投递异步履约队列）
+      security: [{ bearerAuth: [] }, { sysKeyAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/ClientOrderEnvelope' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /api/v1/orders/detail:
+    get:
+      tags: [ClientOrders]
+      operationId: getClientOrderDetail
+      summary: 用户端按查询参数 orderNo 获取订单详情（兼容临时单与正式单）
+      security: [{ bearerAuth: [] }, { sysKeyAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/ClientOrderEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
 components:
   securitySchemes:
     bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
@@ -3372,6 +3895,7 @@ components:
       additionalProperties: false
       required: [durationUnit, durationValue, bonusPoints]
       properties:
+        version: { type: integer, enum: [1, 2, 3, 4], default: 1, description: '会员版本数字枚举（1=标准, 2=高级, 3=超级, 4=旗舰）' }
         level: { type: integer, minimum: 1, default: 1 }
         durationUnit: { $ref: '#/components/schemas/PlanDurationUnit' }
         durationValue: { type: integer, minimum: 0 }
@@ -3397,6 +3921,7 @@ components:
         currency: { type: string }
         priceCents: { type: integer, format: int64 }
         originalPriceCents: { type: integer, format: int64 }
+        allowCustomPrice: { type: boolean }
         status: { $ref: '#/components/schemas/PlanStatus' }
         sortOrder: { type: integer }
         paymentConfig: { $ref: '#/components/schemas/AdminPlanPaymentConfig' }
@@ -3481,6 +4006,7 @@ components:
         currency: { type: string }
         priceCents: { type: integer, format: int64 }
         originalPriceCents: { type: integer, format: int64 }
+        allowCustomPrice: { type: boolean }
         status: { $ref: '#/components/schemas/PlanStatus' }
         sortOrder: { type: integer }
         paymentConfig: { $ref: '#/components/schemas/AdminPlanPaymentConfig' }
@@ -3591,3 +4117,574 @@ components:
         - type: object
           required: [data]
           properties: { data: { $ref: '#/components/schemas/ClientPlanListData' } }
+    AdminCouponUpsertRequest:
+      type: object
+      required: [code, name, scopeType, discountType, discountValue, expireType]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        isPublic: { type: boolean }
+        scopeType: { type: integer, enum: [0, 1, 2] }
+        planTypes: { type: array, items: { type: integer } }
+        planIds: { type: array, items: { type: integer } }
+        discountType: { type: integer, enum: [1, 2] }
+        discountValue: { type: integer, format: int64 }
+        minAmountCents: { type: integer, format: int64 }
+        claimStartAt: { type: string, format: date-time }
+        claimEndAt: { type: string, format: date-time }
+        expireType: { type: integer, enum: [1, 2] }
+        expireDays: { type: integer }
+        expireAt: { type: string, format: date-time }
+        totalCount: { type: integer }
+        perUserLimit: { type: integer }
+        status: { type: integer, enum: [0, 1] }
+        remark: { type: string }
+    AdminCouponGrantRequest:
+      type: object
+      required: [userId]
+      properties:
+        userId: { type: integer, minimum: 1 }
+    AdminMembershipGrantRequest:
+      type: object
+      required: [userId, version, durationUnit]
+      properties:
+        userId: { type: integer, minimum: 1 }
+        version: { type: integer, enum: [1, 2, 3, 4] }
+        durationUnit: { $ref: '#/components/schemas/PlanDurationUnit' }
+        durationValue: { type: integer, minimum: 0 }
+        remark: { type: string }
+    AdminOrderExtra:
+      type: object
+      required: [sourceId, deviceCode, deviceOs, clientIp, userAgent, payNotifyRaw]
+      properties:
+        sourceId: { type: integer }
+        deviceCode: { type: string }
+        deviceOs: { type: integer }
+        clientIp: { type: string }
+        userAgent: { type: string }
+        payNotifyRaw: { type: object, additionalProperties: true }
+    AdminOrder:
+      type: object
+      required: [id, orderNo, bizOrderNo, sourceClient, userId, planId, planType, planName, currency, isCustomPrice, planPriceCents, orderAmountCents, discountCents, paidCents, refundedCents, userCouponId, couponId, payChannel, channelTradeNo, payStatus, fulfillStatus, notifyUrl, params, orderCreatedAt, paidAt]
+      properties:
+        id: { type: integer }
+        orderNo: { type: string }
+        bizOrderNo: { type: string }
+        sourceClient: { type: string }
+        userId: { type: integer }
+        planId: { type: integer }
+        planType: { type: integer }
+        planName: { type: string }
+        planSnapshot: { type: object, additionalProperties: true }
+        currency: { type: string }
+        isCustomPrice: { type: boolean }
+        planPriceCents: { type: integer, format: int64 }
+        orderAmountCents: { type: integer, format: int64 }
+        discountCents: { type: integer, format: int64 }
+        paidCents: { type: integer, format: int64 }
+        refundedCents: { type: integer, format: int64 }
+        userCouponId: { type: integer }
+        couponId: { type: integer }
+        payChannel: { type: integer }
+        channelTradeNo: { type: string }
+        payStatus: { type: integer }
+        fulfillStatus: { type: integer }
+        notifyUrl: { type: string }
+        params: { type: object, additionalProperties: true }
+        orderCreatedAt: { type: string, format: date-time }
+        paidAt: { type: string, format: date-time }
+        fulfilledAt: { type: string, format: date-time, nullable: true }
+        refundedAt: { type: string, format: date-time, nullable: true }
+        extra: { $ref: '#/components/schemas/AdminOrderExtra' }
+    AdminOrderEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/AdminOrder' } }
+    AdminOrderRefund:
+      type: object
+      required: [id, refundNo, orderId, orderNo, userId, payChannel, refundCents, userCouponId, status, channelRefundNo, reason, operatorAdminId, createdAt]
+      properties:
+        id: { type: integer }
+        refundNo: { type: string }
+        orderId: { type: integer }
+        orderNo: { type: string }
+        userId: { type: integer }
+        payChannel: { type: integer }
+        refundCents: { type: integer, format: int64 }
+        userCouponId: { type: integer }
+        status: { type: integer }
+        channelRefundNo: { type: string }
+        reason: { type: string }
+        operatorAdminId: { type: integer }
+        refundedAt: { type: string, format: date-time, nullable: true }
+        createdAt: { type: string, format: date-time }
+    AdminOrderRefundPage:
+      allOf:
+        - { $ref: '#/components/schemas/PageMeta' }
+        - type: object
+          required: [items]
+          properties: { items: { type: array, items: { $ref: '#/components/schemas/AdminOrderRefund' } } }
+    AdminOrderRefundEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/AdminOrderRefund' } }
+    AdminOrderRefundListEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/AdminOrderRefundPage' } }
+    AdminPaymentCallbackSetting:
+      type: object
+      required: [enabled, notifyUrl, signSecret, hasSignSecret]
+      properties:
+        enabled: { type: boolean }
+        notifyUrl: { type: string }
+        signSecret: { type: string }
+        hasSignSecret: { type: boolean }
+    AdminPaymentCallbackSettingEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/AdminPaymentCallbackSetting' } }
+    AdminOrderCallback:
+      type: object
+      required: [id, orderId, orderNo, refundNo, eventType, notifyUrl, payload, responseData, status, failCount, maxRetries, lastHttpCode, lastError, createdAt, updatedAt]
+      properties:
+        id: { type: integer }
+        orderId: { type: integer }
+        orderNo: { type: string }
+        refundNo: { type: string }
+        eventType: { type: integer }
+        notifyUrl: { type: string }
+        payload: { type: object, additionalProperties: true }
+        responseData: { type: object, additionalProperties: true }
+        status: { type: integer }
+        failCount: { type: integer }
+        maxRetries: { type: integer }
+        nextRetryAt: { type: string, format: date-time, nullable: true }
+        lastHttpCode: { type: integer }
+        lastError: { type: string }
+        succeededAt: { type: string, format: date-time, nullable: true }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    AdminOrderCallbackPage:
+      allOf:
+        - { $ref: '#/components/schemas/PageMeta' }
+        - type: object
+          required: [items]
+          properties: { items: { type: array, items: { $ref: '#/components/schemas/AdminOrderCallback' } } }
+    AdminOrderCallbackEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/AdminOrderCallback' } }
+    AdminOrderCallbackListEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/AdminOrderCallbackPage' } }
+    ClientCoupon:
+      type: object
+      required: [id, code, name, scopeType, planTypes, planIds, discountType, discountValue, minAmountCents, expireType, expireDays, totalCount, claimedCount, perUserLimit]
+      properties:
+        id: { type: integer }
+        code: { type: string }
+        name: { type: string }
+        scopeType: { type: integer }
+        planTypes: { type: array, items: { type: integer } }
+        planIds: { type: array, items: { type: integer } }
+        discountType: { type: integer }
+        discountValue: { type: integer, format: int64 }
+        minAmountCents: { type: integer, format: int64 }
+        claimStartAt: { type: string, format: date-time, nullable: true }
+        claimEndAt: { type: string, format: date-time, nullable: true }
+        expireType: { type: integer }
+        expireDays: { type: integer }
+        expireAt: { type: string, format: date-time, nullable: true }
+        totalCount: { type: integer }
+        claimedCount: { type: integer }
+        perUserLimit: { type: integer }
+    ClientCouponListData:
+      type: object
+      required: [items]
+      properties: { items: { type: array, items: { $ref: '#/components/schemas/ClientCoupon' } } }
+    ClientCouponListEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/ClientCouponListData' } }
+    ClientUserCoupon:
+      type: object
+      required: [id, couponId, couponCode, couponName, scopeType, planTypes, planIds, discountType, discountValue, minAmountCents, status, isExpired, orderNo, expireAt, claimedAt]
+      properties:
+        id: { type: integer }
+        couponId: { type: integer }
+        couponCode: { type: string }
+        couponName: { type: string }
+        scopeType: { type: integer }
+        planTypes: { type: array, items: { type: integer } }
+        planIds: { type: array, items: { type: integer } }
+        discountType: { type: integer }
+        discountValue: { type: integer, format: int64 }
+        minAmountCents: { type: integer, format: int64 }
+        status: { type: integer }
+        isExpired: { type: boolean }
+        orderNo: { type: string }
+        expireAt: { type: string, format: date-time }
+        claimedAt: { type: string, format: date-time }
+        usedAt: { type: string, format: date-time, nullable: true }
+    ClientUserCouponPage:
+      allOf:
+        - { $ref: '#/components/schemas/PageMeta' }
+        - type: object
+          required: [items]
+          properties: { items: { type: array, items: { $ref: '#/components/schemas/ClientUserCoupon' } } }
+    ClientUserCouponEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/ClientUserCoupon' } }
+    ClientUserCouponListEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/ClientUserCouponPage' } }
+    ClientMembershipSummary:
+      type: object
+      required: [isMember, status, version, level]
+      properties:
+        isMember: { type: boolean }
+        status: { type: integer }
+        version: { type: integer }
+        level: { type: integer }
+        startedAt: { type: string, format: date-time, nullable: true }
+        versionExpireAt: { type: string, format: date-time, nullable: true }
+        expireAt: { type: string, format: date-time, nullable: true }
+    ClientMembershipSummaryEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/ClientMembershipSummary' } }
+    ClientMembershipGrant:
+      type: object
+      required: [id, sourceType, orderNo, planId, version, isLifetime, durationUnit, durationValue, startAt, status, createdAt]
+      properties:
+        id: { type: integer }
+        sourceType: { type: integer }
+        orderNo: { type: string }
+        planId: { type: integer }
+        version: { type: integer }
+        isLifetime: { type: boolean }
+        durationUnit: { type: string }
+        durationValue: { type: integer }
+        startAt: { type: string, format: date-time }
+        endAt: { type: string, format: date-time, nullable: true }
+        status: { type: integer }
+        revokedAt: { type: string, format: date-time, nullable: true }
+        createdAt: { type: string, format: date-time }
+    ClientMembershipGrantPage:
+      allOf:
+        - { $ref: '#/components/schemas/PageMeta' }
+        - type: object
+          required: [items]
+          properties: { items: { type: array, items: { $ref: '#/components/schemas/ClientMembershipGrant' } } }
+    ClientMembershipGrantListEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/ClientMembershipGrantPage' } }
+    ClientOrderPreview:
+      type: object
+      required: [planId, planType, planName, currency, planPriceCents, orderAmountCents, discountCents, payableCents, isCustomPrice, canFreePay]
+      properties:
+        planId: { type: integer }
+        planType: { type: integer }
+        planName: { type: string }
+        currency: { type: string }
+        planPriceCents: { type: integer, format: int64 }
+        orderAmountCents: { type: integer, format: int64 }
+        discountCents: { type: integer, format: int64 }
+        payableCents: { type: integer, format: int64 }
+        isCustomPrice: { type: boolean }
+        canFreePay: { type: boolean }
+    ClientOrderPreviewEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/ClientOrderPreview' } }
+    ClientOrderView:
+      type: object
+      required: [id, orderNo, bizOrderNo, isTemp, planId, planType, planName, currency, isCustomPrice, planPriceCents, orderAmountCents, discountCents, payableCents, paidCents, userCouponId, payChannel, payStatus, fulfillStatus, params, createdAt]
+      properties:
+        id: { type: integer }
+        orderNo: { type: string }
+        bizOrderNo: { type: string }
+        isTemp: { type: boolean }
+        planId: { type: integer }
+        planType: { type: integer }
+        planName: { type: string }
+        currency: { type: string }
+        isCustomPrice: { type: boolean }
+        planPriceCents: { type: integer, format: int64 }
+        orderAmountCents: { type: integer, format: int64 }
+        discountCents: { type: integer, format: int64 }
+        payableCents: { type: integer, format: int64 }
+        paidCents: { type: integer, format: int64 }
+        userCouponId: { type: integer }
+        payChannel: { type: integer }
+        payStatus: { type: integer }
+        fulfillStatus: { type: integer }
+        params: { type: object, additionalProperties: true }
+        expireAt: { type: string, format: date-time, nullable: true }
+        createdAt: { type: string, format: date-time }
+        paidAt: { type: string, format: date-time, nullable: true }
+        fulfilledAt: { type: string, format: date-time, nullable: true }
+        refundedAt: { type: string, format: date-time, nullable: true }
+    ClientOrderPage:
+      allOf:
+        - { $ref: '#/components/schemas/PageMeta' }
+        - type: object
+          required: [items]
+          properties: { items: { type: array, items: { $ref: '#/components/schemas/ClientOrderView' } } }
+    ClientOrderEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/ClientOrderView' } }
+    ClientOrderListEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/ClientOrderPage' } }
+    AdminCoupon:
+      type: object
+      required: [id, code, name, isPublic, scopeType, planTypes, planIds, discountType, discountValue, minAmountCents, expireType, expireDays, totalCount, perUserLimit, claimedCount, claimedUserCount, usedCount, usedUserCount, status, remark, createdAt, updatedAt]
+      properties:
+        id: { type: integer }
+        code: { type: string }
+        name: { type: string }
+        isPublic: { type: boolean }
+        scopeType: { type: integer }
+        planTypes: { type: array, items: { type: integer } }
+        planIds: { type: array, items: { type: integer } }
+        discountType: { type: integer }
+        discountValue: { type: integer, format: int64 }
+        minAmountCents: { type: integer, format: int64 }
+        claimStartAt: { type: string, format: date-time, nullable: true }
+        claimEndAt: { type: string, format: date-time, nullable: true }
+        expireType: { type: integer }
+        expireDays: { type: integer }
+        expireAt: { type: string, format: date-time, nullable: true }
+        totalCount: { type: integer }
+        perUserLimit: { type: integer }
+        claimedCount: { type: integer }
+        claimedUserCount: { type: integer }
+        usedCount: { type: integer }
+        usedUserCount: { type: integer }
+        status: { type: integer }
+        remark: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    AdminCouponPage:
+      allOf:
+        - { $ref: '#/components/schemas/PageMeta' }
+        - type: object
+          required: [items]
+          properties: { items: { type: array, items: { $ref: '#/components/schemas/AdminCoupon' } } }
+    AdminCouponEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/AdminCoupon' } }
+    AdminCouponListEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/AdminCouponPage' } }
+    AdminUserCoupon:
+      type: object
+      required: [id, couponId, couponCode, couponName, userId, status, orderNo, expireAt, claimedAt]
+      properties:
+        id: { type: integer }
+        couponId: { type: integer }
+        couponCode: { type: string }
+        couponName: { type: string }
+        userId: { type: integer }
+        status: { type: integer }
+        orderNo: { type: string }
+        expireAt: { type: string, format: date-time }
+        claimedAt: { type: string, format: date-time }
+        usedAt: { type: string, format: date-time, nullable: true }
+    AdminUserCouponPage:
+      allOf:
+        - { $ref: '#/components/schemas/PageMeta' }
+        - type: object
+          required: [items]
+          properties: { items: { type: array, items: { $ref: '#/components/schemas/AdminUserCoupon' } } }
+    AdminUserCouponEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/AdminUserCoupon' } }
+    AdminUserCouponListEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/AdminUserCouponPage' } }
+    AdminCouponUsage:
+      type: object
+      required: [id, couponId, couponCode, couponName, userCouponId, userId, orderNo, discountCents, status, usedAt]
+      properties:
+        id: { type: integer }
+        couponId: { type: integer }
+        couponCode: { type: string }
+        couponName: { type: string }
+        userCouponId: { type: integer }
+        userId: { type: integer }
+        orderNo: { type: string }
+        discountCents: { type: integer, format: int64 }
+        status: { type: integer }
+        usedAt: { type: string, format: date-time }
+        refundedAt: { type: string, format: date-time, nullable: true }
+    AdminCouponUsagePage:
+      allOf:
+        - { $ref: '#/components/schemas/PageMeta' }
+        - type: object
+          required: [items]
+          properties: { items: { type: array, items: { $ref: '#/components/schemas/AdminCouponUsage' } } }
+    AdminCouponUsageListEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/AdminCouponUsagePage' } }
+    AdminUserMembership:
+      type: object
+      required: [userId, isMember, status, version, level]
+      properties:
+        userId: { type: integer }
+        isMember: { type: boolean }
+        status: { type: integer }
+        version: { type: integer }
+        level: { type: integer }
+        startedAt: { type: string, format: date-time, nullable: true }
+        versionExpireAt: { type: string, format: date-time, nullable: true }
+        expireAt: { type: string, format: date-time, nullable: true }
+        updatedAt: { type: string, format: date-time, nullable: true }
+    AdminUserMembershipEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/AdminUserMembership' } }
+    AdminMembershipGrant:
+      type: object
+      required: [id, userId, sourceType, orderNo, planId, operatorAdminId, version, isLifetime, durationUnit, durationValue, grantedSeconds, startAt, status, remark, createdAt]
+      properties:
+        id: { type: integer }
+        userId: { type: integer }
+        sourceType: { type: integer }
+        orderNo: { type: string }
+        planId: { type: integer }
+        operatorAdminId: { type: integer }
+        version: { type: integer }
+        isLifetime: { type: boolean }
+        durationUnit: { type: string }
+        durationValue: { type: integer }
+        grantedSeconds: { type: integer, format: int64 }
+        startAt: { type: string, format: date-time }
+        endAt: { type: string, format: date-time, nullable: true }
+        status: { type: integer }
+        revokedAt: { type: string, format: date-time, nullable: true }
+        remark: { type: string }
+        createdAt: { type: string, format: date-time }
+    AdminMembershipGrantPage:
+      allOf:
+        - { $ref: '#/components/schemas/PageMeta' }
+        - type: object
+          required: [items]
+          properties: { items: { type: array, items: { $ref: '#/components/schemas/AdminMembershipGrant' } } }
+    AdminMembershipGrantListEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/AdminMembershipGrantPage' } }
+    AdminMembershipGrantResultEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties:
+            data:
+              type: object
+              required: [grant, membership]
+              properties:
+                grant: { $ref: '#/components/schemas/AdminMembershipGrant' }
+                membership: { $ref: '#/components/schemas/AdminUserMembership' }
+    AdminOrderPage:
+      allOf:
+        - { $ref: '#/components/schemas/PageMeta' }
+        - type: object
+          required: [items]
+          properties: { items: { type: array, items: { $ref: '#/components/schemas/AdminOrder' } } }
+    AdminOrderListEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/AdminOrderPage' } }
+    AdminTempOrder:
+      type: object
+      required: [id, orderNo, bizOrderNo, sourceClient, userId, planId, planType, planName, currency, isCustomPrice, planPriceCents, orderAmountCents, discountCents, payableCents, userCouponId, sourceId, expireAt, createdAt]
+      properties:
+        id: { type: integer }
+        orderNo: { type: string }
+        bizOrderNo: { type: string }
+        sourceClient: { type: string }
+        userId: { type: integer }
+        planId: { type: integer }
+        planType: { type: integer }
+        planName: { type: string }
+        currency: { type: string }
+        isCustomPrice: { type: boolean }
+        planPriceCents: { type: integer, format: int64 }
+        orderAmountCents: { type: integer, format: int64 }
+        discountCents: { type: integer, format: int64 }
+        payableCents: { type: integer, format: int64 }
+        userCouponId: { type: integer }
+        sourceId: { type: integer }
+        expireAt: { type: string, format: date-time }
+        createdAt: { type: string, format: date-time }
+    AdminTempOrderPage:
+      allOf:
+        - { $ref: '#/components/schemas/PageMeta' }
+        - type: object
+          required: [items]
+          properties: { items: { type: array, items: { $ref: '#/components/schemas/AdminTempOrder' } } }
+    AdminTempOrderListEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/AdminTempOrderPage' } }

@@ -111,6 +111,20 @@ func (_c *PlanCreate) SetNillableOriginalPriceCents(v *int64) *PlanCreate {
 	return _c
 }
 
+// SetAllowCustomPrice sets the "allow_custom_price" field.
+func (_c *PlanCreate) SetAllowCustomPrice(v bool) *PlanCreate {
+	_c.mutation.SetAllowCustomPrice(v)
+	return _c
+}
+
+// SetNillableAllowCustomPrice sets the "allow_custom_price" field if the given value is not nil.
+func (_c *PlanCreate) SetNillableAllowCustomPrice(v *bool) *PlanCreate {
+	if v != nil {
+		_c.SetAllowCustomPrice(*v)
+	}
+	return _c
+}
+
 // SetStatus sets the "status" field.
 func (_c *PlanCreate) SetStatus(v int) *PlanCreate {
 	_c.mutation.SetStatus(v)
@@ -268,6 +282,10 @@ func (_c *PlanCreate) defaults() {
 		v := plan.DefaultOriginalPriceCents
 		_c.mutation.SetOriginalPriceCents(v)
 	}
+	if _, ok := _c.mutation.AllowCustomPrice(); !ok {
+		v := plan.DefaultAllowCustomPrice
+		_c.mutation.SetAllowCustomPrice(v)
+	}
 	if _, ok := _c.mutation.Status(); !ok {
 		v := plan.DefaultStatus
 		_c.mutation.SetStatus(v)
@@ -340,6 +358,9 @@ func (_c *PlanCreate) check() error {
 	}
 	if _, ok := _c.mutation.OriginalPriceCents(); !ok {
 		return &ValidationError{Name: "original_price_cents", err: errors.New(`ent: missing required field "Plan.original_price_cents"`)}
+	}
+	if _, ok := _c.mutation.AllowCustomPrice(); !ok {
+		return &ValidationError{Name: "allow_custom_price", err: errors.New(`ent: missing required field "Plan.allow_custom_price"`)}
 	}
 	if _, ok := _c.mutation.Status(); !ok {
 		return &ValidationError{Name: "status", err: errors.New(`ent: missing required field "Plan.status"`)}
@@ -425,6 +446,10 @@ func (_c *PlanCreate) createSpec() (*Plan, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.OriginalPriceCents(); ok {
 		_spec.SetField(plan.FieldOriginalPriceCents, field.TypeInt64, value)
 		_node.OriginalPriceCents = value
+	}
+	if value, ok := _c.mutation.AllowCustomPrice(); ok {
+		_spec.SetField(plan.FieldAllowCustomPrice, field.TypeBool, value)
+		_node.AllowCustomPrice = value
 	}
 	if value, ok := _c.mutation.Status(); ok {
 		_spec.SetField(plan.FieldStatus, field.TypeInt, value)
@@ -625,6 +650,18 @@ func (u *PlanUpsert) UpdateOriginalPriceCents() *PlanUpsert {
 // AddOriginalPriceCents adds v to the "original_price_cents" field.
 func (u *PlanUpsert) AddOriginalPriceCents(v int64) *PlanUpsert {
 	u.Add(plan.FieldOriginalPriceCents, v)
+	return u
+}
+
+// SetAllowCustomPrice sets the "allow_custom_price" field.
+func (u *PlanUpsert) SetAllowCustomPrice(v bool) *PlanUpsert {
+	u.Set(plan.FieldAllowCustomPrice, v)
+	return u
+}
+
+// UpdateAllowCustomPrice sets the "allow_custom_price" field to the value that was provided on create.
+func (u *PlanUpsert) UpdateAllowCustomPrice() *PlanUpsert {
+	u.SetExcluded(plan.FieldAllowCustomPrice)
 	return u
 }
 
@@ -923,6 +960,20 @@ func (u *PlanUpsertOne) AddOriginalPriceCents(v int64) *PlanUpsertOne {
 func (u *PlanUpsertOne) UpdateOriginalPriceCents() *PlanUpsertOne {
 	return u.Update(func(s *PlanUpsert) {
 		s.UpdateOriginalPriceCents()
+	})
+}
+
+// SetAllowCustomPrice sets the "allow_custom_price" field.
+func (u *PlanUpsertOne) SetAllowCustomPrice(v bool) *PlanUpsertOne {
+	return u.Update(func(s *PlanUpsert) {
+		s.SetAllowCustomPrice(v)
+	})
+}
+
+// UpdateAllowCustomPrice sets the "allow_custom_price" field to the value that was provided on create.
+func (u *PlanUpsertOne) UpdateAllowCustomPrice() *PlanUpsertOne {
+	return u.Update(func(s *PlanUpsert) {
+		s.UpdateAllowCustomPrice()
 	})
 }
 
@@ -1407,6 +1458,20 @@ func (u *PlanUpsertBulk) AddOriginalPriceCents(v int64) *PlanUpsertBulk {
 func (u *PlanUpsertBulk) UpdateOriginalPriceCents() *PlanUpsertBulk {
 	return u.Update(func(s *PlanUpsert) {
 		s.UpdateOriginalPriceCents()
+	})
+}
+
+// SetAllowCustomPrice sets the "allow_custom_price" field.
+func (u *PlanUpsertBulk) SetAllowCustomPrice(v bool) *PlanUpsertBulk {
+	return u.Update(func(s *PlanUpsert) {
+		s.SetAllowCustomPrice(v)
+	})
+}
+
+// UpdateAllowCustomPrice sets the "allow_custom_price" field to the value that was provided on create.
+func (u *PlanUpsertBulk) UpdateAllowCustomPrice() *PlanUpsertBulk {
+	return u.Update(func(s *PlanUpsert) {
+		s.UpdateAllowCustomPrice()
 	})
 }
 

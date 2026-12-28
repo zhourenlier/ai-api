@@ -14,6 +14,20 @@ import (
 // Tx is a transactional client that is created by calling Client.Tx().
 type Tx struct {
 	config
+	// Coupon is the client for interacting with the Coupon builders.
+	Coupon *CouponClient
+	// CouponUsage is the client for interacting with the CouponUsage builders.
+	CouponUsage *CouponUsageClient
+	// MembershipGrant is the client for interacting with the MembershipGrant builders.
+	MembershipGrant *MembershipGrantClient
+	// Order is the client for interacting with the Order builders.
+	Order *OrderClient
+	// OrderCallback is the client for interacting with the OrderCallback builders.
+	OrderCallback *OrderCallbackClient
+	// OrderExtra is the client for interacting with the OrderExtra builders.
+	OrderExtra *OrderExtraClient
+	// OrderRefund is the client for interacting with the OrderRefund builders.
+	OrderRefund *OrderRefundClient
 	// Plan is the client for interacting with the Plan builders.
 	Plan *PlanClient
 	// ProcessedMessage is the client for interacting with the ProcessedMessage builders.
@@ -26,8 +40,14 @@ type Tx struct {
 	SourceDailyStat *SourceDailyStatClient
 	// SourceEventLog is the client for interacting with the SourceEventLog builders.
 	SourceEventLog *SourceEventLogClient
+	// TempOrder is the client for interacting with the TempOrder builders.
+	TempOrder *TempOrderClient
 	// User is the client for interacting with the User builders.
 	User *UserClient
+	// UserCoupon is the client for interacting with the UserCoupon builders.
+	UserCoupon *UserCouponClient
+	// UserMembership is the client for interacting with the UserMembership builders.
+	UserMembership *UserMembershipClient
 	// UserOAuthBinding is the client for interacting with the UserOAuthBinding builders.
 	UserOAuthBinding *UserOAuthBindingClient
 	// UserOperationLog is the client for interacting with the UserOperationLog builders.
@@ -165,13 +185,23 @@ func (tx *Tx) Client() *Client {
 }
 
 func (tx *Tx) init() {
+	tx.Coupon = NewCouponClient(tx.config)
+	tx.CouponUsage = NewCouponUsageClient(tx.config)
+	tx.MembershipGrant = NewMembershipGrantClient(tx.config)
+	tx.Order = NewOrderClient(tx.config)
+	tx.OrderCallback = NewOrderCallbackClient(tx.config)
+	tx.OrderExtra = NewOrderExtraClient(tx.config)
+	tx.OrderRefund = NewOrderRefundClient(tx.config)
 	tx.Plan = NewPlanClient(tx.config)
 	tx.ProcessedMessage = NewProcessedMessageClient(tx.config)
 	tx.Setting = NewSettingClient(tx.config)
 	tx.Source = NewSourceClient(tx.config)
 	tx.SourceDailyStat = NewSourceDailyStatClient(tx.config)
 	tx.SourceEventLog = NewSourceEventLogClient(tx.config)
+	tx.TempOrder = NewTempOrderClient(tx.config)
 	tx.User = NewUserClient(tx.config)
+	tx.UserCoupon = NewUserCouponClient(tx.config)
+	tx.UserMembership = NewUserMembershipClient(tx.config)
 	tx.UserOAuthBinding = NewUserOAuthBindingClient(tx.config)
 	tx.UserOperationLog = NewUserOperationLogClient(tx.config)
 	tx.UserSession = NewUserSessionClient(tx.config)
@@ -184,7 +214,7 @@ func (tx *Tx) init() {
 // of them in order to commit or rollback the transaction.
 //
 // If a closed transaction is embedded in one of the generated entities, and the entity
-// applies a query, for example: Plan.QueryXXX(), the query will be executed
+// applies a query, for example: Coupon.QueryXXX(), the query will be executed
 // through the driver which created this transaction.
 //
 // Note that txDriver is not goroutine safe.

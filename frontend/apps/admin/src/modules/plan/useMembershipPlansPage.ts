@@ -11,6 +11,7 @@ import { usePlanCrudPage } from './usePlanCrudPage';
 
 /** 会员套餐专属权益表单状态。 */
 export interface MembershipInfoFormState {
+  version: 1 | 2 | 3 | 4;
   level: number;
   durationUnit: PlanDurationUnit;
   durationValue: number;
@@ -21,6 +22,7 @@ export interface MembershipInfoFormState {
 /** 构造新建会员套餐的默认权益表单。 */
 function createDefaultMembershipInfoForm(): MembershipInfoFormState {
   return {
+    version: 1,
     level: 1,
     durationUnit: 'month',
     durationValue: 1,
@@ -40,6 +42,7 @@ export function useMembershipPlansPage() {
     label: '会员套餐',
     createDefaultInfo: createDefaultMembershipInfoForm,
     extractInfo: (row) => ({
+      version: (row.planInfo.version ?? 1) as 1 | 2 | 3 | 4,
       level: row.planInfo.level ?? 1,
       durationUnit: row.planInfo.durationUnit,
       durationValue: row.planInfo.durationValue,
@@ -49,6 +52,7 @@ export function useMembershipPlansPage() {
     buildPayload: (base, info) => ({
       ...base,
       planInfo: {
+        version: info.version,
         level: info.level,
         durationUnit: info.durationUnit,
         durationValue: info.durationUnit === 'lifetime' ? 0 : info.durationValue,

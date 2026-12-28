@@ -19,10 +19,14 @@ import (
 	"project.com/pkg/logging"
 	"project.com/pkg/oauthx"
 	"project.com/pkg/observability"
+	"project.com/pkg/paygateway"
 	"project.com/pkg/redisx"
 	"project.com/services/admin/api/v1"
+	commerce3 "project.com/services/admin/api/v1/commerce"
 	"project.com/services/admin/internal/biz"
+	commerce2 "project.com/services/admin/internal/biz/commerce"
 	"project.com/services/admin/internal/repository"
+	"project.com/services/admin/internal/repository/commerce"
 	"project.com/services/admin/internal/server"
 	"project.com/services/common"
 )
@@ -120,6 +124,16 @@ func wireApp() (*app.HTTPApplication, func(), error) {
 	planRepository := repository.NewPlanRepository(productDBManager)
 	planUsecase := biz.NewPlanUsecase(planRepository, cache, logger)
 	planServer := v1.NewPlanServer(planUsecase)
+	couponRepository := commerce.NewCouponRepository(productDBManager)
+	couponUsecase := commerce2.NewCouponUsecase(couponRepository, cache)
+	couponServer := commerce3.NewCouponServer(couponUsecase)
+	membershipRepository := commerce.NewMembershipRepository(productDBManager)
+	membershipUsecase := commerce2.NewMembershipUsecase(membershipRepository, cache, logger)
+	membershipServer := commerce3.NewMembershipServer(membershipUsecase)
+	orderRepository := commerce.NewOrderRepository(productDBManager)
+	paygatewayRegistry := paygateway.DefaultRegistry()
+	orderUsecase := commerce2.NewOrderUsecase(orderRepository, paygatewayRegistry, publisher, logger)
+	orderServer := commerce3.NewOrderServer(orderUsecase)
 	servers := &v1.Servers{
 		Auth:              authServer,
 		Admin:             adminServer,
@@ -134,6 +148,9 @@ func wireApp() (*app.HTTPApplication, func(), error) {
 		Crypto:            cryptoServer,
 		OAuthApp:          oAuthAppServer,
 		Plan:              planServer,
+		Coupon:            couponServer,
+		Membership:        membershipServer,
+		Order:             orderServer,
 	}
 	authMiddleware := server.NewAuthMiddleware(authUsecase, auditLogUsecase, logger)
 	engine := server.New(configs, health, middleware, servers, authMiddleware, productResolverMiddleware)

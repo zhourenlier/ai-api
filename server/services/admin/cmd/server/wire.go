@@ -17,10 +17,14 @@ import (
 	"project.com/pkg/messaging"
 	"project.com/pkg/oauthx"
 	"project.com/pkg/observability"
+	"project.com/pkg/paygateway"
 	"project.com/pkg/redisx"
 	v1 "project.com/services/admin/api/v1"
+	admincommerce "project.com/services/admin/api/v1/commerce"
 	"project.com/services/admin/internal/biz"
+	commercebiz "project.com/services/admin/internal/biz/commerce"
 	"project.com/services/admin/internal/repository"
+	commercerepo "project.com/services/admin/internal/repository/commerce"
 	appserver "project.com/services/admin/internal/server"
 	"project.com/services/common"
 )
@@ -34,10 +38,12 @@ func wireApp() (*app.HTTPApplication, func(), error) {
 		bridge.ProviderSet,
 		httpbridge.ProviderSet,
 		repository.ProviderSet,
+		commercerepo.ProviderSet,
 		logging.New,
 		observability.NewMetrics,
 		redisx.ProviderSet,
 		oauthx.ProviderSet,
+		paygateway.DefaultRegistry,
 		auth.New,
 		provideCryptoCipher,
 		provideProductDBManager,
@@ -45,9 +51,11 @@ func wireApp() (*app.HTTPApplication, func(), error) {
 		provideCacheInvalidator,
 		common.ProviderSet,
 		biz.ProviderSet,
+		commercebiz.ProviderSet,
 		v1.ProviderSet,
 		wire.Bind(new(common.ProductLookup), new(*httpbridge.MasterLookupAdapter)),
 		wire.Bind(new(biz.ProductEventPublisher), new(*messaging.Publisher)),
+		wire.Bind(new(commercebiz.EventPublisher), new(*messaging.Publisher)),
 		wire.Bind(new(v1.AuthService), new(*biz.AuthUsecase)),
 		wire.Bind(new(v1.AdminService), new(*biz.AdminUsecase)),
 		wire.Bind(new(v1.AdminGroupService), new(*biz.AdminGroupUsecase)),
@@ -60,6 +68,9 @@ func wireApp() (*app.HTTPApplication, func(), error) {
 		wire.Bind(new(v1.SourceService), new(*biz.SourceUsecase)),
 		wire.Bind(new(v1.OAuthAppService), new(*biz.OAuthAppUsecase)),
 		wire.Bind(new(v1.PlanService), new(*biz.PlanUsecase)),
+		wire.Bind(new(admincommerce.CouponService), new(*commercebiz.CouponUsecase)),
+		wire.Bind(new(admincommerce.MembershipService), new(*commercebiz.MembershipUsecase)),
+		wire.Bind(new(admincommerce.OrderService), new(*commercebiz.OrderUsecase)),
 		appserver.ProviderSet,
 		app.NewHTTPApplication,
 	))

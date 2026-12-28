@@ -65,8 +65,8 @@ cmd → internal/server → api/router → api/v1 → internal/biz → internal/
 | --- | --- | --- |
 | `server/model/admin.go` | `admins` | `AdminStatus*`（`0=停用, 1=启用, 2=已删除`）及校验/中英文映射 |
 | `server/model/user.go` & `user_rules.go` & `user_log.go` & `user_session.go` & `product_setting.go` & `sms.go` & `email.go` & `oauth.go` | `users` / `settings` / `user_sessions` / `user_operation_logs` / `user_oauth_bindings` / `oauth_*` | `UserStatus*`、`UserRegisterWay*`（含手机号/邮箱/微信/QQ/抖音/快手/小程序/公众号H5）、`UserOp*`（含绑定邮箱与绑定/解绑第三方）、`SessionRevokeReason*`、`AuthSetting`、`SmsScene*`、`EmailScene*`、`OAuthProvider*`/`OAuthAppType*`/`OAuthAppConfig` |
-| `server/model/product.go` | `products` | `ProductStatus*`（`0=停用, 1=待建库, 2=建库中, 3=已就绪, 4=失败`）、`ProductQueueMode*`、`ProductSchemaVersion = "20261225000002"` |
-| `server/model/plan.go` | `plans` | `PlanType*`（`1=会员套餐, 2=积分套餐`）、`PlanStatus*`（`0=禁用, 1=启用`）、`PlanDurationUnit*`、`PlanPaymentConfig`、`MembershipPlanInfo`、`PointsPlanInfo` 与强校验函数 |
+| `server/model/product.go` | `products` | `ProductStatus*`（`0=停用, 1=待建库, 2=建库中, 3=已就绪, 4=失败`）、`ProductQueueMode*`、`ProductSchemaVersion = "20261225000003"` |
+| `server/model/plan.go` & `coupon.go` & `membership.go` & `order.go` | `plans` / `coupons` / `user_memberships` / `orders` 等 | `PlanType*`、`allow_custom_price`、优惠券范围与折扣计算、会员永久/定期双态与 `1~4` 数字版本重算引擎、订单/退款/回调枚举与 16KB `params` 合并护栏 |
 | `server/model/maintenance_notice.go` | `maintenance_notices` | `MaintenanceStatus*`（`0=关闭, 1=维护中`）及校验/映射 |
 | `server/model/outbox_event.go` | `outbox_events` | `OutboxStatus*`（`1=待补发, 2=已发送, 3=死信`）、`OutboxSource*` |
 | `server/model/source_event.go` | `sources` / `source_event_logs` / `source_daily_stats` | `DefaultSourceName = "default"`、`SourceEvent*`（`1~10`含`6=online, 8=order, 9=buy`）、`DeviceOs*`（`0~6`）及解析/映射 |
@@ -88,7 +88,8 @@ cmd → internal/server → api/router → api/v1 → internal/biz → internal/
 | `server/data/default/ent/schema/` | **主库 13 张 Ent Schema**（仅作 CRUD 查询模型）：`admin`、`admin_group`、`admin_session`、`permission`、`admin_login_log`、`admin_operation_log`、`product`、`maintenance_notice`、`outbox_event`、`processed_message`、`oauth_subject`、`oauth_app`、`product_oauth_app` |
 | `server/data/default/data.go` | 主库连接池初始化与受控 `Migrate()`（经 `pkg/atlasmigrate` 调用 `atlas CLI` 执行版本化 SQL 迁移） |
 | `server/data/default/*.go` & `operate/*.go` | 主库单表 DAO 与跨表事务操作（如管理员/组原子写、单产品维护通知互斥开启、第三方主体/账号池/产品映射） |
-| `server/data/product/ent/schema/` | **产品子库 10 张 Ent Schema**（仅作 CRUD 查询模型）：`user`、`user_oauth_binding`（同主体多端互通与各端独立 `open_id`）、`setting`、`user_session`、`user_operation_log`、`source`、`source_event_log`、`source_daily_stat`、`processed_message`、`plan`（多类型套餐表，软删除 + 支付扩展二级索引） |
+| `server/data/product/ent/schema/` | **产品子库 20 张 Ent Schema**（仅作 CRUD 查询模型）：原有 10 表（`user`、`user_oauth_binding`、`setting`、`user_session`、`user_operation_log`、`source`、`source_event_log`、`source_daily_stat`、`processed_message`、`plan` 含 `allow_custom_price`）+ 新增商业化 10 表（`coupon`、`user_coupon`、`coupon_usage`、`user_membership`、`membership_grant`、`temp_order`、`order`、`order_extra`、`order_refund`、`order_callback`） |
+| `server/data/product/{coupon,membership,order}/` | 产品子库商业化三大数据访问子包（优惠券、会员授权、订单/归因/退款/回调 DAO，规避单目录 20 文件上限） |
 | `server/data/product/manager.go` | `ProductDBManager`：按整数 `productId` 复用连接池、有界 LRU 与延迟关闭宽限期、跨进程停用感知 |
 | `server/data/product/provisioner.go` & `partitions.go` | 受控建库与 Atlas 版本化表结构升级、按月分区自动预建与过期整月分区 `DETACH CONCURRENTLY + DROP`、幂等初始化 `default` 渠道与默认 `auth` 设置 |
 | `server/data/product/*.go` | 产品子库各表 DAO 与同事务写方法（`user.go`、`user_write_tx.go`、`setting.go`、`user_session.go`、`user_session_tx.go`、`user_operation_log.go`、`errors.go`、`source.go`、`source_event_log.go`、`source_daily_stat.go`、`processed_message.go`） |
@@ -113,6 +114,7 @@ cmd → internal/server → api/router → api/v1 → internal/biz → internal/
 | `server/pkg/email/` | 统一邮件通道发送接口 `Sender` 与默认日志桩实现 `LogSender`（结构化日志 `email.code.dispatched` 输出验证码，预留对接 SMTP/云邮件网关） |
 | `server/pkg/captcha/` | 基于开源 `go-captcha/v2/slide` + `go-captcha-assets` 封装的滑动拼图生成器与像素容差核验器 |
 | `server/pkg/oauthx/` | 统一第三方登录 SDK 适配引擎与 AES-256-GCM 密钥加解密（微信 PC 扫码/公众号 H5/微信小程序、QQ 含 `100048` 降级、抖音官方 SDK、快手） |
+| `server/pkg/webhook/` | 带 5 秒超时、HMAC-SHA256 签名与防假 200 响应验真的外部异步 HTTP 回调发信器 |
 
 ### 3.5 服务公共中间件（`server/services/common/`）
 
@@ -151,7 +153,7 @@ cmd → internal/server → api/router → api/v1 → internal/biz → internal/
 
 | 路径 | 核心职责 |
 | --- | --- |
-| `packages/api-client/` | Admin 私有模块化 SDK（`modules/{system,product,product-user,analytics}` + `enums/` + `generated.ts`，零框架依赖，经 `check-sdk.mjs` 守卫） |
+| `packages/api-client/` | Admin 私有模块化 SDK（`modules/{system,product,product-user,analytics,plan,coupon,membership,order}` + `enums/` + `generated.ts`，零框架依赖，经 `check-sdk.mjs` 守卫） |
 | `src/shared/status.ts` | 管理员/产品/维护通知/产品用户的整型状态常量、中文名称与 Element Plus Tag 样式映射 |
 | `src/navigation/` & `src/router/` | 路由清单、权限菜单与路由守卫 |
 | `src/modules/auth/` | 登录页与会话 Store（`session.ts`） |
@@ -160,7 +162,10 @@ cmd → internal/server → api/router → api/v1 → internal/biz → internal/
 | `src/modules/maintenance/` | 单产品维护通知管理（`MaintenanceNoticesPage.vue`） |
 | `src/modules/product-user/` | 当前产品子库用户全生命周期管理（`ProductUsersPage.vue` + `useProductUsersPage.ts`：新建/编辑/重置密码/注销/操作日志/在线设备强制下线及注册与设备上限设置） |
 | `src/modules/source/` | 推广渠道管理（`SourcesPage.vue`）、事件统计与游标分页轨迹（`SourceAnalyticsPage.vue`）、事件/平台常量（`event-types.ts`） |
-| `src/modules/plan/` | 套餐管理独立分组双菜单：会员套餐（`MembershipPlansPage.vue` + `useMembershipPlansPage.ts`）、积分套餐（`PointsPlansPage.vue` + `usePointsPlansPage.ts`）及公共表单分片组件 |
+| `src/modules/plan/` | 套餐管理独立分组双菜单：会员套餐（`MembershipPlansPage.vue` + `useMembershipPlansPage.ts`，含 `allowCustomPrice` 与数字版本 `1~4`）、积分套餐（`PointsPlansPage.vue` + `usePointsPlansPage.ts`）及公共表单分片组件 |
+| `src/modules/coupon/` | 优惠券管理（`CouponsPage.vue` + `useCouponsPage.ts`：模板 CRUD、统计、定向派发、持券作废与核销退回记录） |
+| `src/modules/membership/` | 会员授权管理（`MembershipGrantsPage.vue` + `useMembershipGrantsPage.ts`：用户实时双态查询、手动授 1~4 版本与撤销重算） |
+| `src/modules/order/` | 订单与异步回调管理（`OrdersPage.vue` + `useOrdersPage.ts`：正式单/归因/`params` 详情、3 天临时单、整单退款、滞留单重推履约、全局脱敏回调配置与回调任务重推） |
 | `src/modules/oauth/` | 第三方登录账号池（`OAuthAppsPage.vue` + `useOAuthAppsPage.ts`：主体与账号池管理）与产品第三方登录选用配置（`ProductOAuthSettingsPage.vue`） |
 | `src/modules/audit/` | 操作日志与登录日志（`AuditLogList.vue` + `useAuditLogList.ts`） |
 
@@ -168,11 +173,12 @@ cmd → internal/server → api/router → api/v1 → internal/biz → internal/
 
 | 路径 | 核心职责 |
 | --- | --- |
-| `packages/api-client/` | 可直接移植的零框架 Web 客户端 SDK（`platform/{types,browser,memory}`、`core/`、`session/`、`modules/{auth,user,event,system}`、`enums/`；自管按产品隔离的双 Token、设备码、提前/单飞刷新与 503 维护回调；支持 `npm run sdk:build` 独立构建，经 `check-sdk.mjs` 守卫） |
+| `packages/api-client/` | 可直接移植的零框架 Web 客户端 SDK（`platform/{types,browser,memory}`、`core/`、`session/`、`modules/{auth,user,event,plan,coupon,membership,order,system}`、`enums/`；自管按产品隔离的双 Token、设备码、提前/单飞刷新与 503 维护回调；支持 `npm run sdk:build` 独立构建，经 `check-sdk.mjs` 守卫） |
 | `src/app/dev-gate.ts` & `AppRoot.vue` | **仅限 dev/test 环境访问门禁**（生产模式默认拦截渲染 403 提示页，不发起 API 请求；测试构建可用 `npm run build:test` 或 `VITE_ENABLE_DEV_WEB=true`）；同时承载支持一键切换健康子产品的单产品 `503` 维护遮罩 |
 | `src/shared/product/` | 多子产品上下文与浏览器持久化缓存（`product-context.ts`、`useProductSwitcher.ts`）：按 `URL ?product_key → localStorage 缓存 → 默认 test` 解析；URL 接收一次合法 `product_key` 即缓存供后续所有页面直接使用，并按产品隔离登录 Token |
 | `src/shared/device/` & `src/shared/captcha/` | PC / Mobile 响应式路由视图切换与设备检测；基于 `go-captcha-vue` 封装的滑动拼图验证弹窗 `SlideCaptchaModal.vue` |
 | `src/modules/home/` & `src/layouts/` | PC / Mobile 双套布局（顶栏含环境徽标与无刷新子产品切换器）与联调沙盒视图（服务健康、设备码换新、当前子产品用户注册/登录/个人资料与事件上报） |
+| `src/modules/commerce/` | PC / Mobile 双视图商业化联调沙盒（路由 `/commerce`：公开领券、口令兑券、实时会员双态、单套餐试算、创临时单与 0 元/优惠券免付确认） |
 
 ---
 

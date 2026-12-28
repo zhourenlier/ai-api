@@ -106,5 +106,22 @@ func RegisterRoutes(
 		apiV1.GET("/plans", servers.Plan.List)
 		apiV1.GET("/plans/:id", servers.Plan.Get)
 	}
+	if servers.Coupon != nil {
+		apiV1.GET("/coupons", servers.Coupon.ListPublic)
+		apiV1.POST("/coupons/:id/claim", requireAuth, servers.Coupon.Claim)
+		apiV1.POST("/coupons/redeem", requireAuth, servers.Coupon.Redeem)
+		apiV1.GET("/users/me/coupons", requireAuth, servers.Coupon.ListMyCoupons)
+	}
+	if servers.Membership != nil {
+		apiV1.GET("/users/me/membership", requireAuth, servers.Membership.Me)
+		apiV1.GET("/users/me/membership-grants", requireAuth, servers.Membership.ListMyGrants)
+	}
+	if servers.Order != nil {
+		apiV1.POST("/orders/preview", requireAuth, servers.Order.Preview)
+		apiV1.POST("/orders", requireAuth, servers.Order.Create)
+		apiV1.POST("/orders/pay/coupon", requireAuth, servers.Order.PayByCoupon)
+		apiV1.GET("/orders", requireAuth, servers.Order.List)
+		apiV1.GET("/orders/detail", requireAuth, servers.Order.Detail)
+	}
 	apiV1.POST("/batch/query", v1.NewBatchQueryHandler(router))
 }

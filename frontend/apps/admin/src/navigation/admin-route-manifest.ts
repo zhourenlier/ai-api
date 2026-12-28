@@ -12,6 +12,7 @@ import {
   Medal,
   Promotion,
   Setting,
+  ShoppingCart,
   Tickets,
   User,
   Avatar,
@@ -28,6 +29,9 @@ export type AdminRouteKey =
   | 'sourceAnalytics'
   | 'membershipPlans'
   | 'pointsPlans'
+  | 'coupons'
+  | 'membershipGrants'
+  | 'orders'
   | 'admins'
   | 'groups'
   | 'oauthApps'
@@ -136,6 +140,33 @@ export const ADMIN_ROUTE_MANIFEST: Record<AdminRouteKey, AdminRouteManifestEntry
     path: '/plans/points',
     title: '积分套餐',
     meta: { requiresAuth: true, requiredPermissions: ['product.plan.points.read'] },
+  },
+  coupons: {
+    key: 'coupons',
+    component: () => import('../modules/coupon/CouponsPage.vue'),
+    menu: { group: '套餐', icon: Tickets },
+    name: 'coupons',
+    path: '/coupons',
+    title: '优惠券管理',
+    meta: { requiresAuth: true, requiredPermissions: ['product.coupon.read'] },
+  },
+  membershipGrants: {
+    key: 'membershipGrants',
+    component: () => import('../modules/membership/MembershipGrantsPage.vue'),
+    menu: { group: '套餐', icon: Medal },
+    name: 'membershipGrants',
+    path: '/membership-grants',
+    title: '会员授权',
+    meta: { requiresAuth: true, requiredPermissions: ['product.membership.read'] },
+  },
+  orders: {
+    key: 'orders',
+    component: () => import('../modules/order/OrdersPage.vue'),
+    menu: { group: '套餐', icon: ShoppingCart },
+    name: 'orders',
+    path: '/orders',
+    title: '订单与回调',
+    meta: { requiresAuth: true, requiredPermissions: ['product.order.read'] },
   },
   admins: {
     key: 'admins',

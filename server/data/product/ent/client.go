@@ -14,13 +14,23 @@ import (
 	"entgo.io/ent"
 	"entgo.io/ent/dialect"
 	"entgo.io/ent/dialect/sql"
+	"project.com/data/product/ent/coupon"
+	"project.com/data/product/ent/couponusage"
+	"project.com/data/product/ent/membershipgrant"
+	"project.com/data/product/ent/order"
+	"project.com/data/product/ent/ordercallback"
+	"project.com/data/product/ent/orderextra"
+	"project.com/data/product/ent/orderrefund"
 	"project.com/data/product/ent/plan"
 	"project.com/data/product/ent/processedmessage"
 	"project.com/data/product/ent/setting"
 	"project.com/data/product/ent/source"
 	"project.com/data/product/ent/sourcedailystat"
 	"project.com/data/product/ent/sourceeventlog"
+	"project.com/data/product/ent/temporder"
 	"project.com/data/product/ent/user"
+	"project.com/data/product/ent/usercoupon"
+	"project.com/data/product/ent/usermembership"
 	"project.com/data/product/ent/useroauthbinding"
 	"project.com/data/product/ent/useroperationlog"
 	"project.com/data/product/ent/usersession"
@@ -33,6 +43,20 @@ type Client struct {
 	config
 	// Schema is the client for creating, migrating and dropping schema.
 	Schema *migrate.Schema
+	// Coupon is the client for interacting with the Coupon builders.
+	Coupon *CouponClient
+	// CouponUsage is the client for interacting with the CouponUsage builders.
+	CouponUsage *CouponUsageClient
+	// MembershipGrant is the client for interacting with the MembershipGrant builders.
+	MembershipGrant *MembershipGrantClient
+	// Order is the client for interacting with the Order builders.
+	Order *OrderClient
+	// OrderCallback is the client for interacting with the OrderCallback builders.
+	OrderCallback *OrderCallbackClient
+	// OrderExtra is the client for interacting with the OrderExtra builders.
+	OrderExtra *OrderExtraClient
+	// OrderRefund is the client for interacting with the OrderRefund builders.
+	OrderRefund *OrderRefundClient
 	// Plan is the client for interacting with the Plan builders.
 	Plan *PlanClient
 	// ProcessedMessage is the client for interacting with the ProcessedMessage builders.
@@ -45,8 +69,14 @@ type Client struct {
 	SourceDailyStat *SourceDailyStatClient
 	// SourceEventLog is the client for interacting with the SourceEventLog builders.
 	SourceEventLog *SourceEventLogClient
+	// TempOrder is the client for interacting with the TempOrder builders.
+	TempOrder *TempOrderClient
 	// User is the client for interacting with the User builders.
 	User *UserClient
+	// UserCoupon is the client for interacting with the UserCoupon builders.
+	UserCoupon *UserCouponClient
+	// UserMembership is the client for interacting with the UserMembership builders.
+	UserMembership *UserMembershipClient
 	// UserOAuthBinding is the client for interacting with the UserOAuthBinding builders.
 	UserOAuthBinding *UserOAuthBindingClient
 	// UserOperationLog is the client for interacting with the UserOperationLog builders.
@@ -64,13 +94,23 @@ func NewClient(opts ...Option) *Client {
 
 func (c *Client) init() {
 	c.Schema = migrate.NewSchema(c.driver)
+	c.Coupon = NewCouponClient(c.config)
+	c.CouponUsage = NewCouponUsageClient(c.config)
+	c.MembershipGrant = NewMembershipGrantClient(c.config)
+	c.Order = NewOrderClient(c.config)
+	c.OrderCallback = NewOrderCallbackClient(c.config)
+	c.OrderExtra = NewOrderExtraClient(c.config)
+	c.OrderRefund = NewOrderRefundClient(c.config)
 	c.Plan = NewPlanClient(c.config)
 	c.ProcessedMessage = NewProcessedMessageClient(c.config)
 	c.Setting = NewSettingClient(c.config)
 	c.Source = NewSourceClient(c.config)
 	c.SourceDailyStat = NewSourceDailyStatClient(c.config)
 	c.SourceEventLog = NewSourceEventLogClient(c.config)
+	c.TempOrder = NewTempOrderClient(c.config)
 	c.User = NewUserClient(c.config)
+	c.UserCoupon = NewUserCouponClient(c.config)
+	c.UserMembership = NewUserMembershipClient(c.config)
 	c.UserOAuthBinding = NewUserOAuthBindingClient(c.config)
 	c.UserOperationLog = NewUserOperationLogClient(c.config)
 	c.UserSession = NewUserSessionClient(c.config)
@@ -166,13 +206,23 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 	return &Tx{
 		ctx:              ctx,
 		config:           cfg,
+		Coupon:           NewCouponClient(cfg),
+		CouponUsage:      NewCouponUsageClient(cfg),
+		MembershipGrant:  NewMembershipGrantClient(cfg),
+		Order:            NewOrderClient(cfg),
+		OrderCallback:    NewOrderCallbackClient(cfg),
+		OrderExtra:       NewOrderExtraClient(cfg),
+		OrderRefund:      NewOrderRefundClient(cfg),
 		Plan:             NewPlanClient(cfg),
 		ProcessedMessage: NewProcessedMessageClient(cfg),
 		Setting:          NewSettingClient(cfg),
 		Source:           NewSourceClient(cfg),
 		SourceDailyStat:  NewSourceDailyStatClient(cfg),
 		SourceEventLog:   NewSourceEventLogClient(cfg),
+		TempOrder:        NewTempOrderClient(cfg),
 		User:             NewUserClient(cfg),
+		UserCoupon:       NewUserCouponClient(cfg),
+		UserMembership:   NewUserMembershipClient(cfg),
 		UserOAuthBinding: NewUserOAuthBindingClient(cfg),
 		UserOperationLog: NewUserOperationLogClient(cfg),
 		UserSession:      NewUserSessionClient(cfg),
@@ -195,13 +245,23 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 	return &Tx{
 		ctx:              ctx,
 		config:           cfg,
+		Coupon:           NewCouponClient(cfg),
+		CouponUsage:      NewCouponUsageClient(cfg),
+		MembershipGrant:  NewMembershipGrantClient(cfg),
+		Order:            NewOrderClient(cfg),
+		OrderCallback:    NewOrderCallbackClient(cfg),
+		OrderExtra:       NewOrderExtraClient(cfg),
+		OrderRefund:      NewOrderRefundClient(cfg),
 		Plan:             NewPlanClient(cfg),
 		ProcessedMessage: NewProcessedMessageClient(cfg),
 		Setting:          NewSettingClient(cfg),
 		Source:           NewSourceClient(cfg),
 		SourceDailyStat:  NewSourceDailyStatClient(cfg),
 		SourceEventLog:   NewSourceEventLogClient(cfg),
+		TempOrder:        NewTempOrderClient(cfg),
 		User:             NewUserClient(cfg),
+		UserCoupon:       NewUserCouponClient(cfg),
+		UserMembership:   NewUserMembershipClient(cfg),
 		UserOAuthBinding: NewUserOAuthBindingClient(cfg),
 		UserOperationLog: NewUserOperationLogClient(cfg),
 		UserSession:      NewUserSessionClient(cfg),
@@ -211,7 +271,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 // Debug returns a new debug-client. It's used to get verbose logging on specific operations.
 //
 //	client.Debug().
-//		Plan.
+//		Coupon.
 //		Query().
 //		Count(ctx)
 func (c *Client) Debug() *Client {
@@ -234,9 +294,10 @@ func (c *Client) Close() error {
 // In order to add hooks to a specific client, call: `client.Node.Use(...)`.
 func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
-		c.Plan, c.ProcessedMessage, c.Setting, c.Source, c.SourceDailyStat,
-		c.SourceEventLog, c.User, c.UserOAuthBinding, c.UserOperationLog,
-		c.UserSession,
+		c.Coupon, c.CouponUsage, c.MembershipGrant, c.Order, c.OrderCallback,
+		c.OrderExtra, c.OrderRefund, c.Plan, c.ProcessedMessage, c.Setting, c.Source,
+		c.SourceDailyStat, c.SourceEventLog, c.TempOrder, c.User, c.UserCoupon,
+		c.UserMembership, c.UserOAuthBinding, c.UserOperationLog, c.UserSession,
 	} {
 		n.Use(hooks...)
 	}
@@ -246,9 +307,10 @@ func (c *Client) Use(hooks ...Hook) {
 // In order to add interceptors to a specific client, call: `client.Node.Intercept(...)`.
 func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
-		c.Plan, c.ProcessedMessage, c.Setting, c.Source, c.SourceDailyStat,
-		c.SourceEventLog, c.User, c.UserOAuthBinding, c.UserOperationLog,
-		c.UserSession,
+		c.Coupon, c.CouponUsage, c.MembershipGrant, c.Order, c.OrderCallback,
+		c.OrderExtra, c.OrderRefund, c.Plan, c.ProcessedMessage, c.Setting, c.Source,
+		c.SourceDailyStat, c.SourceEventLog, c.TempOrder, c.User, c.UserCoupon,
+		c.UserMembership, c.UserOAuthBinding, c.UserOperationLog, c.UserSession,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -257,6 +319,20 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 // Mutate implements the ent.Mutator interface.
 func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 	switch m := m.(type) {
+	case *CouponMutation:
+		return c.Coupon.mutate(ctx, m)
+	case *CouponUsageMutation:
+		return c.CouponUsage.mutate(ctx, m)
+	case *MembershipGrantMutation:
+		return c.MembershipGrant.mutate(ctx, m)
+	case *OrderMutation:
+		return c.Order.mutate(ctx, m)
+	case *OrderCallbackMutation:
+		return c.OrderCallback.mutate(ctx, m)
+	case *OrderExtraMutation:
+		return c.OrderExtra.mutate(ctx, m)
+	case *OrderRefundMutation:
+		return c.OrderRefund.mutate(ctx, m)
 	case *PlanMutation:
 		return c.Plan.mutate(ctx, m)
 	case *ProcessedMessageMutation:
@@ -269,8 +345,14 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.SourceDailyStat.mutate(ctx, m)
 	case *SourceEventLogMutation:
 		return c.SourceEventLog.mutate(ctx, m)
+	case *TempOrderMutation:
+		return c.TempOrder.mutate(ctx, m)
 	case *UserMutation:
 		return c.User.mutate(ctx, m)
+	case *UserCouponMutation:
+		return c.UserCoupon.mutate(ctx, m)
+	case *UserMembershipMutation:
+		return c.UserMembership.mutate(ctx, m)
 	case *UserOAuthBindingMutation:
 		return c.UserOAuthBinding.mutate(ctx, m)
 	case *UserOperationLogMutation:
@@ -279,6 +361,937 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.UserSession.mutate(ctx, m)
 	default:
 		return nil, fmt.Errorf("ent: unknown mutation type %T", m)
+	}
+}
+
+// CouponClient is a client for the Coupon schema.
+type CouponClient struct {
+	config
+}
+
+// NewCouponClient returns a client for the Coupon from the given config.
+func NewCouponClient(c config) *CouponClient {
+	return &CouponClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `coupon.Hooks(f(g(h())))`.
+func (c *CouponClient) Use(hooks ...Hook) {
+	c.hooks.Coupon = append(c.hooks.Coupon, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `coupon.Intercept(f(g(h())))`.
+func (c *CouponClient) Intercept(interceptors ...Interceptor) {
+	c.inters.Coupon = append(c.inters.Coupon, interceptors...)
+}
+
+// Create returns a builder for creating a Coupon entity.
+func (c *CouponClient) Create() *CouponCreate {
+	mutation := newCouponMutation(c.config, OpCreate)
+	return &CouponCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of Coupon entities.
+func (c *CouponClient) CreateBulk(builders ...*CouponCreate) *CouponCreateBulk {
+	return &CouponCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *CouponClient) MapCreateBulk(slice any, setFunc func(*CouponCreate, int)) *CouponCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &CouponCreateBulk{err: fmt.Errorf("calling to CouponClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*CouponCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &CouponCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for Coupon.
+func (c *CouponClient) Update() *CouponUpdate {
+	mutation := newCouponMutation(c.config, OpUpdate)
+	return &CouponUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *CouponClient) UpdateOne(_m *Coupon) *CouponUpdateOne {
+	mutation := newCouponMutation(c.config, OpUpdateOne, withCoupon(_m))
+	return &CouponUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *CouponClient) UpdateOneID(id int) *CouponUpdateOne {
+	mutation := newCouponMutation(c.config, OpUpdateOne, withCouponID(id))
+	return &CouponUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for Coupon.
+func (c *CouponClient) Delete() *CouponDelete {
+	mutation := newCouponMutation(c.config, OpDelete)
+	return &CouponDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *CouponClient) DeleteOne(_m *Coupon) *CouponDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *CouponClient) DeleteOneID(id int) *CouponDeleteOne {
+	builder := c.Delete().Where(coupon.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &CouponDeleteOne{builder}
+}
+
+// Query returns a query builder for Coupon.
+func (c *CouponClient) Query() *CouponQuery {
+	return &CouponQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeCoupon},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a Coupon entity by its id.
+func (c *CouponClient) Get(ctx context.Context, id int) (*Coupon, error) {
+	return c.Query().Where(coupon.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *CouponClient) GetX(ctx context.Context, id int) *Coupon {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *CouponClient) Hooks() []Hook {
+	return c.hooks.Coupon
+}
+
+// Interceptors returns the client interceptors.
+func (c *CouponClient) Interceptors() []Interceptor {
+	return c.inters.Coupon
+}
+
+func (c *CouponClient) mutate(ctx context.Context, m *CouponMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&CouponCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&CouponUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&CouponUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&CouponDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown Coupon mutation op: %q", m.Op())
+	}
+}
+
+// CouponUsageClient is a client for the CouponUsage schema.
+type CouponUsageClient struct {
+	config
+}
+
+// NewCouponUsageClient returns a client for the CouponUsage from the given config.
+func NewCouponUsageClient(c config) *CouponUsageClient {
+	return &CouponUsageClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `couponusage.Hooks(f(g(h())))`.
+func (c *CouponUsageClient) Use(hooks ...Hook) {
+	c.hooks.CouponUsage = append(c.hooks.CouponUsage, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `couponusage.Intercept(f(g(h())))`.
+func (c *CouponUsageClient) Intercept(interceptors ...Interceptor) {
+	c.inters.CouponUsage = append(c.inters.CouponUsage, interceptors...)
+}
+
+// Create returns a builder for creating a CouponUsage entity.
+func (c *CouponUsageClient) Create() *CouponUsageCreate {
+	mutation := newCouponUsageMutation(c.config, OpCreate)
+	return &CouponUsageCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of CouponUsage entities.
+func (c *CouponUsageClient) CreateBulk(builders ...*CouponUsageCreate) *CouponUsageCreateBulk {
+	return &CouponUsageCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *CouponUsageClient) MapCreateBulk(slice any, setFunc func(*CouponUsageCreate, int)) *CouponUsageCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &CouponUsageCreateBulk{err: fmt.Errorf("calling to CouponUsageClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*CouponUsageCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &CouponUsageCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for CouponUsage.
+func (c *CouponUsageClient) Update() *CouponUsageUpdate {
+	mutation := newCouponUsageMutation(c.config, OpUpdate)
+	return &CouponUsageUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *CouponUsageClient) UpdateOne(_m *CouponUsage) *CouponUsageUpdateOne {
+	mutation := newCouponUsageMutation(c.config, OpUpdateOne, withCouponUsage(_m))
+	return &CouponUsageUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *CouponUsageClient) UpdateOneID(id int) *CouponUsageUpdateOne {
+	mutation := newCouponUsageMutation(c.config, OpUpdateOne, withCouponUsageID(id))
+	return &CouponUsageUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for CouponUsage.
+func (c *CouponUsageClient) Delete() *CouponUsageDelete {
+	mutation := newCouponUsageMutation(c.config, OpDelete)
+	return &CouponUsageDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *CouponUsageClient) DeleteOne(_m *CouponUsage) *CouponUsageDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *CouponUsageClient) DeleteOneID(id int) *CouponUsageDeleteOne {
+	builder := c.Delete().Where(couponusage.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &CouponUsageDeleteOne{builder}
+}
+
+// Query returns a query builder for CouponUsage.
+func (c *CouponUsageClient) Query() *CouponUsageQuery {
+	return &CouponUsageQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeCouponUsage},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a CouponUsage entity by its id.
+func (c *CouponUsageClient) Get(ctx context.Context, id int) (*CouponUsage, error) {
+	return c.Query().Where(couponusage.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *CouponUsageClient) GetX(ctx context.Context, id int) *CouponUsage {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *CouponUsageClient) Hooks() []Hook {
+	return c.hooks.CouponUsage
+}
+
+// Interceptors returns the client interceptors.
+func (c *CouponUsageClient) Interceptors() []Interceptor {
+	return c.inters.CouponUsage
+}
+
+func (c *CouponUsageClient) mutate(ctx context.Context, m *CouponUsageMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&CouponUsageCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&CouponUsageUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&CouponUsageUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&CouponUsageDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown CouponUsage mutation op: %q", m.Op())
+	}
+}
+
+// MembershipGrantClient is a client for the MembershipGrant schema.
+type MembershipGrantClient struct {
+	config
+}
+
+// NewMembershipGrantClient returns a client for the MembershipGrant from the given config.
+func NewMembershipGrantClient(c config) *MembershipGrantClient {
+	return &MembershipGrantClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `membershipgrant.Hooks(f(g(h())))`.
+func (c *MembershipGrantClient) Use(hooks ...Hook) {
+	c.hooks.MembershipGrant = append(c.hooks.MembershipGrant, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `membershipgrant.Intercept(f(g(h())))`.
+func (c *MembershipGrantClient) Intercept(interceptors ...Interceptor) {
+	c.inters.MembershipGrant = append(c.inters.MembershipGrant, interceptors...)
+}
+
+// Create returns a builder for creating a MembershipGrant entity.
+func (c *MembershipGrantClient) Create() *MembershipGrantCreate {
+	mutation := newMembershipGrantMutation(c.config, OpCreate)
+	return &MembershipGrantCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of MembershipGrant entities.
+func (c *MembershipGrantClient) CreateBulk(builders ...*MembershipGrantCreate) *MembershipGrantCreateBulk {
+	return &MembershipGrantCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *MembershipGrantClient) MapCreateBulk(slice any, setFunc func(*MembershipGrantCreate, int)) *MembershipGrantCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &MembershipGrantCreateBulk{err: fmt.Errorf("calling to MembershipGrantClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*MembershipGrantCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &MembershipGrantCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for MembershipGrant.
+func (c *MembershipGrantClient) Update() *MembershipGrantUpdate {
+	mutation := newMembershipGrantMutation(c.config, OpUpdate)
+	return &MembershipGrantUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *MembershipGrantClient) UpdateOne(_m *MembershipGrant) *MembershipGrantUpdateOne {
+	mutation := newMembershipGrantMutation(c.config, OpUpdateOne, withMembershipGrant(_m))
+	return &MembershipGrantUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *MembershipGrantClient) UpdateOneID(id int) *MembershipGrantUpdateOne {
+	mutation := newMembershipGrantMutation(c.config, OpUpdateOne, withMembershipGrantID(id))
+	return &MembershipGrantUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for MembershipGrant.
+func (c *MembershipGrantClient) Delete() *MembershipGrantDelete {
+	mutation := newMembershipGrantMutation(c.config, OpDelete)
+	return &MembershipGrantDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *MembershipGrantClient) DeleteOne(_m *MembershipGrant) *MembershipGrantDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *MembershipGrantClient) DeleteOneID(id int) *MembershipGrantDeleteOne {
+	builder := c.Delete().Where(membershipgrant.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &MembershipGrantDeleteOne{builder}
+}
+
+// Query returns a query builder for MembershipGrant.
+func (c *MembershipGrantClient) Query() *MembershipGrantQuery {
+	return &MembershipGrantQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeMembershipGrant},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a MembershipGrant entity by its id.
+func (c *MembershipGrantClient) Get(ctx context.Context, id int) (*MembershipGrant, error) {
+	return c.Query().Where(membershipgrant.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *MembershipGrantClient) GetX(ctx context.Context, id int) *MembershipGrant {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *MembershipGrantClient) Hooks() []Hook {
+	return c.hooks.MembershipGrant
+}
+
+// Interceptors returns the client interceptors.
+func (c *MembershipGrantClient) Interceptors() []Interceptor {
+	return c.inters.MembershipGrant
+}
+
+func (c *MembershipGrantClient) mutate(ctx context.Context, m *MembershipGrantMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&MembershipGrantCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&MembershipGrantUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&MembershipGrantUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&MembershipGrantDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown MembershipGrant mutation op: %q", m.Op())
+	}
+}
+
+// OrderClient is a client for the Order schema.
+type OrderClient struct {
+	config
+}
+
+// NewOrderClient returns a client for the Order from the given config.
+func NewOrderClient(c config) *OrderClient {
+	return &OrderClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `order.Hooks(f(g(h())))`.
+func (c *OrderClient) Use(hooks ...Hook) {
+	c.hooks.Order = append(c.hooks.Order, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `order.Intercept(f(g(h())))`.
+func (c *OrderClient) Intercept(interceptors ...Interceptor) {
+	c.inters.Order = append(c.inters.Order, interceptors...)
+}
+
+// Create returns a builder for creating a Order entity.
+func (c *OrderClient) Create() *OrderCreate {
+	mutation := newOrderMutation(c.config, OpCreate)
+	return &OrderCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of Order entities.
+func (c *OrderClient) CreateBulk(builders ...*OrderCreate) *OrderCreateBulk {
+	return &OrderCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *OrderClient) MapCreateBulk(slice any, setFunc func(*OrderCreate, int)) *OrderCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &OrderCreateBulk{err: fmt.Errorf("calling to OrderClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*OrderCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &OrderCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for Order.
+func (c *OrderClient) Update() *OrderUpdate {
+	mutation := newOrderMutation(c.config, OpUpdate)
+	return &OrderUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *OrderClient) UpdateOne(_m *Order) *OrderUpdateOne {
+	mutation := newOrderMutation(c.config, OpUpdateOne, withOrder(_m))
+	return &OrderUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *OrderClient) UpdateOneID(id int) *OrderUpdateOne {
+	mutation := newOrderMutation(c.config, OpUpdateOne, withOrderID(id))
+	return &OrderUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for Order.
+func (c *OrderClient) Delete() *OrderDelete {
+	mutation := newOrderMutation(c.config, OpDelete)
+	return &OrderDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *OrderClient) DeleteOne(_m *Order) *OrderDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *OrderClient) DeleteOneID(id int) *OrderDeleteOne {
+	builder := c.Delete().Where(order.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &OrderDeleteOne{builder}
+}
+
+// Query returns a query builder for Order.
+func (c *OrderClient) Query() *OrderQuery {
+	return &OrderQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeOrder},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a Order entity by its id.
+func (c *OrderClient) Get(ctx context.Context, id int) (*Order, error) {
+	return c.Query().Where(order.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *OrderClient) GetX(ctx context.Context, id int) *Order {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *OrderClient) Hooks() []Hook {
+	return c.hooks.Order
+}
+
+// Interceptors returns the client interceptors.
+func (c *OrderClient) Interceptors() []Interceptor {
+	return c.inters.Order
+}
+
+func (c *OrderClient) mutate(ctx context.Context, m *OrderMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&OrderCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&OrderUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&OrderUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&OrderDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown Order mutation op: %q", m.Op())
+	}
+}
+
+// OrderCallbackClient is a client for the OrderCallback schema.
+type OrderCallbackClient struct {
+	config
+}
+
+// NewOrderCallbackClient returns a client for the OrderCallback from the given config.
+func NewOrderCallbackClient(c config) *OrderCallbackClient {
+	return &OrderCallbackClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `ordercallback.Hooks(f(g(h())))`.
+func (c *OrderCallbackClient) Use(hooks ...Hook) {
+	c.hooks.OrderCallback = append(c.hooks.OrderCallback, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `ordercallback.Intercept(f(g(h())))`.
+func (c *OrderCallbackClient) Intercept(interceptors ...Interceptor) {
+	c.inters.OrderCallback = append(c.inters.OrderCallback, interceptors...)
+}
+
+// Create returns a builder for creating a OrderCallback entity.
+func (c *OrderCallbackClient) Create() *OrderCallbackCreate {
+	mutation := newOrderCallbackMutation(c.config, OpCreate)
+	return &OrderCallbackCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of OrderCallback entities.
+func (c *OrderCallbackClient) CreateBulk(builders ...*OrderCallbackCreate) *OrderCallbackCreateBulk {
+	return &OrderCallbackCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *OrderCallbackClient) MapCreateBulk(slice any, setFunc func(*OrderCallbackCreate, int)) *OrderCallbackCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &OrderCallbackCreateBulk{err: fmt.Errorf("calling to OrderCallbackClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*OrderCallbackCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &OrderCallbackCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for OrderCallback.
+func (c *OrderCallbackClient) Update() *OrderCallbackUpdate {
+	mutation := newOrderCallbackMutation(c.config, OpUpdate)
+	return &OrderCallbackUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *OrderCallbackClient) UpdateOne(_m *OrderCallback) *OrderCallbackUpdateOne {
+	mutation := newOrderCallbackMutation(c.config, OpUpdateOne, withOrderCallback(_m))
+	return &OrderCallbackUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *OrderCallbackClient) UpdateOneID(id int) *OrderCallbackUpdateOne {
+	mutation := newOrderCallbackMutation(c.config, OpUpdateOne, withOrderCallbackID(id))
+	return &OrderCallbackUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for OrderCallback.
+func (c *OrderCallbackClient) Delete() *OrderCallbackDelete {
+	mutation := newOrderCallbackMutation(c.config, OpDelete)
+	return &OrderCallbackDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *OrderCallbackClient) DeleteOne(_m *OrderCallback) *OrderCallbackDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *OrderCallbackClient) DeleteOneID(id int) *OrderCallbackDeleteOne {
+	builder := c.Delete().Where(ordercallback.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &OrderCallbackDeleteOne{builder}
+}
+
+// Query returns a query builder for OrderCallback.
+func (c *OrderCallbackClient) Query() *OrderCallbackQuery {
+	return &OrderCallbackQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeOrderCallback},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a OrderCallback entity by its id.
+func (c *OrderCallbackClient) Get(ctx context.Context, id int) (*OrderCallback, error) {
+	return c.Query().Where(ordercallback.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *OrderCallbackClient) GetX(ctx context.Context, id int) *OrderCallback {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *OrderCallbackClient) Hooks() []Hook {
+	return c.hooks.OrderCallback
+}
+
+// Interceptors returns the client interceptors.
+func (c *OrderCallbackClient) Interceptors() []Interceptor {
+	return c.inters.OrderCallback
+}
+
+func (c *OrderCallbackClient) mutate(ctx context.Context, m *OrderCallbackMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&OrderCallbackCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&OrderCallbackUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&OrderCallbackUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&OrderCallbackDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown OrderCallback mutation op: %q", m.Op())
+	}
+}
+
+// OrderExtraClient is a client for the OrderExtra schema.
+type OrderExtraClient struct {
+	config
+}
+
+// NewOrderExtraClient returns a client for the OrderExtra from the given config.
+func NewOrderExtraClient(c config) *OrderExtraClient {
+	return &OrderExtraClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `orderextra.Hooks(f(g(h())))`.
+func (c *OrderExtraClient) Use(hooks ...Hook) {
+	c.hooks.OrderExtra = append(c.hooks.OrderExtra, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `orderextra.Intercept(f(g(h())))`.
+func (c *OrderExtraClient) Intercept(interceptors ...Interceptor) {
+	c.inters.OrderExtra = append(c.inters.OrderExtra, interceptors...)
+}
+
+// Create returns a builder for creating a OrderExtra entity.
+func (c *OrderExtraClient) Create() *OrderExtraCreate {
+	mutation := newOrderExtraMutation(c.config, OpCreate)
+	return &OrderExtraCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of OrderExtra entities.
+func (c *OrderExtraClient) CreateBulk(builders ...*OrderExtraCreate) *OrderExtraCreateBulk {
+	return &OrderExtraCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *OrderExtraClient) MapCreateBulk(slice any, setFunc func(*OrderExtraCreate, int)) *OrderExtraCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &OrderExtraCreateBulk{err: fmt.Errorf("calling to OrderExtraClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*OrderExtraCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &OrderExtraCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for OrderExtra.
+func (c *OrderExtraClient) Update() *OrderExtraUpdate {
+	mutation := newOrderExtraMutation(c.config, OpUpdate)
+	return &OrderExtraUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *OrderExtraClient) UpdateOne(_m *OrderExtra) *OrderExtraUpdateOne {
+	mutation := newOrderExtraMutation(c.config, OpUpdateOne, withOrderExtra(_m))
+	return &OrderExtraUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *OrderExtraClient) UpdateOneID(id int) *OrderExtraUpdateOne {
+	mutation := newOrderExtraMutation(c.config, OpUpdateOne, withOrderExtraID(id))
+	return &OrderExtraUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for OrderExtra.
+func (c *OrderExtraClient) Delete() *OrderExtraDelete {
+	mutation := newOrderExtraMutation(c.config, OpDelete)
+	return &OrderExtraDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *OrderExtraClient) DeleteOne(_m *OrderExtra) *OrderExtraDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *OrderExtraClient) DeleteOneID(id int) *OrderExtraDeleteOne {
+	builder := c.Delete().Where(orderextra.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &OrderExtraDeleteOne{builder}
+}
+
+// Query returns a query builder for OrderExtra.
+func (c *OrderExtraClient) Query() *OrderExtraQuery {
+	return &OrderExtraQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeOrderExtra},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a OrderExtra entity by its id.
+func (c *OrderExtraClient) Get(ctx context.Context, id int) (*OrderExtra, error) {
+	return c.Query().Where(orderextra.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *OrderExtraClient) GetX(ctx context.Context, id int) *OrderExtra {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *OrderExtraClient) Hooks() []Hook {
+	return c.hooks.OrderExtra
+}
+
+// Interceptors returns the client interceptors.
+func (c *OrderExtraClient) Interceptors() []Interceptor {
+	return c.inters.OrderExtra
+}
+
+func (c *OrderExtraClient) mutate(ctx context.Context, m *OrderExtraMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&OrderExtraCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&OrderExtraUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&OrderExtraUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&OrderExtraDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown OrderExtra mutation op: %q", m.Op())
+	}
+}
+
+// OrderRefundClient is a client for the OrderRefund schema.
+type OrderRefundClient struct {
+	config
+}
+
+// NewOrderRefundClient returns a client for the OrderRefund from the given config.
+func NewOrderRefundClient(c config) *OrderRefundClient {
+	return &OrderRefundClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `orderrefund.Hooks(f(g(h())))`.
+func (c *OrderRefundClient) Use(hooks ...Hook) {
+	c.hooks.OrderRefund = append(c.hooks.OrderRefund, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `orderrefund.Intercept(f(g(h())))`.
+func (c *OrderRefundClient) Intercept(interceptors ...Interceptor) {
+	c.inters.OrderRefund = append(c.inters.OrderRefund, interceptors...)
+}
+
+// Create returns a builder for creating a OrderRefund entity.
+func (c *OrderRefundClient) Create() *OrderRefundCreate {
+	mutation := newOrderRefundMutation(c.config, OpCreate)
+	return &OrderRefundCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of OrderRefund entities.
+func (c *OrderRefundClient) CreateBulk(builders ...*OrderRefundCreate) *OrderRefundCreateBulk {
+	return &OrderRefundCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *OrderRefundClient) MapCreateBulk(slice any, setFunc func(*OrderRefundCreate, int)) *OrderRefundCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &OrderRefundCreateBulk{err: fmt.Errorf("calling to OrderRefundClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*OrderRefundCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &OrderRefundCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for OrderRefund.
+func (c *OrderRefundClient) Update() *OrderRefundUpdate {
+	mutation := newOrderRefundMutation(c.config, OpUpdate)
+	return &OrderRefundUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *OrderRefundClient) UpdateOne(_m *OrderRefund) *OrderRefundUpdateOne {
+	mutation := newOrderRefundMutation(c.config, OpUpdateOne, withOrderRefund(_m))
+	return &OrderRefundUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *OrderRefundClient) UpdateOneID(id int) *OrderRefundUpdateOne {
+	mutation := newOrderRefundMutation(c.config, OpUpdateOne, withOrderRefundID(id))
+	return &OrderRefundUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for OrderRefund.
+func (c *OrderRefundClient) Delete() *OrderRefundDelete {
+	mutation := newOrderRefundMutation(c.config, OpDelete)
+	return &OrderRefundDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *OrderRefundClient) DeleteOne(_m *OrderRefund) *OrderRefundDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *OrderRefundClient) DeleteOneID(id int) *OrderRefundDeleteOne {
+	builder := c.Delete().Where(orderrefund.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &OrderRefundDeleteOne{builder}
+}
+
+// Query returns a query builder for OrderRefund.
+func (c *OrderRefundClient) Query() *OrderRefundQuery {
+	return &OrderRefundQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeOrderRefund},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a OrderRefund entity by its id.
+func (c *OrderRefundClient) Get(ctx context.Context, id int) (*OrderRefund, error) {
+	return c.Query().Where(orderrefund.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *OrderRefundClient) GetX(ctx context.Context, id int) *OrderRefund {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *OrderRefundClient) Hooks() []Hook {
+	return c.hooks.OrderRefund
+}
+
+// Interceptors returns the client interceptors.
+func (c *OrderRefundClient) Interceptors() []Interceptor {
+	return c.inters.OrderRefund
+}
+
+func (c *OrderRefundClient) mutate(ctx context.Context, m *OrderRefundMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&OrderRefundCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&OrderRefundUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&OrderRefundUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&OrderRefundDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown OrderRefund mutation op: %q", m.Op())
 	}
 }
 
@@ -1080,6 +2093,139 @@ func (c *SourceEventLogClient) mutate(ctx context.Context, m *SourceEventLogMuta
 	}
 }
 
+// TempOrderClient is a client for the TempOrder schema.
+type TempOrderClient struct {
+	config
+}
+
+// NewTempOrderClient returns a client for the TempOrder from the given config.
+func NewTempOrderClient(c config) *TempOrderClient {
+	return &TempOrderClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `temporder.Hooks(f(g(h())))`.
+func (c *TempOrderClient) Use(hooks ...Hook) {
+	c.hooks.TempOrder = append(c.hooks.TempOrder, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `temporder.Intercept(f(g(h())))`.
+func (c *TempOrderClient) Intercept(interceptors ...Interceptor) {
+	c.inters.TempOrder = append(c.inters.TempOrder, interceptors...)
+}
+
+// Create returns a builder for creating a TempOrder entity.
+func (c *TempOrderClient) Create() *TempOrderCreate {
+	mutation := newTempOrderMutation(c.config, OpCreate)
+	return &TempOrderCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of TempOrder entities.
+func (c *TempOrderClient) CreateBulk(builders ...*TempOrderCreate) *TempOrderCreateBulk {
+	return &TempOrderCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *TempOrderClient) MapCreateBulk(slice any, setFunc func(*TempOrderCreate, int)) *TempOrderCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &TempOrderCreateBulk{err: fmt.Errorf("calling to TempOrderClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*TempOrderCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &TempOrderCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for TempOrder.
+func (c *TempOrderClient) Update() *TempOrderUpdate {
+	mutation := newTempOrderMutation(c.config, OpUpdate)
+	return &TempOrderUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *TempOrderClient) UpdateOne(_m *TempOrder) *TempOrderUpdateOne {
+	mutation := newTempOrderMutation(c.config, OpUpdateOne, withTempOrder(_m))
+	return &TempOrderUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *TempOrderClient) UpdateOneID(id int) *TempOrderUpdateOne {
+	mutation := newTempOrderMutation(c.config, OpUpdateOne, withTempOrderID(id))
+	return &TempOrderUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for TempOrder.
+func (c *TempOrderClient) Delete() *TempOrderDelete {
+	mutation := newTempOrderMutation(c.config, OpDelete)
+	return &TempOrderDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *TempOrderClient) DeleteOne(_m *TempOrder) *TempOrderDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *TempOrderClient) DeleteOneID(id int) *TempOrderDeleteOne {
+	builder := c.Delete().Where(temporder.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &TempOrderDeleteOne{builder}
+}
+
+// Query returns a query builder for TempOrder.
+func (c *TempOrderClient) Query() *TempOrderQuery {
+	return &TempOrderQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeTempOrder},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a TempOrder entity by its id.
+func (c *TempOrderClient) Get(ctx context.Context, id int) (*TempOrder, error) {
+	return c.Query().Where(temporder.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *TempOrderClient) GetX(ctx context.Context, id int) *TempOrder {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *TempOrderClient) Hooks() []Hook {
+	return c.hooks.TempOrder
+}
+
+// Interceptors returns the client interceptors.
+func (c *TempOrderClient) Interceptors() []Interceptor {
+	return c.inters.TempOrder
+}
+
+func (c *TempOrderClient) mutate(ctx context.Context, m *TempOrderMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&TempOrderCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&TempOrderUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&TempOrderUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&TempOrderDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown TempOrder mutation op: %q", m.Op())
+	}
+}
+
 // UserClient is a client for the User schema.
 type UserClient struct {
 	config
@@ -1210,6 +2356,272 @@ func (c *UserClient) mutate(ctx context.Context, m *UserMutation) (Value, error)
 		return (&UserDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown User mutation op: %q", m.Op())
+	}
+}
+
+// UserCouponClient is a client for the UserCoupon schema.
+type UserCouponClient struct {
+	config
+}
+
+// NewUserCouponClient returns a client for the UserCoupon from the given config.
+func NewUserCouponClient(c config) *UserCouponClient {
+	return &UserCouponClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `usercoupon.Hooks(f(g(h())))`.
+func (c *UserCouponClient) Use(hooks ...Hook) {
+	c.hooks.UserCoupon = append(c.hooks.UserCoupon, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `usercoupon.Intercept(f(g(h())))`.
+func (c *UserCouponClient) Intercept(interceptors ...Interceptor) {
+	c.inters.UserCoupon = append(c.inters.UserCoupon, interceptors...)
+}
+
+// Create returns a builder for creating a UserCoupon entity.
+func (c *UserCouponClient) Create() *UserCouponCreate {
+	mutation := newUserCouponMutation(c.config, OpCreate)
+	return &UserCouponCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of UserCoupon entities.
+func (c *UserCouponClient) CreateBulk(builders ...*UserCouponCreate) *UserCouponCreateBulk {
+	return &UserCouponCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *UserCouponClient) MapCreateBulk(slice any, setFunc func(*UserCouponCreate, int)) *UserCouponCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &UserCouponCreateBulk{err: fmt.Errorf("calling to UserCouponClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*UserCouponCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &UserCouponCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for UserCoupon.
+func (c *UserCouponClient) Update() *UserCouponUpdate {
+	mutation := newUserCouponMutation(c.config, OpUpdate)
+	return &UserCouponUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *UserCouponClient) UpdateOne(_m *UserCoupon) *UserCouponUpdateOne {
+	mutation := newUserCouponMutation(c.config, OpUpdateOne, withUserCoupon(_m))
+	return &UserCouponUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *UserCouponClient) UpdateOneID(id int) *UserCouponUpdateOne {
+	mutation := newUserCouponMutation(c.config, OpUpdateOne, withUserCouponID(id))
+	return &UserCouponUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for UserCoupon.
+func (c *UserCouponClient) Delete() *UserCouponDelete {
+	mutation := newUserCouponMutation(c.config, OpDelete)
+	return &UserCouponDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *UserCouponClient) DeleteOne(_m *UserCoupon) *UserCouponDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *UserCouponClient) DeleteOneID(id int) *UserCouponDeleteOne {
+	builder := c.Delete().Where(usercoupon.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &UserCouponDeleteOne{builder}
+}
+
+// Query returns a query builder for UserCoupon.
+func (c *UserCouponClient) Query() *UserCouponQuery {
+	return &UserCouponQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeUserCoupon},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a UserCoupon entity by its id.
+func (c *UserCouponClient) Get(ctx context.Context, id int) (*UserCoupon, error) {
+	return c.Query().Where(usercoupon.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *UserCouponClient) GetX(ctx context.Context, id int) *UserCoupon {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *UserCouponClient) Hooks() []Hook {
+	return c.hooks.UserCoupon
+}
+
+// Interceptors returns the client interceptors.
+func (c *UserCouponClient) Interceptors() []Interceptor {
+	return c.inters.UserCoupon
+}
+
+func (c *UserCouponClient) mutate(ctx context.Context, m *UserCouponMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&UserCouponCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&UserCouponUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&UserCouponUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&UserCouponDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown UserCoupon mutation op: %q", m.Op())
+	}
+}
+
+// UserMembershipClient is a client for the UserMembership schema.
+type UserMembershipClient struct {
+	config
+}
+
+// NewUserMembershipClient returns a client for the UserMembership from the given config.
+func NewUserMembershipClient(c config) *UserMembershipClient {
+	return &UserMembershipClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `usermembership.Hooks(f(g(h())))`.
+func (c *UserMembershipClient) Use(hooks ...Hook) {
+	c.hooks.UserMembership = append(c.hooks.UserMembership, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `usermembership.Intercept(f(g(h())))`.
+func (c *UserMembershipClient) Intercept(interceptors ...Interceptor) {
+	c.inters.UserMembership = append(c.inters.UserMembership, interceptors...)
+}
+
+// Create returns a builder for creating a UserMembership entity.
+func (c *UserMembershipClient) Create() *UserMembershipCreate {
+	mutation := newUserMembershipMutation(c.config, OpCreate)
+	return &UserMembershipCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of UserMembership entities.
+func (c *UserMembershipClient) CreateBulk(builders ...*UserMembershipCreate) *UserMembershipCreateBulk {
+	return &UserMembershipCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *UserMembershipClient) MapCreateBulk(slice any, setFunc func(*UserMembershipCreate, int)) *UserMembershipCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &UserMembershipCreateBulk{err: fmt.Errorf("calling to UserMembershipClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*UserMembershipCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &UserMembershipCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for UserMembership.
+func (c *UserMembershipClient) Update() *UserMembershipUpdate {
+	mutation := newUserMembershipMutation(c.config, OpUpdate)
+	return &UserMembershipUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *UserMembershipClient) UpdateOne(_m *UserMembership) *UserMembershipUpdateOne {
+	mutation := newUserMembershipMutation(c.config, OpUpdateOne, withUserMembership(_m))
+	return &UserMembershipUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *UserMembershipClient) UpdateOneID(id int) *UserMembershipUpdateOne {
+	mutation := newUserMembershipMutation(c.config, OpUpdateOne, withUserMembershipID(id))
+	return &UserMembershipUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for UserMembership.
+func (c *UserMembershipClient) Delete() *UserMembershipDelete {
+	mutation := newUserMembershipMutation(c.config, OpDelete)
+	return &UserMembershipDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *UserMembershipClient) DeleteOne(_m *UserMembership) *UserMembershipDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *UserMembershipClient) DeleteOneID(id int) *UserMembershipDeleteOne {
+	builder := c.Delete().Where(usermembership.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &UserMembershipDeleteOne{builder}
+}
+
+// Query returns a query builder for UserMembership.
+func (c *UserMembershipClient) Query() *UserMembershipQuery {
+	return &UserMembershipQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeUserMembership},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a UserMembership entity by its id.
+func (c *UserMembershipClient) Get(ctx context.Context, id int) (*UserMembership, error) {
+	return c.Query().Where(usermembership.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *UserMembershipClient) GetX(ctx context.Context, id int) *UserMembership {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *UserMembershipClient) Hooks() []Hook {
+	return c.hooks.UserMembership
+}
+
+// Interceptors returns the client interceptors.
+func (c *UserMembershipClient) Interceptors() []Interceptor {
+	return c.inters.UserMembership
+}
+
+func (c *UserMembershipClient) mutate(ctx context.Context, m *UserMembershipMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&UserMembershipCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&UserMembershipUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&UserMembershipUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&UserMembershipDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown UserMembership mutation op: %q", m.Op())
 	}
 }
 
@@ -1615,12 +3027,16 @@ func (c *UserSessionClient) mutate(ctx context.Context, m *UserSessionMutation) 
 // hooks and interceptors per client, for fast access.
 type (
 	hooks struct {
-		Plan, ProcessedMessage, Setting, Source, SourceDailyStat, SourceEventLog, User,
-		UserOAuthBinding, UserOperationLog, UserSession []ent.Hook
+		Coupon, CouponUsage, MembershipGrant, Order, OrderCallback, OrderExtra,
+		OrderRefund, Plan, ProcessedMessage, Setting, Source, SourceDailyStat,
+		SourceEventLog, TempOrder, User, UserCoupon, UserMembership, UserOAuthBinding,
+		UserOperationLog, UserSession []ent.Hook
 	}
 	inters struct {
-		Plan, ProcessedMessage, Setting, Source, SourceDailyStat, SourceEventLog, User,
-		UserOAuthBinding, UserOperationLog, UserSession []ent.Interceptor
+		Coupon, CouponUsage, MembershipGrant, Order, OrderCallback, OrderExtra,
+		OrderRefund, Plan, ProcessedMessage, Setting, Source, SourceDailyStat,
+		SourceEventLog, TempOrder, User, UserCoupon, UserMembership, UserOAuthBinding,
+		UserOperationLog, UserSession []ent.Interceptor
 	}
 )
 

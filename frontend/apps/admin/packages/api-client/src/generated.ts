@@ -1408,6 +1408,488 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/admin/v1/coupons': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** 管理端分页查询当前产品的优惠券模板及领取/已用人数统计 */
+    get: operations['listAdminCoupons'];
+    put?: never;
+    /** 管理端新增优惠券模板 */
+    post: operations['createAdminCoupon'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/v1/coupons/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** 管理端查询单条优惠券模板详情 */
+    get: operations['getAdminCoupon'];
+    put?: never;
+    post?: never;
+    /** 管理端软删除优惠券模板 */
+    delete: operations['deleteAdminCoupon'];
+    options?: never;
+    head?: never;
+    /** 管理端更新优惠券模板配置 */
+    patch: operations['updateAdminCoupon'];
+    trace?: never;
+  };
+  '/admin/v1/coupons/{id}/grant': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** 管理端向指定用户定向派发一张优惠券 */
+    post: operations['grantAdminCoupon'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/v1/user-coupons': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** 管理端分页查询用户领券明细 */
+    get: operations['listAdminUserCoupons'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/v1/user-coupons/{id}/revoke': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** 管理端紧急作废单张未使用的用户优惠券 */
+    post: operations['revokeAdminUserCoupon'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/v1/coupon-usages': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** 管理端分页查询优惠券使用与原路退回记录 */
+    get: operations['listAdminCouponUsages'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/v1/product-users/{id}/membership': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** 管理端查询指定用户的实时会员状态（status=1永久/status=0+expireAt定期） */
+    get: operations['getAdminUserMembership'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/v1/membership-grants': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** 管理端分页查询会员版本授权记录账本 */
+    get: operations['listAdminMembershipGrants'];
+    put?: never;
+    /** 管理端由管理员手动向指定用户授予 1~4 版本会员 */
+    post: operations['grantAdminMembership'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/v1/membership-grants/{id}/revoke': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** 管理端撤销指定会员授权记录并重算回退用户会员状态 */
+    post: operations['revokeAdminMembershipGrant'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/v1/orders': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** 管理端分页查询正式订单列表 */
+    get: operations['listAdminOrders'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/v1/orders/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** 管理端查询单笔正式订单完整详情（含 order_extras 归因环境与原始报文） */
+    get: operations['getAdminOrder'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/v1/temp-orders': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** 管理端分页查询未支付临时订单列表 */
+    get: operations['listAdminTempOrders'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/v1/orders/{id}/refund': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** 管理端对已支付订单发起退款（异步队列回收会员权益并原路退回优惠券） */
+    post: operations['refundAdminOrder'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/v1/orders/{id}/retry-fulfill': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** 管理端对滞留待履约或履约失败的已支付订单手动重推异步履约 */
+    post: operations['retryAdminOrderFulfill'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/v1/order-refunds': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** 管理端分页查询订单退款记录 */
+    get: operations['listAdminOrderRefunds'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/v1/product-settings/payment-callback': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** 管理端读取全局统一支付/退款异步回调设置（密钥脱敏回显） */
+    get: operations['getAdminPaymentCallbackSetting'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** 管理端修改全局统一支付/退款异步回调设置 */
+    patch: operations['updateAdminPaymentCallbackSetting'];
+    trace?: never;
+  };
+  '/admin/v1/order-callbacks': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** 管理端分页监控订单支付/退款外部回调通知任务 */
+    get: operations['listAdminOrderCallbacks'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/v1/order-callbacks/{id}/retry': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** 管理端手动重新推送指定订单外部回调通知 */
+    post: operations['retryAdminOrderCallback'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/coupons': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** 用户端查询当前产品公开可领取的优惠券列表 */
+    get: operations['listClientCoupons'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/coupons/{id}/claim': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** 用户端领取指定公开优惠券 */
+    post: operations['claimClientCoupon'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/coupons/redeem': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** 用户端凭兑换码领取优惠券（支持隐藏券） */
+    post: operations['redeemClientCoupon'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/users/me/coupons': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** 用户端分页查询我的优惠券 */
+    get: operations['listMyCoupons'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/users/me/membership': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** 用户端查询当前实时会员状态（status=1永久/status=0+expireAt定期） */
+    get: operations['getMyMembership'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/users/me/membership-grants': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** 用户端分页查询个人会员版本授权记录 */
+    get: operations['listMyMembershipGrants'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/orders/preview': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** 用户端单套餐与优惠券下单前试算 */
+    post: operations['previewClientOrder'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/orders': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** 用户端分页查询我的正式订单列表 */
+    get: operations['listClientOrders'];
+    put?: never;
+    /** 创建单套餐未支付临时订单（支持 sysKey 子系统在 allowCustomPrice=true 时自定义价格） */
+    post: operations['createClientOrder'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/orders/pay/coupon': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** 优惠券/0元免付统一确认支付（减免后应付为0时迁入正式表并投递异步履约队列） */
+    post: operations['payClientOrderByCoupon'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/orders/detail': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** 用户端按查询参数 orderNo 获取订单详情（兼容临时单与正式单） */
+    get: operations['getClientOrderDetail'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2409,6 +2891,12 @@ export interface components {
       autoRenew?: boolean;
     };
     MembershipPlanInfo: {
+      /**
+       * @description 会员版本数字枚举（1=标准, 2=高级, 3=超级, 4=旗舰）
+       * @default 1
+       * @enum {integer}
+       */
+      version: 1 | 2 | 3 | 4;
       /** @default 1 */
       level: number;
       durationUnit: components['schemas']['PlanDurationUnit'];
@@ -2435,6 +2923,7 @@ export interface components {
       priceCents: number;
       /** Format: int64 */
       originalPriceCents: number;
+      allowCustomPrice?: boolean;
       status: components['schemas']['PlanStatus'];
       sortOrder: number;
       paymentConfig: components['schemas']['AdminPlanPaymentConfig'];
@@ -2510,6 +2999,7 @@ export interface components {
       priceCents: number;
       /** Format: int64 */
       originalPriceCents: number;
+      allowCustomPrice?: boolean;
       status: components['schemas']['PlanStatus'];
       sortOrder: number;
       paymentConfig: components['schemas']['AdminPlanPaymentConfig'];
@@ -2601,6 +3091,525 @@ export interface components {
     };
     ClientPlanListEnvelope: components['schemas']['BaseEnvelope'] & {
       data: components['schemas']['ClientPlanListData'];
+    };
+    AdminCouponUpsertRequest: {
+      code: string;
+      name: string;
+      isPublic?: boolean;
+      /** @enum {integer} */
+      scopeType: 0 | 1 | 2;
+      planTypes?: number[];
+      planIds?: number[];
+      /** @enum {integer} */
+      discountType: 1 | 2;
+      /** Format: int64 */
+      discountValue: number;
+      /** Format: int64 */
+      minAmountCents?: number;
+      /** Format: date-time */
+      claimStartAt?: string;
+      /** Format: date-time */
+      claimEndAt?: string;
+      /** @enum {integer} */
+      expireType: 1 | 2;
+      expireDays?: number;
+      /** Format: date-time */
+      expireAt?: string;
+      totalCount?: number;
+      perUserLimit?: number;
+      /** @enum {integer} */
+      status?: 0 | 1;
+      remark?: string;
+    };
+    AdminCouponGrantRequest: {
+      userId: number;
+    };
+    AdminMembershipGrantRequest: {
+      userId: number;
+      /** @enum {integer} */
+      version: 1 | 2 | 3 | 4;
+      durationUnit: components['schemas']['PlanDurationUnit'];
+      durationValue?: number;
+      remark?: string;
+    };
+    AdminOrderExtra: {
+      sourceId: number;
+      deviceCode: string;
+      deviceOs: number;
+      clientIp: string;
+      userAgent: string;
+      payNotifyRaw: {
+        [key: string]: unknown;
+      };
+    };
+    AdminOrder: {
+      id: number;
+      orderNo: string;
+      bizOrderNo: string;
+      sourceClient: string;
+      userId: number;
+      planId: number;
+      planType: number;
+      planName: string;
+      planSnapshot?: {
+        [key: string]: unknown;
+      };
+      currency: string;
+      isCustomPrice: boolean;
+      /** Format: int64 */
+      planPriceCents: number;
+      /** Format: int64 */
+      orderAmountCents: number;
+      /** Format: int64 */
+      discountCents: number;
+      /** Format: int64 */
+      paidCents: number;
+      /** Format: int64 */
+      refundedCents: number;
+      userCouponId: number;
+      couponId: number;
+      payChannel: number;
+      channelTradeNo: string;
+      payStatus: number;
+      fulfillStatus: number;
+      notifyUrl: string;
+      params: {
+        [key: string]: unknown;
+      };
+      /** Format: date-time */
+      orderCreatedAt: string;
+      /** Format: date-time */
+      paidAt: string;
+      /** Format: date-time */
+      fulfilledAt?: string | null;
+      /** Format: date-time */
+      refundedAt?: string | null;
+      extra?: components['schemas']['AdminOrderExtra'];
+    };
+    AdminOrderEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['AdminOrder'];
+    };
+    AdminOrderRefund: {
+      id: number;
+      refundNo: string;
+      orderId: number;
+      orderNo: string;
+      userId: number;
+      payChannel: number;
+      /** Format: int64 */
+      refundCents: number;
+      userCouponId: number;
+      status: number;
+      channelRefundNo: string;
+      reason: string;
+      operatorAdminId: number;
+      /** Format: date-time */
+      refundedAt?: string | null;
+      /** Format: date-time */
+      createdAt: string;
+    };
+    AdminOrderRefundPage: components['schemas']['PageMeta'] & {
+      items: components['schemas']['AdminOrderRefund'][];
+    };
+    AdminOrderRefundEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['AdminOrderRefund'];
+    };
+    AdminOrderRefundListEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['AdminOrderRefundPage'];
+    };
+    AdminPaymentCallbackSetting: {
+      enabled: boolean;
+      notifyUrl: string;
+      signSecret: string;
+      hasSignSecret: boolean;
+    };
+    AdminPaymentCallbackSettingEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['AdminPaymentCallbackSetting'];
+    };
+    AdminOrderCallback: {
+      id: number;
+      orderId: number;
+      orderNo: string;
+      refundNo: string;
+      eventType: number;
+      notifyUrl: string;
+      payload: {
+        [key: string]: unknown;
+      };
+      responseData: {
+        [key: string]: unknown;
+      };
+      status: number;
+      failCount: number;
+      maxRetries: number;
+      /** Format: date-time */
+      nextRetryAt?: string | null;
+      lastHttpCode: number;
+      lastError: string;
+      /** Format: date-time */
+      succeededAt?: string | null;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      updatedAt: string;
+    };
+    AdminOrderCallbackPage: components['schemas']['PageMeta'] & {
+      items: components['schemas']['AdminOrderCallback'][];
+    };
+    AdminOrderCallbackEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['AdminOrderCallback'];
+    };
+    AdminOrderCallbackListEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['AdminOrderCallbackPage'];
+    };
+    ClientCoupon: {
+      id: number;
+      code: string;
+      name: string;
+      scopeType: number;
+      planTypes: number[];
+      planIds: number[];
+      discountType: number;
+      /** Format: int64 */
+      discountValue: number;
+      /** Format: int64 */
+      minAmountCents: number;
+      /** Format: date-time */
+      claimStartAt?: string | null;
+      /** Format: date-time */
+      claimEndAt?: string | null;
+      expireType: number;
+      expireDays: number;
+      /** Format: date-time */
+      expireAt?: string | null;
+      totalCount: number;
+      claimedCount: number;
+      perUserLimit: number;
+    };
+    ClientCouponListData: {
+      items: components['schemas']['ClientCoupon'][];
+    };
+    ClientCouponListEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['ClientCouponListData'];
+    };
+    ClientUserCoupon: {
+      id: number;
+      couponId: number;
+      couponCode: string;
+      couponName: string;
+      scopeType: number;
+      planTypes: number[];
+      planIds: number[];
+      discountType: number;
+      /** Format: int64 */
+      discountValue: number;
+      /** Format: int64 */
+      minAmountCents: number;
+      status: number;
+      isExpired: boolean;
+      orderNo: string;
+      /** Format: date-time */
+      expireAt: string;
+      /** Format: date-time */
+      claimedAt: string;
+      /** Format: date-time */
+      usedAt?: string | null;
+    };
+    ClientUserCouponPage: components['schemas']['PageMeta'] & {
+      items: components['schemas']['ClientUserCoupon'][];
+    };
+    ClientUserCouponEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['ClientUserCoupon'];
+    };
+    ClientUserCouponListEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['ClientUserCouponPage'];
+    };
+    ClientMembershipSummary: {
+      isMember: boolean;
+      status: number;
+      version: number;
+      level: number;
+      /** Format: date-time */
+      startedAt?: string | null;
+      /** Format: date-time */
+      versionExpireAt?: string | null;
+      /** Format: date-time */
+      expireAt?: string | null;
+    };
+    ClientMembershipSummaryEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['ClientMembershipSummary'];
+    };
+    ClientMembershipGrant: {
+      id: number;
+      sourceType: number;
+      orderNo: string;
+      planId: number;
+      version: number;
+      isLifetime: boolean;
+      durationUnit: string;
+      durationValue: number;
+      /** Format: date-time */
+      startAt: string;
+      /** Format: date-time */
+      endAt?: string | null;
+      status: number;
+      /** Format: date-time */
+      revokedAt?: string | null;
+      /** Format: date-time */
+      createdAt: string;
+    };
+    ClientMembershipGrantPage: components['schemas']['PageMeta'] & {
+      items: components['schemas']['ClientMembershipGrant'][];
+    };
+    ClientMembershipGrantListEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['ClientMembershipGrantPage'];
+    };
+    ClientOrderPreview: {
+      planId: number;
+      planType: number;
+      planName: string;
+      currency: string;
+      /** Format: int64 */
+      planPriceCents: number;
+      /** Format: int64 */
+      orderAmountCents: number;
+      /** Format: int64 */
+      discountCents: number;
+      /** Format: int64 */
+      payableCents: number;
+      isCustomPrice: boolean;
+      canFreePay: boolean;
+    };
+    ClientOrderPreviewEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['ClientOrderPreview'];
+    };
+    ClientOrderView: {
+      id: number;
+      orderNo: string;
+      bizOrderNo: string;
+      isTemp: boolean;
+      planId: number;
+      planType: number;
+      planName: string;
+      currency: string;
+      isCustomPrice: boolean;
+      /** Format: int64 */
+      planPriceCents: number;
+      /** Format: int64 */
+      orderAmountCents: number;
+      /** Format: int64 */
+      discountCents: number;
+      /** Format: int64 */
+      payableCents: number;
+      /** Format: int64 */
+      paidCents: number;
+      userCouponId: number;
+      payChannel: number;
+      payStatus: number;
+      fulfillStatus: number;
+      params: {
+        [key: string]: unknown;
+      };
+      /** Format: date-time */
+      expireAt?: string | null;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      paidAt?: string | null;
+      /** Format: date-time */
+      fulfilledAt?: string | null;
+      /** Format: date-time */
+      refundedAt?: string | null;
+    };
+    ClientOrderPage: components['schemas']['PageMeta'] & {
+      items: components['schemas']['ClientOrderView'][];
+    };
+    ClientOrderEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['ClientOrderView'];
+    };
+    ClientOrderListEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['ClientOrderPage'];
+    };
+    AdminCoupon: {
+      id: number;
+      code: string;
+      name: string;
+      isPublic: boolean;
+      scopeType: number;
+      planTypes: number[];
+      planIds: number[];
+      discountType: number;
+      /** Format: int64 */
+      discountValue: number;
+      /** Format: int64 */
+      minAmountCents: number;
+      /** Format: date-time */
+      claimStartAt?: string | null;
+      /** Format: date-time */
+      claimEndAt?: string | null;
+      expireType: number;
+      expireDays: number;
+      /** Format: date-time */
+      expireAt?: string | null;
+      totalCount: number;
+      perUserLimit: number;
+      claimedCount: number;
+      claimedUserCount: number;
+      usedCount: number;
+      usedUserCount: number;
+      status: number;
+      remark: string;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      updatedAt: string;
+    };
+    AdminCouponPage: components['schemas']['PageMeta'] & {
+      items: components['schemas']['AdminCoupon'][];
+    };
+    AdminCouponEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['AdminCoupon'];
+    };
+    AdminCouponListEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['AdminCouponPage'];
+    };
+    AdminUserCoupon: {
+      id: number;
+      couponId: number;
+      couponCode: string;
+      couponName: string;
+      userId: number;
+      status: number;
+      orderNo: string;
+      /** Format: date-time */
+      expireAt: string;
+      /** Format: date-time */
+      claimedAt: string;
+      /** Format: date-time */
+      usedAt?: string | null;
+    };
+    AdminUserCouponPage: components['schemas']['PageMeta'] & {
+      items: components['schemas']['AdminUserCoupon'][];
+    };
+    AdminUserCouponEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['AdminUserCoupon'];
+    };
+    AdminUserCouponListEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['AdminUserCouponPage'];
+    };
+    AdminCouponUsage: {
+      id: number;
+      couponId: number;
+      couponCode: string;
+      couponName: string;
+      userCouponId: number;
+      userId: number;
+      orderNo: string;
+      /** Format: int64 */
+      discountCents: number;
+      status: number;
+      /** Format: date-time */
+      usedAt: string;
+      /** Format: date-time */
+      refundedAt?: string | null;
+    };
+    AdminCouponUsagePage: components['schemas']['PageMeta'] & {
+      items: components['schemas']['AdminCouponUsage'][];
+    };
+    AdminCouponUsageListEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['AdminCouponUsagePage'];
+    };
+    AdminUserMembership: {
+      userId: number;
+      isMember: boolean;
+      status: number;
+      version: number;
+      level: number;
+      /** Format: date-time */
+      startedAt?: string | null;
+      /** Format: date-time */
+      versionExpireAt?: string | null;
+      /** Format: date-time */
+      expireAt?: string | null;
+      /** Format: date-time */
+      updatedAt?: string | null;
+    };
+    AdminUserMembershipEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['AdminUserMembership'];
+    };
+    AdminMembershipGrant: {
+      id: number;
+      userId: number;
+      sourceType: number;
+      orderNo: string;
+      planId: number;
+      operatorAdminId: number;
+      version: number;
+      isLifetime: boolean;
+      durationUnit: string;
+      durationValue: number;
+      /** Format: int64 */
+      grantedSeconds: number;
+      /** Format: date-time */
+      startAt: string;
+      /** Format: date-time */
+      endAt?: string | null;
+      status: number;
+      /** Format: date-time */
+      revokedAt?: string | null;
+      remark: string;
+      /** Format: date-time */
+      createdAt: string;
+    };
+    AdminMembershipGrantPage: components['schemas']['PageMeta'] & {
+      items: components['schemas']['AdminMembershipGrant'][];
+    };
+    AdminMembershipGrantListEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['AdminMembershipGrantPage'];
+    };
+    AdminMembershipGrantResultEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: {
+        grant: components['schemas']['AdminMembershipGrant'];
+        membership: components['schemas']['AdminUserMembership'];
+      };
+    };
+    AdminOrderPage: components['schemas']['PageMeta'] & {
+      items: components['schemas']['AdminOrder'][];
+    };
+    AdminOrderListEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['AdminOrderPage'];
+    };
+    AdminTempOrder: {
+      id: number;
+      orderNo: string;
+      bizOrderNo: string;
+      sourceClient: string;
+      userId: number;
+      planId: number;
+      planType: number;
+      planName: string;
+      currency: string;
+      isCustomPrice: boolean;
+      /** Format: int64 */
+      planPriceCents: number;
+      /** Format: int64 */
+      orderAmountCents: number;
+      /** Format: int64 */
+      discountCents: number;
+      /** Format: int64 */
+      payableCents: number;
+      userCouponId: number;
+      sourceId: number;
+      /** Format: date-time */
+      expireAt: string;
+      /** Format: date-time */
+      createdAt: string;
+    };
+    AdminTempOrderPage: components['schemas']['PageMeta'] & {
+      items: components['schemas']['AdminTempOrder'][];
+    };
+    AdminTempOrderListEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['AdminTempOrderPage'];
     };
   };
   responses: {
@@ -5577,6 +6586,971 @@ export interface operations {
       400: components['responses']['BadRequest'];
       401: components['responses']['Unauthorized'];
       403: components['responses']['Forbidden'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  listAdminCoupons: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description ok */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AdminCouponListEnvelope'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  createAdminCoupon: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AdminCouponUpsertRequest'];
+      };
+    };
+    responses: {
+      /** @description created */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AdminCouponEnvelope'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      409: components['responses']['Conflict'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  getAdminCoupon: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path: {
+        id: components['parameters']['ResourceID'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description ok */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AdminCouponEnvelope'];
+        };
+      };
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  deleteAdminCoupon: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path: {
+        id: components['parameters']['ResourceID'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description ok */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['EmptyEnvelope'];
+        };
+      };
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  updateAdminCoupon: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path: {
+        id: components['parameters']['ResourceID'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AdminCouponUpsertRequest'];
+      };
+    };
+    responses: {
+      /** @description ok */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AdminCouponEnvelope'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  grantAdminCoupon: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path: {
+        id: components['parameters']['ResourceID'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AdminCouponGrantRequest'];
+      };
+    };
+    responses: {
+      /** @description created */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AdminUserCouponEnvelope'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  listAdminUserCoupons: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description ok */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AdminUserCouponListEnvelope'];
+        };
+      };
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  revokeAdminUserCoupon: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path: {
+        id: components['parameters']['ResourceID'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description ok */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['EmptyEnvelope'];
+        };
+      };
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      409: components['responses']['Conflict'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  listAdminCouponUsages: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description ok */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AdminCouponUsageListEnvelope'];
+        };
+      };
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  getAdminUserMembership: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path: {
+        id: components['parameters']['ResourceID'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description ok */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AdminUserMembershipEnvelope'];
+        };
+      };
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  listAdminMembershipGrants: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description ok */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AdminMembershipGrantListEnvelope'];
+        };
+      };
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  grantAdminMembership: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AdminMembershipGrantRequest'];
+      };
+    };
+    responses: {
+      /** @description created */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AdminMembershipGrantResultEnvelope'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  revokeAdminMembershipGrant: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path: {
+        id: components['parameters']['ResourceID'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description ok */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AdminUserMembershipEnvelope'];
+        };
+      };
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  listAdminOrders: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description ok */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AdminOrderListEnvelope'];
+        };
+      };
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  getAdminOrder: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path: {
+        id: components['parameters']['ResourceID'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description ok */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AdminOrderEnvelope'];
+        };
+      };
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  listAdminTempOrders: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description ok */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AdminTempOrderListEnvelope'];
+        };
+      };
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  refundAdminOrder: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path: {
+        id: components['parameters']['ResourceID'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description created */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AdminOrderRefundEnvelope'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  retryAdminOrderFulfill: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path: {
+        id: components['parameters']['ResourceID'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description ok */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AdminOrderEnvelope'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  listAdminOrderRefunds: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description ok */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AdminOrderRefundListEnvelope'];
+        };
+      };
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  getAdminPaymentCallbackSetting: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description ok */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AdminPaymentCallbackSettingEnvelope'];
+        };
+      };
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  updateAdminPaymentCallbackSetting: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description ok */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AdminPaymentCallbackSettingEnvelope'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  listAdminOrderCallbacks: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description ok */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AdminOrderCallbackListEnvelope'];
+        };
+      };
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  retryAdminOrderCallback: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path: {
+        id: components['parameters']['ResourceID'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description ok */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AdminOrderCallbackEnvelope'];
+        };
+      };
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  listClientCoupons: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description ok */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ClientCouponListEnvelope'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  claimClientCoupon: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path: {
+        id: components['parameters']['ResourceID'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description created */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ClientUserCouponEnvelope'];
+        };
+      };
+      401: components['responses']['Unauthorized'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  redeemClientCoupon: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description created */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ClientUserCouponEnvelope'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  listMyCoupons: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description ok */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ClientUserCouponListEnvelope'];
+        };
+      };
+      401: components['responses']['Unauthorized'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  getMyMembership: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description ok */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ClientMembershipSummaryEnvelope'];
+        };
+      };
+      401: components['responses']['Unauthorized'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  listMyMembershipGrants: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description ok */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ClientMembershipGrantListEnvelope'];
+        };
+      };
+      401: components['responses']['Unauthorized'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  previewClientOrder: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description ok */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ClientOrderPreviewEnvelope'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  listClientOrders: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description ok */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ClientOrderListEnvelope'];
+        };
+      };
+      401: components['responses']['Unauthorized'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  createClientOrder: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description created */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ClientOrderEnvelope'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      409: components['responses']['Conflict'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  payClientOrderByCoupon: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description ok */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ClientOrderEnvelope'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  getClientOrderDetail: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description ok */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ClientOrderEnvelope'];
+        };
+      };
+      401: components['responses']['Unauthorized'];
+      404: components['responses']['NotFound'];
       500: components['responses']['InternalError'];
       503: components['responses']['ServiceUnavailable'];
     };

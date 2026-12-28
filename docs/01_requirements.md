@@ -55,3 +55,10 @@
 - **产品子库单表多态与二级索引**：在产品子库新增 `plans` 表，统一承载会员套餐（`plan_type=1`）与积分套餐（`plan_type=2`），金额以整数分存储，支持软删除（`deleted_at`）、支付公共扩展（`payment_config JSONB`，在 `ios_product_id` 建部分唯一二级索引，在 `wechat_mch_id`/`alipay_mch_id` 建部分二级索引）、按类型强校验的 `plan_info JSONB` 以及 `params JSONB` 自定义扩展。
 - **管理后台分类型独立菜单**：Admin 新增 `'套餐'` 侧栏分组，拆分为「会员套餐」与「积分套餐」独立菜单及独立权限码，提供分页筛选、新建、编辑、启停与软删除，并同步清理 Redis 缓存。
 - **客户端只读查询与脱敏缓存**：API 服务开放 `GET /api/v1/plans?type=1|2` 与 `GET /api/v1/plans/:id`，仅返回启用且未软删除的套餐，自动脱敏隐藏后端收单商户号与后台备注，经 `pkg/redisx` 防穿透缓存加速并在异常时自动回源产品子库。
+
+### 订单、优惠券、会员版本授权与异步回调（详见 `docs/features/order-coupon-membership-payment.md`）
+
+- **单套餐交易与零孤儿冷热分离**：1 笔订单严格绑定 1 个套餐对齐 `plans.payment_config`；支持内部受信任子系统（`sysKey`）在 `allow_custom_price=true` 时自定义价格与单笔回调覆盖；未支付仅写 `temp_orders`（3 天自动清理且绑券同步置失效不退回），支付确认短事务拆写 `orders + order_extras`（零未付孤儿数据）并删除临时单。
+- **优惠券与免费支付**：支持固定减免与百分比折扣、公开/口令隐藏、领取人数与已使用人数统计，以及减免后应付为 `0` 的优惠券/0元免付统一入口；仅正式订单后台退款时原路退回优惠券。
+- **会员双态与数字版本授权账本**：`user_memberships` 采用 `status=1` 永久 / `status=0 + expire_at` 定期双态与数字版本（`1=标准, 2=高级, 3=超级, 4=旗舰`），`level` 保留不覆盖；通过 `membership_grants`（订单/管理员来源）实现退款或撤销时精准重算回退。
+- **统一异步队列与外部 HTTP 回调**：支付成功与退款确认采用短事务 + RabbitMQ（主库 Outbox 兜底）+ Worker 自动巡检自愈；支持产品级全局统一回调地址与 HMAC-SHA256 脱敏密钥、防假 200 校验、SSRF 拦截、无延迟插件定时重试兜底及回传 `data` 自动合并入 `orders.params`（`<= 16KB`）。

@@ -32,7 +32,7 @@ func NewPlanRepository(manager *productdata.ProductDBManager) PlanRepository {
 
 // ListByType 按套餐类型与筛选条件分页查询指定产品子库中的未软删套餐列表。
 func (r *planRepository) ListByType(ctx context.Context, productID, planType int, filter model.PlanListFilter, page model.Page) ([]model.Plan, int, error) {
-	db, err := r.openProductDB(ctx, productID)
+	db, err := openPlanProductDB(ctx, r.manager, productID)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -58,7 +58,7 @@ func (r *planRepository) ListByType(ctx context.Context, productID, planType int
 
 // GetByIDAndType 按主键与套餐类型查询单条未软删套餐并转换为领域对象。
 func (r *planRepository) GetByIDAndType(ctx context.Context, productID, planID, planType int) (model.Plan, error) {
-	db, err := r.openProductDB(ctx, productID)
+	db, err := openPlanProductDB(ctx, r.manager, productID)
 	if err != nil {
 		return model.Plan{}, err
 	}
@@ -71,7 +71,7 @@ func (r *planRepository) GetByIDAndType(ctx context.Context, productID, planID, 
 
 // Create 在指定产品子库中新增套餐并转换唯一索引冲突为稳定领域错误码。
 func (r *planRepository) Create(ctx context.Context, productID int, input model.PlanPersistCreateInput) (model.Plan, error) {
-	db, err := r.openProductDB(ctx, productID)
+	db, err := openPlanProductDB(ctx, r.manager, productID)
 	if err != nil {
 		return model.Plan{}, err
 	}
@@ -84,6 +84,7 @@ func (r *planRepository) Create(ctx context.Context, productID int, input model.
 		Currency:           input.Currency,
 		PriceCents:         input.PriceCents,
 		OriginalPriceCents: input.OriginalPriceCents,
+		AllowCustomPrice:   input.AllowCustomPrice,
 		Status:             input.Status,
 		SortOrder:          input.SortOrder,
 		PaymentConfig:      input.PaymentConfig,
@@ -99,7 +100,7 @@ func (r *planRepository) Create(ctx context.Context, productID int, input model.
 
 // Update 按主键与套餐类型更新未软删套餐记录并返回最新领域对象。
 func (r *planRepository) Update(ctx context.Context, productID, planID, planType int, input model.PlanPersistUpdateInput) (model.Plan, error) {
-	db, err := r.openProductDB(ctx, productID)
+	db, err := openPlanProductDB(ctx, r.manager, productID)
 	if err != nil {
 		return model.Plan{}, err
 	}
@@ -111,6 +112,7 @@ func (r *planRepository) Update(ctx context.Context, productID, planID, planType
 		Currency:           input.Currency,
 		PriceCents:         input.PriceCents,
 		OriginalPriceCents: input.OriginalPriceCents,
+		AllowCustomPrice:   input.AllowCustomPrice,
 		Status:             input.Status,
 		SortOrder:          input.SortOrder,
 		PaymentConfig:      input.PaymentConfig,
@@ -126,7 +128,7 @@ func (r *planRepository) Update(ctx context.Context, productID, planID, planType
 
 // SoftDelete 按主键与套餐类型执行软删除，返回实际更新行数供用例判断是否存在。
 func (r *planRepository) SoftDelete(ctx context.Context, productID, planID, planType int, deletedAt time.Time) (int, error) {
-	db, err := r.openProductDB(ctx, productID)
+	db, err := openPlanProductDB(ctx, r.manager, productID)
 	if err != nil {
 		return 0, err
 	}
@@ -137,9 +139,9 @@ func (r *planRepository) SoftDelete(ctx context.Context, productID, planID, plan
 	return affected, nil
 }
 
-// openProductDB 经 ProductDBManager 获取复用连接池并将连接状态错误映射为稳定领域错误。
-func (r *planRepository) openProductDB(ctx context.Context, productID int) (*productdata.ProductData, error) {
-	db, err := r.manager.Get(ctx, productID)
+// openPlanProductDB 经 ProductDBManager 获取复用产品子库连接池并映射为管理端稳定领域错误。
+func openPlanProductDB(ctx context.Context, manager *productdata.ProductDBManager, productID int) (*productdata.ProductData, error) {
+	db, err := manager.Get(ctx, productID)
 	if err == nil {
 		return db, nil
 	}
@@ -171,6 +173,7 @@ func toAdminPlanModel(row *productent.Plan) model.Plan {
 		Currency:           row.Currency,
 		PriceCents:         row.PriceCents,
 		OriginalPriceCents: row.OriginalPriceCents,
+		AllowCustomPrice:   row.AllowCustomPrice,
 		Status:             row.Status,
 		SortOrder:          row.SortOrder,
 		PaymentConfig:      row.PaymentConfig,

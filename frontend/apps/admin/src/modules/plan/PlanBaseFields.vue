@@ -71,7 +71,7 @@ const form = defineModel<PlanBaseFormState>({ required: true });
   </el-row>
 
   <el-row :gutter="16">
-    <el-col :span="12">
+    <el-col :span="8">
       <el-form-item label="状态">
         <el-radio-group v-model="form.status">
           <el-radio v-for="opt in PLAN_STATUS_OPTIONS" :key="opt.value" :value="opt.value">
@@ -80,7 +80,12 @@ const form = defineModel<PlanBaseFormState>({ required: true });
         </el-radio-group>
       </el-form-item>
     </el-col>
-    <el-col :span="12">
+    <el-col :span="8">
+      <el-form-item label="允许子系统改价">
+        <el-switch v-model="form.allowCustomPrice" />
+      </el-form-item>
+    </el-col>
+    <el-col :span="8">
       <el-form-item label="排序权重">
         <el-input-number v-model="form.sortOrder" :min="0" :max="99999" style="width: 100%" />
       </el-form-item>

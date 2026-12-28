@@ -2,8 +2,11 @@
  * 模块说明：管理端私有 API Client 组装工厂，聚合系统、产品、产品用户与推广统计 4 个高内聚子模块。
  */
 import { createAdminAnalyticsModule } from './modules/analytics';
+import { createAdminCouponModule } from './modules/coupon';
 import { createAdminCryptoModule } from './modules/crypto';
+import { createAdminMembershipModule } from './modules/membership';
 import { createAdminOAuthModule } from './modules/oauth';
+import { createAdminOrderModule } from './modules/order';
 import { createAdminPlanModule } from './modules/plan';
 import { createAdminProductModule } from './modules/product';
 import { createAdminProductUserModule } from './modules/product-user';
@@ -22,5 +25,8 @@ export function createAdminClient(options: CreateAdminClientOptions): AdminClien
     ...createAdminCryptoModule(request),
     ...createAdminOAuthModule(request),
     ...createAdminPlanModule(request),
+    ...createAdminCouponModule(request),
+    ...createAdminMembershipModule(request),
+    ...createAdminOrderModule(request),
   };
 }

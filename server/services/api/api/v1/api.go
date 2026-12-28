@@ -72,6 +72,14 @@ type Servers struct {
 	Crypto     *CryptoServer
 	Storage    *StorageServer
 	Plan       *PlanServer
+	Coupon     *CouponServer
+	Membership *MembershipServer
+	Order      *OrderServer
+}
+
+// NewWiredUserServer 在 Wire 装配时为用户处理器挂载会员摘要查询服务，同时保留单参数 NewUserServer 兼容历史单测。
+func NewWiredUserServer(users UserService, memberships MembershipService) *UserServer {
+	return NewUserServer(users).SetMembershipService(memberships)
 }
 
 // ProviderSet 聚合用户端 HTTP Handler 构造器供 Wire 注入使用。
@@ -80,11 +88,14 @@ var ProviderSet = wire.NewSet(
 	NewCaptchaServer,
 	NewSmsServer,
 	NewEmailServer,
-	NewUserServer,
+	NewWiredUserServer,
 	NewOAuthServer,
 	NewEventServer,
 	NewCryptoServer,
 	NewStorageServer,
 	NewPlanServer,
+	NewCouponServer,
+	NewMembershipServer,
+	NewOrderServer,
 	wire.Struct(new(Servers), "*"),
 )

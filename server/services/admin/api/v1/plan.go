@@ -22,6 +22,7 @@ type adminPlanPaymentConfigDTO struct {
 }
 
 type membershipPlanInfoDTO struct {
+	Version       int    `json:"version"`
 	Level         int    `json:"level"`
 	DurationUnit  string `json:"durationUnit"`
 	DurationValue int    `json:"durationValue"`
@@ -44,6 +45,7 @@ type adminMembershipPlanResponse struct {
 	Currency           string                    `json:"currency"`
 	PriceCents         int64                     `json:"priceCents"`
 	OriginalPriceCents int64                     `json:"originalPriceCents"`
+	AllowCustomPrice   bool                      `json:"allowCustomPrice"`
 	Status             int                       `json:"status"`
 	SortOrder          int                       `json:"sortOrder"`
 	PaymentConfig      adminPlanPaymentConfigDTO `json:"paymentConfig"`
@@ -64,6 +66,7 @@ type adminPointsPlanResponse struct {
 	Currency           string                    `json:"currency"`
 	PriceCents         int64                     `json:"priceCents"`
 	OriginalPriceCents int64                     `json:"originalPriceCents"`
+	AllowCustomPrice   bool                      `json:"allowCustomPrice"`
 	Status             int                       `json:"status"`
 	SortOrder          int                       `json:"sortOrder"`
 	PaymentConfig      adminPlanPaymentConfigDTO `json:"paymentConfig"`
@@ -82,6 +85,7 @@ type adminMembershipPlanCreateRequest struct {
 	Currency           string                    `json:"currency"`
 	PriceCents         int64                     `json:"priceCents"`
 	OriginalPriceCents int64                     `json:"originalPriceCents"`
+	AllowCustomPrice   bool                      `json:"allowCustomPrice"`
 	Status             *int                      `json:"status"`
 	SortOrder          *int                      `json:"sortOrder"`
 	PaymentConfig      adminPlanPaymentConfigDTO `json:"paymentConfig"`
@@ -98,6 +102,7 @@ type adminMembershipPlanUpdateRequest struct {
 	Currency           *string                    `json:"currency"`
 	PriceCents         *int64                     `json:"priceCents"`
 	OriginalPriceCents *int64                     `json:"originalPriceCents"`
+	AllowCustomPrice   *bool                      `json:"allowCustomPrice"`
 	Status             *int                       `json:"status"`
 	SortOrder          *int                       `json:"sortOrder"`
 	PaymentConfig      *adminPlanPaymentConfigDTO `json:"paymentConfig"`
@@ -114,6 +119,7 @@ type adminPointsPlanCreateRequest struct {
 	Currency           string                    `json:"currency"`
 	PriceCents         int64                     `json:"priceCents"`
 	OriginalPriceCents int64                     `json:"originalPriceCents"`
+	AllowCustomPrice   bool                      `json:"allowCustomPrice"`
 	Status             *int                      `json:"status"`
 	SortOrder          *int                      `json:"sortOrder"`
 	PaymentConfig      adminPlanPaymentConfigDTO `json:"paymentConfig"`
@@ -130,6 +136,7 @@ type adminPointsPlanUpdateRequest struct {
 	Currency           *string                    `json:"currency"`
 	PriceCents         *int64                     `json:"priceCents"`
 	OriginalPriceCents *int64                     `json:"originalPriceCents"`
+	AllowCustomPrice   *bool                      `json:"allowCustomPrice"`
 	Status             *int                       `json:"status"`
 	SortOrder          *int                       `json:"sortOrder"`
 	PaymentConfig      *adminPlanPaymentConfigDTO `json:"paymentConfig"`
@@ -205,6 +212,7 @@ func (s *PlanServer) CreateMembership(ctx *gin.Context) {
 		Currency:           body.Currency,
 		PriceCents:         body.PriceCents,
 		OriginalPriceCents: body.OriginalPriceCents,
+		AllowCustomPrice:   body.AllowCustomPrice,
 		Status:             body.Status,
 		SortOrder:          body.SortOrder,
 		PaymentConfig:      toSharedPaymentConfig(body.PaymentConfig),
@@ -241,6 +249,7 @@ func (s *PlanServer) UpdateMembership(ctx *gin.Context) {
 		Currency:           body.Currency,
 		PriceCents:         body.PriceCents,
 		OriginalPriceCents: body.OriginalPriceCents,
+		AllowCustomPrice:   body.AllowCustomPrice,
 		Status:             body.Status,
 		SortOrder:          body.SortOrder,
 		PaymentConfig:      toSharedPaymentConfigPtr(body.PaymentConfig),
@@ -318,6 +327,7 @@ func (s *PlanServer) CreatePoints(ctx *gin.Context) {
 		Currency:           body.Currency,
 		PriceCents:         body.PriceCents,
 		OriginalPriceCents: body.OriginalPriceCents,
+		AllowCustomPrice:   body.AllowCustomPrice,
 		Status:             body.Status,
 		SortOrder:          body.SortOrder,
 		PaymentConfig:      toSharedPaymentConfig(body.PaymentConfig),
@@ -354,6 +364,7 @@ func (s *PlanServer) UpdatePoints(ctx *gin.Context) {
 		Currency:           body.Currency,
 		PriceCents:         body.PriceCents,
 		OriginalPriceCents: body.OriginalPriceCents,
+		AllowCustomPrice:   body.AllowCustomPrice,
 		Status:             body.Status,
 		SortOrder:          body.SortOrder,
 		PaymentConfig:      toSharedPaymentConfigPtr(body.PaymentConfig),
@@ -446,6 +457,7 @@ func toSharedMembershipInfo(dto *membershipPlanInfoDTO) *sharedmodel.MembershipP
 		return nil
 	}
 	return &sharedmodel.MembershipPlanInfo{
+		Version:       dto.Version,
 		Level:         dto.Level,
 		DurationUnit:  dto.DurationUnit,
 		DurationValue: dto.DurationValue,
@@ -467,9 +479,10 @@ func toSharedPointsInfo(dto *pointsPlanInfoDTO) *sharedmodel.PointsPlanInfo {
 
 // toAdminMembershipPlanResponse 将领域会员套餐对象转换为管理端 HTTP 响应 DTO。
 func toAdminMembershipPlanResponse(item model.Plan) adminMembershipPlanResponse {
-	info := membershipPlanInfoDTO{Level: sharedmodel.PlanDefaultMembershipLevel}
+	info := membershipPlanInfoDTO{Version: sharedmodel.PlanDefaultMembershipVersion, Level: sharedmodel.PlanDefaultMembershipLevel}
 	if item.MembershipInfo != nil {
 		info = membershipPlanInfoDTO{
+			Version:       item.MembershipInfo.Version,
 			Level:         item.MembershipInfo.Level,
 			DurationUnit:  item.MembershipInfo.DurationUnit,
 			DurationValue: item.MembershipInfo.DurationValue,
@@ -490,6 +503,7 @@ func toAdminMembershipPlanResponse(item model.Plan) adminMembershipPlanResponse 
 		Currency:           item.Currency,
 		PriceCents:         item.PriceCents,
 		OriginalPriceCents: item.OriginalPriceCents,
+		AllowCustomPrice:   item.AllowCustomPrice,
 		Status:             item.Status,
 		SortOrder:          item.SortOrder,
 		PaymentConfig: adminPlanPaymentConfigDTO{
@@ -531,6 +545,7 @@ func toAdminPointsPlanResponse(item model.Plan) adminPointsPlanResponse {
 		Currency:           item.Currency,
 		PriceCents:         item.PriceCents,
 		OriginalPriceCents: item.OriginalPriceCents,
+		AllowCustomPrice:   item.AllowCustomPrice,
 		Status:             item.Status,
 		SortOrder:          item.SortOrder,
 		PaymentConfig: adminPlanPaymentConfigDTO{

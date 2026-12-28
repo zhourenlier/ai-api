@@ -94,6 +94,11 @@ func OriginalPriceCents(v int64) predicate.Plan {
 	return predicate.Plan(sql.FieldEQ(FieldOriginalPriceCents, v))
 }
 
+// AllowCustomPrice applies equality check predicate on the "allow_custom_price" field. It's identical to AllowCustomPriceEQ.
+func AllowCustomPrice(v bool) predicate.Plan {
+	return predicate.Plan(sql.FieldEQ(FieldAllowCustomPrice, v))
+}
+
 // Status applies equality check predicate on the "status" field. It's identical to StatusEQ.
 func Status(v int) predicate.Plan {
 	return predicate.Plan(sql.FieldEQ(FieldStatus, v))
@@ -567,6 +572,16 @@ func OriginalPriceCentsLT(v int64) predicate.Plan {
 // OriginalPriceCentsLTE applies the LTE predicate on the "original_price_cents" field.
 func OriginalPriceCentsLTE(v int64) predicate.Plan {
 	return predicate.Plan(sql.FieldLTE(FieldOriginalPriceCents, v))
+}
+
+// AllowCustomPriceEQ applies the EQ predicate on the "allow_custom_price" field.
+func AllowCustomPriceEQ(v bool) predicate.Plan {
+	return predicate.Plan(sql.FieldEQ(FieldAllowCustomPrice, v))
+}
+
+// AllowCustomPriceNEQ applies the NEQ predicate on the "allow_custom_price" field.
+func AllowCustomPriceNEQ(v bool) predicate.Plan {
+	return predicate.Plan(sql.FieldNEQ(FieldAllowCustomPrice, v))
 }
 
 // StatusEQ applies the EQ predicate on the "status" field.

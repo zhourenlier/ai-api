@@ -6,6 +6,27 @@ import (
 	"entgo.io/ent/dialect/sql"
 )
 
+// Coupon is the predicate function for coupon builders.
+type Coupon func(*sql.Selector)
+
+// CouponUsage is the predicate function for couponusage builders.
+type CouponUsage func(*sql.Selector)
+
+// MembershipGrant is the predicate function for membershipgrant builders.
+type MembershipGrant func(*sql.Selector)
+
+// Order is the predicate function for order builders.
+type Order func(*sql.Selector)
+
+// OrderCallback is the predicate function for ordercallback builders.
+type OrderCallback func(*sql.Selector)
+
+// OrderExtra is the predicate function for orderextra builders.
+type OrderExtra func(*sql.Selector)
+
+// OrderRefund is the predicate function for orderrefund builders.
+type OrderRefund func(*sql.Selector)
+
 // Plan is the predicate function for plan builders.
 type Plan func(*sql.Selector)
 
@@ -24,8 +45,17 @@ type SourceDailyStat func(*sql.Selector)
 // SourceEventLog is the predicate function for sourceeventlog builders.
 type SourceEventLog func(*sql.Selector)
 
+// TempOrder is the predicate function for temporder builders.
+type TempOrder func(*sql.Selector)
+
 // User is the predicate function for user builders.
 type User func(*sql.Selector)
+
+// UserCoupon is the predicate function for usercoupon builders.
+type UserCoupon func(*sql.Selector)
+
+// UserMembership is the predicate function for usermembership builders.
+type UserMembership func(*sql.Selector)
 
 // UserOAuthBinding is the predicate function for useroauthbinding builders.
 type UserOAuthBinding func(*sql.Selector)

@@ -84,3 +84,53 @@ func decodeAuthSetting(raw map[string]any) sharedmodel.AuthSetting {
 	_ = json.Unmarshal(encoded, &result)
 	return sharedmodel.NormalizeAuthSetting(result)
 }
+
+// GetPaymentCallback 读取当前产品子库的全局统一支付/退款异步回调配置，缺失时返回关闭态默认配置。
+func (p *SettingProvider) GetPaymentCallback(ctx context.Context) (sharedmodel.PaymentCallbackSetting, error) {
+	item, err := p.client.Setting.Get(ctx, sharedmodel.SettingKeyPaymentCallback)
+	if err != nil {
+		if ent.IsNotFound(err) {
+			return sharedmodel.DefaultPaymentCallbackSetting(), nil
+		}
+		return sharedmodel.PaymentCallbackSetting{}, err
+	}
+	return decodePaymentCallbackSetting(item.Value), nil
+}
+
+// SavePaymentCallback 幂等写入或更新当前产品子库的全局统一支付/退款异步回调配置。
+func (p *SettingProvider) SavePaymentCallback(ctx context.Context, value sharedmodel.PaymentCallbackSetting, updatedBy *int) (sharedmodel.PaymentCallbackSetting, error) {
+	normalized := sharedmodel.NormalizePaymentCallbackSetting(value)
+	payload := map[string]any{
+		"enabled":     normalized.Enabled,
+		"notify_url":  normalized.NotifyURL,
+		"sign_secret": normalized.SignSecret,
+	}
+	builder := p.client.Setting.Create().
+		SetID(sharedmodel.SettingKeyPaymentCallback).
+		SetValue(payload)
+	if updatedBy != nil && *updatedBy > 0 {
+		builder.SetUpdatedBy(*updatedBy)
+	}
+	err := builder.
+		OnConflictColumns(setting.FieldID).
+		UpdateNewValues().
+		Exec(ctx)
+	if err != nil {
+		return sharedmodel.PaymentCallbackSetting{}, err
+	}
+	return normalized, nil
+}
+
+// decodePaymentCallbackSetting 将 settings.value JSONB 解码为全局支付/退款回调配置结构体。
+func decodePaymentCallbackSetting(raw map[string]any) sharedmodel.PaymentCallbackSetting {
+	result := sharedmodel.DefaultPaymentCallbackSetting()
+	if len(raw) == 0 {
+		return result
+	}
+	encoded, err := json.Marshal(raw)
+	if err != nil {
+		return result
+	}
+	_ = json.Unmarshal(encoded, &result)
+	return sharedmodel.NormalizePaymentCallbackSetting(result)
+}

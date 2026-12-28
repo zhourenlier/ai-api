@@ -2,6 +2,8 @@
 package messaging
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -23,6 +25,12 @@ const (
 	EventSMSSendRequested = "sms.message.send_requested"
 	// EventEmailSendRequested 表示请求经独立 email 队列异步下发单条邮件验证码。
 	EventEmailSendRequested = "email.message.send_requested"
+	// EventProductOrderPaid 表示某产品子库中的订单已完成支付确认并迁入正式表，需异步履约发放权益与推送外部回调。
+	EventProductOrderPaid = "product.order.paid"
+	// EventProductOrderRefunded 表示某产品子库中的正式订单已确认退款，需异步回收会员权益、原路退回优惠券与推送外部回调。
+	EventProductOrderRefunded = "product.order.refunded"
+	// EventProductOrderCallbackRequested 表示请求异步向业务子系统推送单条支付或退款 HTTP 回调通知（支持延迟重试）。
+	EventProductOrderCallbackRequested = "product.order.callback_requested"
 )
 
 const (
@@ -100,6 +108,38 @@ type EmailSendPayload struct {
 	ExpireSeconds int    `json:"expireSeconds"`
 }
 
+// ProductOrderPaidPayload 描述订单支付确认后投递至产品队列的异步履约事件载荷。
+type ProductOrderPaidPayload struct {
+	OrderID    int    `json:"orderId"`
+	OrderNo    string `json:"orderNo"`
+	UserID     int    `json:"userId"`
+	PlanID     int    `json:"planId"`
+	PlanType   int    `json:"planType"`
+	SourceID   int    `json:"sourceId"`
+	PaidCents  int64  `json:"paidCents"`
+	DeviceCode string `json:"deviceCode,omitempty"`
+	DeviceOS   int    `json:"deviceOs,omitempty"`
+}
+
+// ProductOrderRefundedPayload 描述正式订单确认退款后投递至产品队列的异步回收与原路退券事件载荷。
+type ProductOrderRefundedPayload struct {
+	RefundNo        string `json:"refundNo"`
+	OrderID         int    `json:"orderId"`
+	OrderNo         string `json:"orderNo"`
+	UserID          int    `json:"userId"`
+	UserCouponID    int    `json:"userCouponId"`
+	RefundCents     int64  `json:"refundCents"`
+	OperatorAdminID int    `json:"operatorAdminId"`
+	Reason          string `json:"reason,omitempty"`
+}
+
+// ProductOrderCallbackPayload 描述单条订单支付/退款外部 HTTP 回调通知投递载荷。
+type ProductOrderCallbackPayload struct {
+	CallbackID int    `json:"callbackId"`
+	OrderNo    string `json:"orderNo"`
+	EventType  int    `json:"eventType"`
+}
+
 // Event 是通过 RabbitMQ 交换的统一稳定事件信封。
 type Event struct {
 	ID            string          `json:"id"`
@@ -126,4 +166,27 @@ func (event Event) Validate() error {
 		return fmt.Errorf("notification event %q must not carry negative productId", event.Type)
 	}
 	return nil
+}
+
+// NewProductEvent 构造携带随机消息 ID、正整数 productId 与 JSON 载荷的标准产品业务事件信封。
+func NewProductEvent(eventType string, productID int, correlationID string, payload any) (Event, error) {
+	raw, err := json.Marshal(payload)
+	if err != nil {
+		return Event{}, err
+	}
+	var idBytes [16]byte
+	_, _ = rand.Read(idBytes[:])
+	evt := Event{
+		ID:            hex.EncodeToString(idBytes[:]),
+		Type:          eventType,
+		Version:       1,
+		OccurredAt:    time.Now().UTC(),
+		CorrelationID: correlationID,
+		ProductID:     productID,
+		Payload:       raw,
+	}
+	if err := evt.Validate(); err != nil {
+		return Event{}, err
+	}
+	return evt, nil
 }

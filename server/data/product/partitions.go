@@ -3,7 +3,9 @@ package product
 import (
 	"context"
 	stdsql "database/sql"
+	"errors"
 	"fmt"
+	"log/slog"
 	"regexp"
 	"strconv"
 	"time"
@@ -108,6 +110,14 @@ func EnsureTableMonthlyPartitions(ctx context.Context, db *stdsql.DB, parentTabl
 	if err != nil {
 		return 0, err
 	}
+	partitioned, err := isPartitionedTable(ctx, db, parentTable)
+	if err != nil {
+		return 0, err
+	}
+	if !partitioned {
+		slog.Warn("skip monthly partition ensure on non-partitioned legacy table", "table", parentTable)
+		return 0, nil
+	}
 	existing, err := listChildPartitions(ctx, db, parentTable)
 	if err != nil {
 		return 0, err
@@ -147,6 +157,14 @@ func DropExpiredMonthlyPartitions(ctx context.Context, db *stdsql.DB, parentTabl
 	}
 	if err := validatePartitionParentTable(parentTable); err != nil {
 		return nil, err
+	}
+	partitioned, err := isPartitionedTable(ctx, db, parentTable)
+	if err != nil {
+		return nil, err
+	}
+	if !partitioned {
+		slog.Warn("skip expired partition drop on non-partitioned legacy table", "table", parentTable)
+		return nil, nil
 	}
 	loc = normalizePartitionLocation(loc)
 	cutoff := cutoffTime.In(loc)
@@ -188,6 +206,27 @@ func detachPartitionWithTimeout(ctx context.Context, db *stdsql.DB, parentTable,
 		return err
 	}
 	return tx.Commit()
+}
+
+// isPartitionedTable 检查当前 Schema 下指定表是否为 PostgreSQL 原生分区父表（relkind = 'p'），避免历史非分区表触发 42P17 报错。
+func isPartitionedTable(ctx context.Context, db *stdsql.DB, parentTable string) (bool, error) {
+	var relkind string
+	err := db.QueryRowContext(
+		ctx,
+		`SELECT c.relkind::text
+		 FROM pg_class c
+		 JOIN pg_namespace ns ON c.relnamespace = ns.oid
+		 WHERE ns.nspname = current_schema()
+		   AND c.relname = $1`,
+		parentTable,
+	).Scan(&relkind)
+	if err != nil {
+		if errors.Is(err, stdsql.ErrNoRows) {
+			return false, nil
+		}
+		return false, fmt.Errorf("inspect table relkind for %s: %w", parentTable, err)
+	}
+	return relkind == "p", nil
 }
 
 // listChildPartitions 查询当前 Schema 下挂接在指定父表上的全部子分区表名集合。

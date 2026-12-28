@@ -168,6 +168,107 @@ export interface CreateAdminClientOptions {
   fetch?: typeof globalThis.fetch;
 }
 
+export type AdminCoupon = components['schemas']['AdminCoupon'];
+export type AdminCouponPage = components['schemas']['AdminCouponPage'];
+export type AdminCouponUpsertInput = components['schemas']['AdminCouponUpsertRequest'];
+export type AdminCouponGrantInput = components['schemas']['AdminCouponGrantRequest'];
+export type AdminUserCoupon = components['schemas']['AdminUserCoupon'];
+export type AdminUserCouponPage = components['schemas']['AdminUserCouponPage'];
+export type AdminCouponUsage = components['schemas']['AdminCouponUsage'];
+export type AdminCouponUsagePage = components['schemas']['AdminCouponUsagePage'];
+export type AdminUserMembership = components['schemas']['AdminUserMembership'];
+export type AdminMembershipGrant = components['schemas']['AdminMembershipGrant'];
+export type AdminMembershipGrantPage = components['schemas']['AdminMembershipGrantPage'];
+export type AdminMembershipGrantInput = components['schemas']['AdminMembershipGrantRequest'];
+export interface AdminMembershipGrantResult {
+  grant: AdminMembershipGrant;
+  membership: AdminUserMembership;
+}
+export interface AdminMembershipRevokeInput {
+  remark?: string;
+}
+export type AdminOrderExtra = components['schemas']['AdminOrderExtra'];
+export type AdminOrder = components['schemas']['AdminOrder'];
+export type AdminOrderPage = components['schemas']['AdminOrderPage'];
+export type AdminTempOrder = components['schemas']['AdminTempOrder'];
+export type AdminTempOrderPage = components['schemas']['AdminTempOrderPage'];
+export type AdminOrderRefund = components['schemas']['AdminOrderRefund'];
+export type AdminOrderRefundPage = components['schemas']['AdminOrderRefundPage'];
+export interface AdminOrderRefundInput {
+  reason?: string;
+}
+export type AdminPaymentCallbackSetting = components['schemas']['AdminPaymentCallbackSetting'];
+export interface AdminPaymentCallbackSettingUpdateInput {
+  enabled: boolean;
+  notifyUrl: string;
+  signSecret: string;
+}
+export type AdminOrderCallback = components['schemas']['AdminOrderCallback'];
+export type AdminOrderCallbackPage = components['schemas']['AdminOrderCallbackPage'];
+
+export interface ListCouponsQuery {
+  page?: number;
+  pageSize?: number;
+  keyword?: string;
+  status?: number;
+  isPublic?: boolean;
+}
+export interface ListUserCouponsQuery {
+  page?: number;
+  pageSize?: number;
+  userId?: number;
+  couponId?: number;
+  status?: number;
+}
+export interface ListCouponUsagesQuery {
+  page?: number;
+  pageSize?: number;
+  couponId?: number;
+  userId?: number;
+  orderNo?: string;
+  status?: number;
+}
+export interface ListMembershipGrantsQuery {
+  page?: number;
+  pageSize?: number;
+  userId?: number;
+  sourceType?: number;
+  status?: number;
+  orderNo?: string;
+}
+export interface ListOrdersQuery {
+  page?: number;
+  pageSize?: number;
+  userId?: number;
+  orderNo?: string;
+  bizOrderNo?: string;
+  planId?: number;
+  payStatus?: number;
+  fulfillStatus?: number;
+}
+export interface ListTempOrdersQuery {
+  page?: number;
+  pageSize?: number;
+  userId?: number;
+  orderNo?: string;
+  planId?: number;
+}
+export interface ListOrderRefundsQuery {
+  page?: number;
+  pageSize?: number;
+  userId?: number;
+  orderNo?: string;
+  refundNo?: string;
+  status?: number;
+}
+export interface ListOrderCallbacksQuery {
+  page?: number;
+  pageSize?: number;
+  orderNo?: string;
+  eventType?: number;
+  status?: number;
+}
+
 export interface AdminClient {
   getHealth(options?: RequestOptions): Promise<HealthData>;
   login(input: LoginInput, options?: RequestOptions): Promise<LoginResult>;
@@ -336,4 +437,67 @@ export interface AdminClient {
     options?: RequestOptions,
   ): Promise<AdminPointsPlan>;
   deletePointsPlan(id: number, options?: RequestOptions): Promise<Record<string, never>>;
+  listCoupons(query?: ListCouponsQuery, options?: RequestOptions): Promise<AdminCouponPage>;
+  getCoupon(id: number, options?: RequestOptions): Promise<AdminCoupon>;
+  createCoupon(input: AdminCouponUpsertInput, options?: RequestOptions): Promise<AdminCoupon>;
+  updateCoupon(
+    id: number,
+    input: AdminCouponUpsertInput,
+    options?: RequestOptions,
+  ): Promise<AdminCoupon>;
+  deleteCoupon(id: number, options?: RequestOptions): Promise<Record<string, never>>;
+  grantCoupon(
+    id: number,
+    input: AdminCouponGrantInput,
+    options?: RequestOptions,
+  ): Promise<AdminUserCoupon>;
+  listUserCoupons(
+    query?: ListUserCouponsQuery,
+    options?: RequestOptions,
+  ): Promise<AdminUserCouponPage>;
+  revokeUserCoupon(id: number, options?: RequestOptions): Promise<Record<string, never>>;
+  listCouponUsages(
+    query?: ListCouponUsagesQuery,
+    options?: RequestOptions,
+  ): Promise<AdminCouponUsagePage>;
+  getUserMembership(userId: number, options?: RequestOptions): Promise<AdminUserMembership>;
+  listMembershipGrants(
+    query?: ListMembershipGrantsQuery,
+    options?: RequestOptions,
+  ): Promise<AdminMembershipGrantPage>;
+  grantMembership(
+    input: AdminMembershipGrantInput,
+    options?: RequestOptions,
+  ): Promise<AdminMembershipGrantResult>;
+  revokeMembershipGrant(
+    id: number,
+    input?: AdminMembershipRevokeInput,
+    options?: RequestOptions,
+  ): Promise<AdminUserMembership>;
+  listOrders(query?: ListOrdersQuery, options?: RequestOptions): Promise<AdminOrderPage>;
+  getOrder(id: number, options?: RequestOptions): Promise<AdminOrder>;
+  listTempOrders(
+    query?: ListTempOrdersQuery,
+    options?: RequestOptions,
+  ): Promise<AdminTempOrderPage>;
+  refundOrder(
+    id: number,
+    input?: AdminOrderRefundInput,
+    options?: RequestOptions,
+  ): Promise<AdminOrderRefund>;
+  retryOrderFulfill(id: number, options?: RequestOptions): Promise<AdminOrder>;
+  listOrderRefunds(
+    query?: ListOrderRefundsQuery,
+    options?: RequestOptions,
+  ): Promise<AdminOrderRefundPage>;
+  getPaymentCallbackSetting(options?: RequestOptions): Promise<AdminPaymentCallbackSetting>;
+  updatePaymentCallbackSetting(
+    input: AdminPaymentCallbackSettingUpdateInput,
+    options?: RequestOptions,
+  ): Promise<AdminPaymentCallbackSetting>;
+  listOrderCallbacks(
+    query?: ListOrderCallbacksQuery,
+    options?: RequestOptions,
+  ): Promise<AdminOrderCallbackPage>;
+  retryOrderCallback(id: number, options?: RequestOptions): Promise<AdminOrderCallback>;
 }

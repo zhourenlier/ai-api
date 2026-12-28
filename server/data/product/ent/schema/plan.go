@@ -26,6 +26,7 @@ func (Plan) Fields() []ent.Field {
 		field.String("currency").Default(sharedmodel.PlanDefaultCurrency).MaxLen(8),
 		field.Int64("price_cents").Default(0),
 		field.Int64("original_price_cents").Default(0),
+		field.Bool("allow_custom_price").Default(false),
 		field.Int("status").Default(sharedmodel.PlanStatusEnabled).SchemaType(map[string]string{
 			dialect.Postgres: "smallint",
 		}),

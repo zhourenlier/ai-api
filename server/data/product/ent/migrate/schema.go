@@ -9,6 +9,290 @@ import (
 )
 
 var (
+	// CouponsColumns holds the columns for the "coupons" table.
+	CouponsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "code", Type: field.TypeString, Size: 64},
+		{Name: "name", Type: field.TypeString, Size: 100},
+		{Name: "is_public", Type: field.TypeBool, Default: true},
+		{Name: "scope_type", Type: field.TypeInt, Default: 0, SchemaType: map[string]string{"postgres": "smallint"}},
+		{Name: "plan_types", Type: field.TypeJSON, SchemaType: map[string]string{"postgres": "jsonb"}},
+		{Name: "plan_ids", Type: field.TypeJSON, SchemaType: map[string]string{"postgres": "jsonb"}},
+		{Name: "discount_type", Type: field.TypeInt, SchemaType: map[string]string{"postgres": "smallint"}},
+		{Name: "discount_value", Type: field.TypeInt64, Default: 0},
+		{Name: "min_amount_cents", Type: field.TypeInt64, Default: 0},
+		{Name: "claim_start_at", Type: field.TypeTime, Nullable: true},
+		{Name: "claim_end_at", Type: field.TypeTime, Nullable: true},
+		{Name: "expire_type", Type: field.TypeInt, Default: 1, SchemaType: map[string]string{"postgres": "smallint"}},
+		{Name: "expire_days", Type: field.TypeInt, Default: 0},
+		{Name: "expire_at", Type: field.TypeTime, Nullable: true},
+		{Name: "total_count", Type: field.TypeInt, Default: 0},
+		{Name: "per_user_limit", Type: field.TypeInt, Default: 1},
+		{Name: "claimed_count", Type: field.TypeInt, Default: 0},
+		{Name: "claimed_user_count", Type: field.TypeInt, Default: 0},
+		{Name: "used_count", Type: field.TypeInt, Default: 0},
+		{Name: "used_user_count", Type: field.TypeInt, Default: 0},
+		{Name: "status", Type: field.TypeInt, Default: 1, SchemaType: map[string]string{"postgres": "smallint"}},
+		{Name: "remark", Type: field.TypeString, Size: 255, Default: ""},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "deleted_at", Type: field.TypeTime, Nullable: true},
+	}
+	// CouponsTable holds the schema information for the "coupons" table.
+	CouponsTable = &schema.Table{
+		Name:       "coupons",
+		Columns:    CouponsColumns,
+		PrimaryKey: []*schema.Column{CouponsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "coupon_status_is_public",
+				Unique:  false,
+				Columns: []*schema.Column{CouponsColumns[21], CouponsColumns[3]},
+			},
+			{
+				Name:    "coupon_deleted_at",
+				Unique:  false,
+				Columns: []*schema.Column{CouponsColumns[25]},
+			},
+		},
+	}
+	// CouponUsagesColumns holds the columns for the "coupon_usages" table.
+	CouponUsagesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "coupon_id", Type: field.TypeInt},
+		{Name: "user_coupon_id", Type: field.TypeInt},
+		{Name: "user_id", Type: field.TypeInt},
+		{Name: "order_no", Type: field.TypeString, Unique: true, Size: 40},
+		{Name: "discount_cents", Type: field.TypeInt64, Default: 0},
+		{Name: "status", Type: field.TypeInt, Default: 1, SchemaType: map[string]string{"postgres": "smallint"}},
+		{Name: "used_at", Type: field.TypeTime},
+		{Name: "refunded_at", Type: field.TypeTime, Nullable: true},
+	}
+	// CouponUsagesTable holds the schema information for the "coupon_usages" table.
+	CouponUsagesTable = &schema.Table{
+		Name:       "coupon_usages",
+		Columns:    CouponUsagesColumns,
+		PrimaryKey: []*schema.Column{CouponUsagesColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "couponusage_coupon_id_used_at",
+				Unique:  false,
+				Columns: []*schema.Column{CouponUsagesColumns[1], CouponUsagesColumns[7]},
+			},
+			{
+				Name:    "couponusage_user_id_used_at",
+				Unique:  false,
+				Columns: []*schema.Column{CouponUsagesColumns[3], CouponUsagesColumns[7]},
+			},
+		},
+	}
+	// MembershipGrantsColumns holds the columns for the "membership_grants" table.
+	MembershipGrantsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "user_id", Type: field.TypeInt},
+		{Name: "source_type", Type: field.TypeInt, SchemaType: map[string]string{"postgres": "smallint"}},
+		{Name: "order_no", Type: field.TypeString, Size: 40, Default: ""},
+		{Name: "plan_id", Type: field.TypeInt, Default: 0},
+		{Name: "operator_admin_id", Type: field.TypeInt, Default: 0},
+		{Name: "version", Type: field.TypeInt, SchemaType: map[string]string{"postgres": "smallint"}},
+		{Name: "is_lifetime", Type: field.TypeBool, Default: false},
+		{Name: "duration_unit", Type: field.TypeString, Size: 16},
+		{Name: "duration_value", Type: field.TypeInt, Default: 0},
+		{Name: "granted_seconds", Type: field.TypeInt64, Default: 0},
+		{Name: "start_at", Type: field.TypeTime},
+		{Name: "end_at", Type: field.TypeTime, Nullable: true},
+		{Name: "status", Type: field.TypeInt, Default: 1, SchemaType: map[string]string{"postgres": "smallint"}},
+		{Name: "revoked_at", Type: field.TypeTime, Nullable: true},
+		{Name: "remark", Type: field.TypeString, Size: 255, Default: ""},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+	}
+	// MembershipGrantsTable holds the schema information for the "membership_grants" table.
+	MembershipGrantsTable = &schema.Table{
+		Name:       "membership_grants",
+		Columns:    MembershipGrantsColumns,
+		PrimaryKey: []*schema.Column{MembershipGrantsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "membershipgrant_user_id_status_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{MembershipGrantsColumns[1], MembershipGrantsColumns[13], MembershipGrantsColumns[16]},
+			},
+			{
+				Name:    "membershipgrant_order_no",
+				Unique:  false,
+				Columns: []*schema.Column{MembershipGrantsColumns[3]},
+			},
+		},
+	}
+	// OrdersColumns holds the columns for the "orders" table.
+	OrdersColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "order_no", Type: field.TypeString, Unique: true, Size: 40},
+		{Name: "biz_order_no", Type: field.TypeString, Size: 64, Default: ""},
+		{Name: "source_client", Type: field.TypeString, Size: 64, Default: ""},
+		{Name: "user_id", Type: field.TypeInt},
+		{Name: "plan_id", Type: field.TypeInt},
+		{Name: "plan_type", Type: field.TypeInt, SchemaType: map[string]string{"postgres": "smallint"}},
+		{Name: "plan_name", Type: field.TypeString, Size: 100},
+		{Name: "plan_snapshot", Type: field.TypeJSON, SchemaType: map[string]string{"postgres": "jsonb"}},
+		{Name: "currency", Type: field.TypeString, Size: 8, Default: "CNY"},
+		{Name: "is_custom_price", Type: field.TypeBool, Default: false},
+		{Name: "plan_price_cents", Type: field.TypeInt64, Default: 0},
+		{Name: "order_amount_cents", Type: field.TypeInt64, Default: 0},
+		{Name: "discount_cents", Type: field.TypeInt64, Default: 0},
+		{Name: "paid_cents", Type: field.TypeInt64, Default: 0},
+		{Name: "refunded_cents", Type: field.TypeInt64, Default: 0},
+		{Name: "user_coupon_id", Type: field.TypeInt, Default: 0},
+		{Name: "coupon_id", Type: field.TypeInt, Default: 0},
+		{Name: "pay_channel", Type: field.TypeInt, SchemaType: map[string]string{"postgres": "smallint"}},
+		{Name: "channel_trade_no", Type: field.TypeString, Size: 128, Default: ""},
+		{Name: "pay_status", Type: field.TypeInt, Default: 1, SchemaType: map[string]string{"postgres": "smallint"}},
+		{Name: "fulfill_status", Type: field.TypeInt, Default: 1, SchemaType: map[string]string{"postgres": "smallint"}},
+		{Name: "notify_url", Type: field.TypeString, Size: 500, Default: ""},
+		{Name: "params", Type: field.TypeJSON, Nullable: true, SchemaType: map[string]string{"postgres": "jsonb"}},
+		{Name: "order_created_at", Type: field.TypeTime},
+		{Name: "paid_at", Type: field.TypeTime},
+		{Name: "fulfilled_at", Type: field.TypeTime, Nullable: true},
+		{Name: "refunded_at", Type: field.TypeTime, Nullable: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+	}
+	// OrdersTable holds the schema information for the "orders" table.
+	OrdersTable = &schema.Table{
+		Name:       "orders",
+		Columns:    OrdersColumns,
+		PrimaryKey: []*schema.Column{OrdersColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "order_user_id_paid_at",
+				Unique:  false,
+				Columns: []*schema.Column{OrdersColumns[4], OrdersColumns[25]},
+			},
+			{
+				Name:    "order_plan_id_paid_at",
+				Unique:  false,
+				Columns: []*schema.Column{OrdersColumns[5], OrdersColumns[25]},
+			},
+			{
+				Name:    "order_pay_status_fulfill_status_paid_at",
+				Unique:  false,
+				Columns: []*schema.Column{OrdersColumns[20], OrdersColumns[21], OrdersColumns[25]},
+			},
+		},
+	}
+	// OrderCallbacksColumns holds the columns for the "order_callbacks" table.
+	OrderCallbacksColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "order_id", Type: field.TypeInt},
+		{Name: "order_no", Type: field.TypeString, Size: 40},
+		{Name: "refund_no", Type: field.TypeString, Size: 40, Default: ""},
+		{Name: "event_type", Type: field.TypeInt, SchemaType: map[string]string{"postgres": "smallint"}},
+		{Name: "notify_url", Type: field.TypeString, Size: 500},
+		{Name: "payload", Type: field.TypeJSON, SchemaType: map[string]string{"postgres": "jsonb"}},
+		{Name: "response_data", Type: field.TypeJSON, Nullable: true, SchemaType: map[string]string{"postgres": "jsonb"}},
+		{Name: "status", Type: field.TypeInt, Default: 0, SchemaType: map[string]string{"postgres": "smallint"}},
+		{Name: "fail_count", Type: field.TypeInt, Default: 0},
+		{Name: "max_retries", Type: field.TypeInt, Default: 5},
+		{Name: "next_retry_at", Type: field.TypeTime, Nullable: true},
+		{Name: "last_http_code", Type: field.TypeInt, Default: 0},
+		{Name: "last_error", Type: field.TypeString, Size: 500, Default: ""},
+		{Name: "succeeded_at", Type: field.TypeTime, Nullable: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+	}
+	// OrderCallbacksTable holds the schema information for the "order_callbacks" table.
+	OrderCallbacksTable = &schema.Table{
+		Name:       "order_callbacks",
+		Columns:    OrderCallbacksColumns,
+		PrimaryKey: []*schema.Column{OrderCallbacksColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "ordercallback_order_no_event_type_refund_no",
+				Unique:  true,
+				Columns: []*schema.Column{OrderCallbacksColumns[2], OrderCallbacksColumns[4], OrderCallbacksColumns[3]},
+			},
+			{
+				Name:    "ordercallback_order_id",
+				Unique:  false,
+				Columns: []*schema.Column{OrderCallbacksColumns[1]},
+			},
+			{
+				Name:    "ordercallback_status_next_retry_at",
+				Unique:  false,
+				Columns: []*schema.Column{OrderCallbacksColumns[8], OrderCallbacksColumns[11]},
+			},
+			{
+				Name:    "ordercallback_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{OrderCallbacksColumns[15]},
+			},
+		},
+	}
+	// OrderExtrasColumns holds the columns for the "order_extras" table.
+	OrderExtrasColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "order_id", Type: field.TypeInt, Unique: true},
+		{Name: "order_no", Type: field.TypeString, Unique: true, Size: 40},
+		{Name: "source_id", Type: field.TypeInt, Default: 0},
+		{Name: "device_code", Type: field.TypeString, Size: 128, Default: ""},
+		{Name: "device_os", Type: field.TypeInt, Default: 0, SchemaType: map[string]string{"postgres": "smallint"}},
+		{Name: "client_ip", Type: field.TypeString, Size: 64, Default: ""},
+		{Name: "user_agent", Type: field.TypeString, Size: 255, Default: ""},
+		{Name: "pay_notify_raw", Type: field.TypeJSON, Nullable: true, SchemaType: map[string]string{"postgres": "jsonb"}},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+	}
+	// OrderExtrasTable holds the schema information for the "order_extras" table.
+	OrderExtrasTable = &schema.Table{
+		Name:       "order_extras",
+		Columns:    OrderExtrasColumns,
+		PrimaryKey: []*schema.Column{OrderExtrasColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "orderextra_source_id_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{OrderExtrasColumns[3], OrderExtrasColumns[9]},
+			},
+		},
+	}
+	// OrderRefundsColumns holds the columns for the "order_refunds" table.
+	OrderRefundsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "refund_no", Type: field.TypeString, Unique: true, Size: 40},
+		{Name: "order_id", Type: field.TypeInt},
+		{Name: "order_no", Type: field.TypeString, Size: 40},
+		{Name: "user_id", Type: field.TypeInt},
+		{Name: "pay_channel", Type: field.TypeInt, SchemaType: map[string]string{"postgres": "smallint"}},
+		{Name: "refund_cents", Type: field.TypeInt64, Default: 0},
+		{Name: "user_coupon_id", Type: field.TypeInt, Default: 0},
+		{Name: "status", Type: field.TypeInt, Default: 1, SchemaType: map[string]string{"postgres": "smallint"}},
+		{Name: "channel_refund_no", Type: field.TypeString, Size: 128, Default: ""},
+		{Name: "reason", Type: field.TypeString, Size: 255, Default: ""},
+		{Name: "operator_admin_id", Type: field.TypeInt, Default: 0},
+		{Name: "refund_notify_raw", Type: field.TypeJSON, Nullable: true, SchemaType: map[string]string{"postgres": "jsonb"}},
+		{Name: "refunded_at", Type: field.TypeTime, Nullable: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+	}
+	// OrderRefundsTable holds the schema information for the "order_refunds" table.
+	OrderRefundsTable = &schema.Table{
+		Name:       "order_refunds",
+		Columns:    OrderRefundsColumns,
+		PrimaryKey: []*schema.Column{OrderRefundsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "orderrefund_order_no",
+				Unique:  false,
+				Columns: []*schema.Column{OrderRefundsColumns[3]},
+			},
+			{
+				Name:    "orderrefund_user_id_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{OrderRefundsColumns[4], OrderRefundsColumns[14]},
+			},
+		},
+	}
 	// PlansColumns holds the columns for the "plans" table.
 	PlansColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
@@ -20,6 +304,7 @@ var (
 		{Name: "currency", Type: field.TypeString, Size: 8, Default: "CNY"},
 		{Name: "price_cents", Type: field.TypeInt64, Default: 0},
 		{Name: "original_price_cents", Type: field.TypeInt64, Default: 0},
+		{Name: "allow_custom_price", Type: field.TypeBool, Default: false},
 		{Name: "status", Type: field.TypeInt, Default: 1, SchemaType: map[string]string{"postgres": "smallint"}},
 		{Name: "sort_order", Type: field.TypeInt, Default: 100},
 		{Name: "payment_config", Type: field.TypeJSON, SchemaType: map[string]string{"postgres": "jsonb"}},
@@ -39,12 +324,12 @@ var (
 			{
 				Name:    "plan_plan_type_status_sort_order",
 				Unique:  false,
-				Columns: []*schema.Column{PlansColumns[1], PlansColumns[9], PlansColumns[10]},
+				Columns: []*schema.Column{PlansColumns[1], PlansColumns[10], PlansColumns[11]},
 			},
 			{
 				Name:    "plan_deleted_at",
 				Unique:  false,
-				Columns: []*schema.Column{PlansColumns[17]},
+				Columns: []*schema.Column{PlansColumns[18]},
 			},
 		},
 	}
@@ -164,6 +449,54 @@ var (
 			},
 		},
 	}
+	// TempOrdersColumns holds the columns for the "temp_orders" table.
+	TempOrdersColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "order_no", Type: field.TypeString, Unique: true, Size: 40},
+		{Name: "biz_order_no", Type: field.TypeString, Size: 64, Default: ""},
+		{Name: "source_client", Type: field.TypeString, Size: 64, Default: ""},
+		{Name: "user_id", Type: field.TypeInt},
+		{Name: "plan_id", Type: field.TypeInt},
+		{Name: "plan_type", Type: field.TypeInt, SchemaType: map[string]string{"postgres": "smallint"}},
+		{Name: "plan_name", Type: field.TypeString, Size: 100},
+		{Name: "plan_snapshot", Type: field.TypeJSON, SchemaType: map[string]string{"postgres": "jsonb"}},
+		{Name: "currency", Type: field.TypeString, Size: 8, Default: "CNY"},
+		{Name: "is_custom_price", Type: field.TypeBool, Default: false},
+		{Name: "plan_price_cents", Type: field.TypeInt64, Default: 0},
+		{Name: "order_amount_cents", Type: field.TypeInt64, Default: 0},
+		{Name: "discount_cents", Type: field.TypeInt64, Default: 0},
+		{Name: "payable_cents", Type: field.TypeInt64, Default: 0},
+		{Name: "user_coupon_id", Type: field.TypeInt, Default: 0},
+		{Name: "coupon_id", Type: field.TypeInt, Default: 0},
+		{Name: "notify_url", Type: field.TypeString, Size: 500, Default: ""},
+		{Name: "params", Type: field.TypeJSON, Nullable: true, SchemaType: map[string]string{"postgres": "jsonb"}},
+		{Name: "source_id", Type: field.TypeInt, Default: 0},
+		{Name: "device_code", Type: field.TypeString, Size: 128, Default: ""},
+		{Name: "device_os", Type: field.TypeInt, Default: 0, SchemaType: map[string]string{"postgres": "smallint"}},
+		{Name: "client_ip", Type: field.TypeString, Size: 64, Default: ""},
+		{Name: "user_agent", Type: field.TypeString, Size: 255, Default: ""},
+		{Name: "expire_at", Type: field.TypeTime},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+	}
+	// TempOrdersTable holds the schema information for the "temp_orders" table.
+	TempOrdersTable = &schema.Table{
+		Name:       "temp_orders",
+		Columns:    TempOrdersColumns,
+		PrimaryKey: []*schema.Column{TempOrdersColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "temporder_user_id_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{TempOrdersColumns[4], TempOrdersColumns[25]},
+			},
+			{
+				Name:    "temporder_expire_at",
+				Unique:  false,
+				Columns: []*schema.Column{TempOrdersColumns[24]},
+			},
+		},
+	}
 	// UsersColumns holds the columns for the "users" table.
 	UsersColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
@@ -197,6 +530,67 @@ var (
 				Name:    "user_created_at",
 				Unique:  false,
 				Columns: []*schema.Column{UsersColumns[13]},
+			},
+		},
+	}
+	// UserCouponsColumns holds the columns for the "user_coupons" table.
+	UserCouponsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "coupon_id", Type: field.TypeInt},
+		{Name: "user_id", Type: field.TypeInt},
+		{Name: "status", Type: field.TypeInt, Default: 0, SchemaType: map[string]string{"postgres": "smallint"}},
+		{Name: "order_no", Type: field.TypeString, Size: 40, Default: ""},
+		{Name: "expire_at", Type: field.TypeTime},
+		{Name: "claimed_at", Type: field.TypeTime},
+		{Name: "used_at", Type: field.TypeTime, Nullable: true},
+		{Name: "updated_at", Type: field.TypeTime},
+	}
+	// UserCouponsTable holds the schema information for the "user_coupons" table.
+	UserCouponsTable = &schema.Table{
+		Name:       "user_coupons",
+		Columns:    UserCouponsColumns,
+		PrimaryKey: []*schema.Column{UserCouponsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "usercoupon_user_id_status_expire_at",
+				Unique:  false,
+				Columns: []*schema.Column{UserCouponsColumns[2], UserCouponsColumns[3], UserCouponsColumns[5]},
+			},
+			{
+				Name:    "usercoupon_coupon_id_user_id",
+				Unique:  false,
+				Columns: []*schema.Column{UserCouponsColumns[1], UserCouponsColumns[2]},
+			},
+			{
+				Name:    "usercoupon_order_no",
+				Unique:  false,
+				Columns: []*schema.Column{UserCouponsColumns[4]},
+			},
+		},
+	}
+	// UserMembershipsColumns holds the columns for the "user_memberships" table.
+	UserMembershipsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "user_id", Type: field.TypeInt, Unique: true},
+		{Name: "status", Type: field.TypeInt, Default: 0, SchemaType: map[string]string{"postgres": "smallint"}},
+		{Name: "version", Type: field.TypeInt, Default: 0, SchemaType: map[string]string{"postgres": "smallint"}},
+		{Name: "level", Type: field.TypeInt, Default: 0},
+		{Name: "started_at", Type: field.TypeTime, Nullable: true},
+		{Name: "version_expire_at", Type: field.TypeTime, Nullable: true},
+		{Name: "expire_at", Type: field.TypeTime, Nullable: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+	}
+	// UserMembershipsTable holds the schema information for the "user_memberships" table.
+	UserMembershipsTable = &schema.Table{
+		Name:       "user_memberships",
+		Columns:    UserMembershipsColumns,
+		PrimaryKey: []*schema.Column{UserMembershipsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "usermembership_status_version_expire_at",
+				Unique:  false,
+				Columns: []*schema.Column{UserMembershipsColumns[2], UserMembershipsColumns[3], UserMembershipsColumns[7]},
 			},
 		},
 	}
@@ -317,13 +711,23 @@ var (
 	}
 	// Tables holds all the tables in the schema.
 	Tables = []*schema.Table{
+		CouponsTable,
+		CouponUsagesTable,
+		MembershipGrantsTable,
+		OrdersTable,
+		OrderCallbacksTable,
+		OrderExtrasTable,
+		OrderRefundsTable,
 		PlansTable,
 		ProcessedMessagesTable,
 		SettingsTable,
 		SourcesTable,
 		SourceDailyStatsTable,
 		SourceEventLogsTable,
+		TempOrdersTable,
 		UsersTable,
+		UserCouponsTable,
+		UserMembershipsTable,
 		UserOauthBindingsTable,
 		UserOperationLogsTable,
 		UserSessionsTable,

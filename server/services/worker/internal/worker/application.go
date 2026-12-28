@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"strings"
 	"sync"
 	"time"
 
@@ -42,12 +43,13 @@ type Deps struct {
 	EmailSender   email.Sender
 }
 
-// Application 承载公用队列消费者与可选 Outbox 补发/公共清理任务的统一运行与优雅退出生命周期。
+// Application 承载公用队列消费者与可选 Outbox 补发/公共清理/订单自愈巡检任务的统一运行与优雅退出生命周期。
 type Application struct {
-	consumers []*consumer.Consumer
-	relay     *relay.Relay
-	purger    *purge.Scheduler
-	logger    *slog.Logger
+	consumers  []*consumer.Consumer
+	relay      *relay.Relay
+	purger     *purge.Scheduler
+	reconciler *orderReconciler
+	logger     *slog.Logger
 }
 
 // NewApplicationFromDeps 基于 Wire 注入的依赖构建 Worker 应用实例。
@@ -67,16 +69,18 @@ func NewApplicationFromDeps(deps Deps) (*Application, error) {
 	analyticsLoc := deps.Config.Analytics.Location()
 	retryPublisher := messaging.NewPublisher(deps.MessageClient, deps.FailedStore, logger, deps.Metrics).SetPrefix(deps.Config.RabbitMQ.Prefix)
 	registry, err := buildUnifiedRegistry(unifiedRegistryInput{
-		Products:    deps.Products,
-		Manager:     deps.ProductDBs,
-		ProductCfg:  deps.Config.Data.Product,
-		Cache:       deps.RedisCache,
-		Locker:      deps.RedisLocker,
-		SMSSender:   deps.SMSSender,
-		EmailSender: deps.EmailSender,
-		Metrics:     deps.Metrics,
-		Location:    analyticsLoc,
-		Logger:      logger,
+		Products:            deps.Products,
+		Manager:             deps.ProductDBs,
+		ProductCfg:          deps.Config.Data.Product,
+		Cache:               deps.RedisCache,
+		Locker:              deps.RedisLocker,
+		Publisher:           retryPublisher,
+		SMSSender:           deps.SMSSender,
+		EmailSender:         deps.EmailSender,
+		Metrics:             deps.Metrics,
+		Location:            analyticsLoc,
+		AllowPrivateWebhook: strings.EqualFold(deps.Config.Server.Env, "dev"),
+		Logger:              logger,
 	})
 	if err != nil {
 		return nil, err
@@ -98,9 +102,11 @@ func NewApplicationFromDeps(deps Deps) (*Application, error) {
 	runAux := shouldRunAuxiliary(deps.Options)
 	var outboxRelay *relay.Relay
 	var purger *purge.Scheduler
+	var reconciler *orderReconciler
 	if runAux {
 		outboxRelay = relay.NewRelay(deps.Config.Outbox, &outboxRelayStoreAdapter{outbox: deps.Outbox}, deps.MessageClient, logger, deps.Metrics)
 		purger = buildHousekeepingScheduler(deps, analyticsLoc, logger)
+		reconciler = newOrderReconciler(deps.Products, deps.ProductDBs, retryPublisher, logger)
 	}
 	logger.Info("worker dependencies ready",
 		"queue_mode", normalizeQueueTarget(deps.Options.Queue),
@@ -108,10 +114,11 @@ func NewApplicationFromDeps(deps Deps) (*Application, error) {
 		"auxiliary_enabled", runAux,
 	)
 	return &Application{
-		consumers: consumers,
-		relay:     outboxRelay,
-		purger:    purger,
-		logger:    logger,
+		consumers:  consumers,
+		relay:      outboxRelay,
+		purger:     purger,
+		reconciler: reconciler,
+		logger:     logger,
 	}, nil
 }
 
@@ -130,16 +137,18 @@ func inspectMigratedProducts(productProvider *defaultdata.ProductProvider, cfg c
 
 // unifiedRegistryInput 封装公用事件注册表构建所需依赖，保持函数参数简洁。
 type unifiedRegistryInput struct {
-	Products    *defaultdata.ProductProvider
-	Manager     *productdata.ProductDBManager
-	ProductCfg  conf.ProductData
-	Cache       *redisx.Cache
-	Locker      *redisx.Locker
-	SMSSender   sms.Sender
-	EmailSender email.Sender
-	Metrics     *observability.Metrics
-	Location    *time.Location
-	Logger      *slog.Logger
+	Products            *defaultdata.ProductProvider
+	Manager             *productdata.ProductDBManager
+	ProductCfg          conf.ProductData
+	Cache               *redisx.Cache
+	Locker              *redisx.Locker
+	Publisher           *messaging.Publisher
+	SMSSender           sms.Sender
+	EmailSender         email.Sender
+	Metrics             *observability.Metrics
+	Location            *time.Location
+	AllowPrivateWebhook bool
+	Logger              *slog.Logger
 }
 
 // buildUnifiedRegistry 将平台、产品、独立短信域与独立邮件域全部事件处理器注册到单一公用注册表中。
@@ -161,7 +170,27 @@ func buildUnifiedRegistry(input unifiedRegistryInput) (*consumer.Registry, error
 	)
 	smsHandler := handlers.NewSmsSendHandler(input.SMSSender, input.Metrics, input.Logger)
 	emailHandler := handlers.NewEmailSendHandler(input.EmailSender, input.Metrics, input.Logger)
-	return consumer.NewRegistry(platformHandler, userHandler, sourceEventHandler, smsHandler, emailHandler)
+	orderStore := &productOrderEventStoreAdapter{
+		products:            input.Products,
+		manager:             input.Manager,
+		cache:               input.Cache,
+		location:            input.Location,
+		allowPrivateWebhook: input.AllowPrivateWebhook,
+		logger:              input.Logger,
+	}
+	orderPaidHandler := handlers.NewOrderPaidHandler(orderStore, input.Publisher, input.Logger)
+	orderRefundedHandler := handlers.NewOrderRefundedHandler(orderStore, input.Publisher, input.Logger)
+	orderCallbackHandler := handlers.NewOrderCallbackHandler(orderStore, input.Publisher, input.Logger)
+	return consumer.NewRegistry(
+		platformHandler,
+		userHandler,
+		sourceEventHandler,
+		smsHandler,
+		emailHandler,
+		orderPaidHandler,
+		orderRefundedHandler,
+		orderCallbackHandler,
+	)
 }
 
 // queueConsumerBuildInput 封装公用消费处理器批量构建所需依赖，避免超长参数列表。
@@ -245,6 +274,14 @@ func buildHousekeepingScheduler(deps Deps, location *time.Location, logger *slog
 			logger,
 		))
 	}
+	if hk.Tasks.TempOrders.IsEnabled() {
+		scheduler.AddTask(newTempOrdersPurgeTask(
+			deps.Products,
+			deps.ProductDBs,
+			hk.BatchSize,
+			logger,
+		))
+	}
 	return scheduler
 }
 
@@ -253,7 +290,7 @@ func (application *Application) Run(ctx context.Context) error {
 	runCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 
-	errCh := make(chan error, len(application.consumers)+2)
+	errCh := make(chan error, len(application.consumers)+3)
 	var wg sync.WaitGroup
 
 	for _, c := range application.consumers {
@@ -282,6 +319,16 @@ func (application *Application) Run(ctx context.Context) error {
 		go func() {
 			defer wg.Done()
 			if err := application.purger.Run(runCtx); err != nil && runCtx.Err() == nil {
+				errCh <- err
+				cancel()
+			}
+		}()
+	}
+	if application.reconciler != nil {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if err := application.reconciler.Run(runCtx); err != nil && runCtx.Err() == nil {
 				errCh <- err
 				cancel()
 			}

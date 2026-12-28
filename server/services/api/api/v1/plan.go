@@ -18,6 +18,7 @@ type clientPlanPaymentConfigResponse struct {
 }
 
 type clientMembershipPlanInfoResponse struct {
+	Version       int    `json:"version"`
 	Level         int    `json:"level"`
 	DurationUnit  string `json:"durationUnit"`
 	DurationValue int    `json:"durationValue"`
@@ -138,6 +139,7 @@ func toClientPlanResponse(item model.ClientPlan) clientPlanResponse {
 	}
 	if item.MembershipInfo != nil {
 		resp.MembershipInfo = &clientMembershipPlanInfoResponse{
+			Version:       item.MembershipInfo.Version,
 			Level:         item.MembershipInfo.Level,
 			DurationUnit:  item.MembershipInfo.DurationUnit,
 			DurationValue: item.MembershipInfo.DurationValue,

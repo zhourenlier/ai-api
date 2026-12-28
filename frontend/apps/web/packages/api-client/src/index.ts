@@ -35,6 +35,9 @@ export type { UserModule } from './modules/user';
 export type { StorageModule } from './modules/storage';
 export type { EventModule } from './modules/event';
 export type { PlanModule } from './modules/plan';
+export type { CouponModule } from './modules/coupon';
+export type { MembershipModule } from './modules/membership';
+export type { OrderModule } from './modules/order';
 export type { SystemModule } from './modules/system';
 export {
   USER_STATUS,
@@ -102,6 +105,20 @@ export type {
   PointsPlanInfo,
   ClientPlan,
   ClientPlanListData,
+  ClientCoupon,
+  ClientCouponListData,
+  ClientUserCoupon,
+  ClientUserCouponPage,
+  ClientMembershipSummary,
+  ClientMembershipGrant,
+  ClientMembershipGrantPage,
+  ClientOrderPreview,
+  ClientOrderView,
+  ClientOrderPage,
+  PageQuery,
+  ListMyCouponsQuery,
+  ClientOrderPreviewInput,
+  ClientOrderCreateInput,
   MaintenanceBannerInfo,
   MaintenanceBannerContext,
   ResponseMeta,

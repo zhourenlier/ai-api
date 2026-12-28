@@ -4,8 +4,11 @@
 import { createTransport } from './core/transport';
 import { createAuthModule, type AuthModule } from './modules/auth';
 import { createCaptchaModule, type CaptchaModule } from './modules/captcha';
+import { createCouponModule, type CouponModule } from './modules/coupon';
 import { createEventModule, type EventModule } from './modules/event';
+import { createMembershipModule, type MembershipModule } from './modules/membership';
 import { createOAuthModule, type OAuthModule } from './modules/oauth';
+import { createOrderModule, type OrderModule } from './modules/order';
 import { createPlanModule, type PlanModule } from './modules/plan';
 import { createStorageModule, type StorageModule } from './modules/storage';
 import { createSystemModule, type SystemModule } from './modules/system';
@@ -24,6 +27,9 @@ export interface WebSdk {
   readonly storage: StorageModule;
   readonly event: EventModule;
   readonly plan: PlanModule;
+  readonly coupon: CouponModule;
+  readonly membership: MembershipModule;
+  readonly order: OrderModule;
   readonly system: SystemModule;
   readonly session: SessionManager;
   readonly device: DeviceProvider;
@@ -65,6 +71,9 @@ export function createWebSdk(options: CreateWebSdkOptions): WebSdk {
   const storage = createStorageModule(request);
   const event = createEventModule(request);
   const plan = createPlanModule(request);
+  const coupon = createCouponModule(request);
+  const membership = createMembershipModule(request);
+  const order = createOrderModule(request);
   const system = createSystemModule(request);
   const ready = session.hydrate(getProductKey()).then(() => undefined);
 
@@ -76,6 +85,9 @@ export function createWebSdk(options: CreateWebSdkOptions): WebSdk {
     storage,
     event,
     plan,
+    coupon,
+    membership,
+    order,
     system,
     session,
     device: platform.device,

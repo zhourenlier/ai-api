@@ -13,6 +13,7 @@ export interface PlanBaseFormState {
   currency: string;
   priceYuan: number;
   originalPriceYuan: number;
+  allowCustomPrice: boolean;
   status: PlanStatus;
   sortOrder: number;
   remark: string;
@@ -22,6 +23,33 @@ export interface PlanBaseFormState {
   androidProductId: string;
   autoRenew: boolean;
   paramsJson: string;
+}
+
+/** 会员版本数字枚举下拉选项（1:标准, 2:高级, 3:超级, 4:旗舰）。 */
+export const MEMBERSHIP_VERSION_OPTIONS: ReadonlyArray<{
+  label: string;
+  value: 1 | 2 | 3 | 4;
+}> = [
+  { label: '标准（1）', value: 1 },
+  { label: '高级（2）', value: 2 },
+  { label: '超级（3）', value: 3 },
+  { label: '旗舰（4）', value: 4 },
+];
+
+/** 将会员版本数字（1~4）格式化为中文展示名称。 */
+export function formatMembershipVersion(version?: number): string {
+  switch (version) {
+    case 1:
+      return '标准版';
+    case 2:
+      return '高级版';
+    case 3:
+      return '超级版';
+    case 4:
+      return '旗舰版';
+    default:
+      return '标准版';
+  }
 }
 
 /** 会员套餐授权时长单位下拉选项。 */
@@ -45,6 +73,7 @@ export function createDefaultPlanBaseForm(): PlanBaseFormState {
     currency: 'CNY',
     priceYuan: 0,
     originalPriceYuan: 0,
+    allowCustomPrice: false,
     status: PLAN_STATUS.ENABLED,
     sortOrder: 100,
     remark: '',

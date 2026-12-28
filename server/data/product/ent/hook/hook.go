@@ -9,6 +9,90 @@ import (
 	"project.com/data/product/ent"
 )
 
+// The CouponFunc type is an adapter to allow the use of ordinary
+// function as Coupon mutator.
+type CouponFunc func(context.Context, *ent.CouponMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f CouponFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.CouponMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.CouponMutation", m)
+}
+
+// The CouponUsageFunc type is an adapter to allow the use of ordinary
+// function as CouponUsage mutator.
+type CouponUsageFunc func(context.Context, *ent.CouponUsageMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f CouponUsageFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.CouponUsageMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.CouponUsageMutation", m)
+}
+
+// The MembershipGrantFunc type is an adapter to allow the use of ordinary
+// function as MembershipGrant mutator.
+type MembershipGrantFunc func(context.Context, *ent.MembershipGrantMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f MembershipGrantFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.MembershipGrantMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.MembershipGrantMutation", m)
+}
+
+// The OrderFunc type is an adapter to allow the use of ordinary
+// function as Order mutator.
+type OrderFunc func(context.Context, *ent.OrderMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f OrderFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.OrderMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.OrderMutation", m)
+}
+
+// The OrderCallbackFunc type is an adapter to allow the use of ordinary
+// function as OrderCallback mutator.
+type OrderCallbackFunc func(context.Context, *ent.OrderCallbackMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f OrderCallbackFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.OrderCallbackMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.OrderCallbackMutation", m)
+}
+
+// The OrderExtraFunc type is an adapter to allow the use of ordinary
+// function as OrderExtra mutator.
+type OrderExtraFunc func(context.Context, *ent.OrderExtraMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f OrderExtraFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.OrderExtraMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.OrderExtraMutation", m)
+}
+
+// The OrderRefundFunc type is an adapter to allow the use of ordinary
+// function as OrderRefund mutator.
+type OrderRefundFunc func(context.Context, *ent.OrderRefundMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f OrderRefundFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.OrderRefundMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.OrderRefundMutation", m)
+}
+
 // The PlanFunc type is an adapter to allow the use of ordinary
 // function as Plan mutator.
 type PlanFunc func(context.Context, *ent.PlanMutation) (ent.Value, error)
@@ -81,6 +165,18 @@ func (f SourceEventLogFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Val
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.SourceEventLogMutation", m)
 }
 
+// The TempOrderFunc type is an adapter to allow the use of ordinary
+// function as TempOrder mutator.
+type TempOrderFunc func(context.Context, *ent.TempOrderMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f TempOrderFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.TempOrderMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.TempOrderMutation", m)
+}
+
 // The UserFunc type is an adapter to allow the use of ordinary
 // function as User mutator.
 type UserFunc func(context.Context, *ent.UserMutation) (ent.Value, error)
@@ -91,6 +187,30 @@ func (f UserFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error)
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.UserMutation", m)
+}
+
+// The UserCouponFunc type is an adapter to allow the use of ordinary
+// function as UserCoupon mutator.
+type UserCouponFunc func(context.Context, *ent.UserCouponMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f UserCouponFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.UserCouponMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.UserCouponMutation", m)
+}
+
+// The UserMembershipFunc type is an adapter to allow the use of ordinary
+// function as UserMembership mutator.
+type UserMembershipFunc func(context.Context, *ent.UserMembershipMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f UserMembershipFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.UserMembershipMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.UserMembershipMutation", m)
 }
 
 // The UserOAuthBindingFunc type is an adapter to allow the use of ordinary

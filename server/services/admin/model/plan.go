@@ -17,6 +17,7 @@ type Plan struct {
 	Currency           string
 	PriceCents         int64
 	OriginalPriceCents int64
+	AllowCustomPrice   bool
 	Status             int
 	SortOrder          int
 	PaymentConfig      sharedmodel.PlanPaymentConfig
@@ -47,6 +48,7 @@ type PlanCreateInput struct {
 	Currency           string
 	PriceCents         int64
 	OriginalPriceCents int64
+	AllowCustomPrice   bool
 	Status             *int
 	SortOrder          *int
 	PaymentConfig      sharedmodel.PlanPaymentConfig
@@ -65,6 +67,7 @@ type PlanUpdateInput struct {
 	Currency           *string
 	PriceCents         *int64
 	OriginalPriceCents *int64
+	AllowCustomPrice   *bool
 	Status             *int
 	SortOrder          *int
 	PaymentConfig      *sharedmodel.PlanPaymentConfig
@@ -85,6 +88,7 @@ type PlanPersistCreateInput struct {
 	Currency           string
 	PriceCents         int64
 	OriginalPriceCents int64
+	AllowCustomPrice   bool
 	Status             int
 	SortOrder          int
 	PaymentConfig      sharedmodel.PlanPaymentConfig
@@ -102,6 +106,7 @@ type PlanPersistUpdateInput struct {
 	Currency           string
 	PriceCents         int64
 	OriginalPriceCents int64
+	AllowCustomPrice   bool
 	Status             int
 	SortOrder          int
 	PaymentConfig      sharedmodel.PlanPaymentConfig

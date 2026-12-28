@@ -162,6 +162,20 @@ func (_u *PlanUpdate) AddOriginalPriceCents(v int64) *PlanUpdate {
 	return _u
 }
 
+// SetAllowCustomPrice sets the "allow_custom_price" field.
+func (_u *PlanUpdate) SetAllowCustomPrice(v bool) *PlanUpdate {
+	_u.mutation.SetAllowCustomPrice(v)
+	return _u
+}
+
+// SetNillableAllowCustomPrice sets the "allow_custom_price" field if the given value is not nil.
+func (_u *PlanUpdate) SetNillableAllowCustomPrice(v *bool) *PlanUpdate {
+	if v != nil {
+		_u.SetAllowCustomPrice(*v)
+	}
+	return _u
+}
+
 // SetStatus sets the "status" field.
 func (_u *PlanUpdate) SetStatus(v int) *PlanUpdate {
 	_u.mutation.ResetStatus()
@@ -397,6 +411,9 @@ func (_u *PlanUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if value, ok := _u.mutation.AddedOriginalPriceCents(); ok {
 		_spec.AddField(plan.FieldOriginalPriceCents, field.TypeInt64, value)
 	}
+	if value, ok := _u.mutation.AllowCustomPrice(); ok {
+		_spec.SetField(plan.FieldAllowCustomPrice, field.TypeBool, value)
+	}
 	if value, ok := _u.mutation.Status(); ok {
 		_spec.SetField(plan.FieldStatus, field.TypeInt, value)
 	}
@@ -583,6 +600,20 @@ func (_u *PlanUpdateOne) SetNillableOriginalPriceCents(v *int64) *PlanUpdateOne 
 // AddOriginalPriceCents adds value to the "original_price_cents" field.
 func (_u *PlanUpdateOne) AddOriginalPriceCents(v int64) *PlanUpdateOne {
 	_u.mutation.AddOriginalPriceCents(v)
+	return _u
+}
+
+// SetAllowCustomPrice sets the "allow_custom_price" field.
+func (_u *PlanUpdateOne) SetAllowCustomPrice(v bool) *PlanUpdateOne {
+	_u.mutation.SetAllowCustomPrice(v)
+	return _u
+}
+
+// SetNillableAllowCustomPrice sets the "allow_custom_price" field if the given value is not nil.
+func (_u *PlanUpdateOne) SetNillableAllowCustomPrice(v *bool) *PlanUpdateOne {
+	if v != nil {
+		_u.SetAllowCustomPrice(*v)
+	}
 	return _u
 }
 
@@ -850,6 +881,9 @@ func (_u *PlanUpdateOne) sqlSave(ctx context.Context) (_node *Plan, err error) {
 	}
 	if value, ok := _u.mutation.AddedOriginalPriceCents(); ok {
 		_spec.AddField(plan.FieldOriginalPriceCents, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AllowCustomPrice(); ok {
+		_spec.SetField(plan.FieldAllowCustomPrice, field.TypeBool, value)
 	}
 	if value, ok := _u.mutation.Status(); ok {
 		_spec.SetField(plan.FieldStatus, field.TypeInt, value)

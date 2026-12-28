@@ -9,8 +9,10 @@ import {
 import PlanBaseFields from './PlanBaseFields.vue';
 import PlanPaymentFields from './PlanPaymentFields.vue';
 import {
+  MEMBERSHIP_VERSION_OPTIONS,
   PLAN_DURATION_UNIT_OPTIONS,
   formatMembershipDuration,
+  formatMembershipVersion,
   formatPriceCents,
 } from './plan-form';
 import { useMembershipPlansPage } from './useMembershipPlansPage';
@@ -131,7 +133,7 @@ const {
       <el-table-column label="会员权益" min-width="180">
         <template #default="{ row }">
           <div>
-            VIP{{ row.planInfo.level ?? 1 }} ·
+            {{ formatMembershipVersion(row.planInfo.version) }} ·
             {{ formatMembershipDuration(row.planInfo.durationUnit, row.planInfo.durationValue) }}
           </div>
           <div class="plan-meta">
@@ -228,8 +230,15 @@ const {
 
         <el-row :gutter="16">
           <el-col :span="8">
-            <el-form-item label="会员等级">
-              <el-input-number v-model="infoForm.level" :min="1" :max="99" style="width: 100%" />
+            <el-form-item label="会员版本" required>
+              <el-select v-model="infoForm.version" style="width: 100%">
+                <el-option
+                  v-for="opt in MEMBERSHIP_VERSION_OPTIONS"
+                  :key="opt.value"
+                  :label="opt.label"
+                  :value="opt.value"
+                />
+              </el-select>
             </el-form-item>
           </el-col>
           <el-col :span="8">

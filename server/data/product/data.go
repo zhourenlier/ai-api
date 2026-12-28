@@ -5,7 +5,10 @@ import (
 	"context"
 	stdsql "database/sql"
 
+	"project.com/data/product/coupon"
 	"project.com/data/product/ent"
+	"project.com/data/product/membership"
+	"project.com/data/product/order"
 	sharedmodel "project.com/model"
 )
 
@@ -82,6 +85,56 @@ func (d *ProductData) SourceDailyStats() *SourceDailyStatProvider {
 // Plans 返回当前产品子库 plans 多类型套餐表级 Provider。
 func (d *ProductData) Plans() *PlanProvider {
 	return &PlanProvider{client: d.client}
+}
+
+// Coupons 返回当前产品子库 coupons 优惠券模板表级 Provider。
+func (d *ProductData) Coupons() *coupon.CouponProvider {
+	return coupon.NewCouponProvider(d.client, d.sqlDB)
+}
+
+// UserCoupons 返回当前产品子库 user_coupons 我的优惠券表级 Provider。
+func (d *ProductData) UserCoupons() *coupon.UserCouponProvider {
+	return coupon.NewUserCouponProvider(d.client)
+}
+
+// CouponUsages 返回当前产品子库 coupon_usages 优惠券使用记录表级 Provider。
+func (d *ProductData) CouponUsages() *coupon.CouponUsageProvider {
+	return coupon.NewCouponUsageProvider(d.client)
+}
+
+// UserMemberships 返回当前产品子库 user_memberships 用户会员实时状态表级 Provider。
+func (d *ProductData) UserMemberships() *membership.UserMembershipProvider {
+	return membership.NewUserMembershipProvider(d.client)
+}
+
+// MembershipGrants 返回当前产品子库 membership_grants 会员版本授权账本表级 Provider。
+func (d *ProductData) MembershipGrants() *membership.MembershipGrantProvider {
+	return membership.NewMembershipGrantProvider(d.client)
+}
+
+// TempOrders 返回当前产品子库 temp_orders 未支付临时订单表级 Provider。
+func (d *ProductData) TempOrders() *order.TempOrderProvider {
+	return order.NewTempOrderProvider(d.client, d.sqlDB)
+}
+
+// Orders 返回当前产品子库 orders 已支付正式订单表级 Provider。
+func (d *ProductData) Orders() *order.OrderProvider {
+	return order.NewOrderProvider(d.client)
+}
+
+// OrderExtras 返回当前产品子库 order_extras 正式订单归因与原始报文表级 Provider。
+func (d *ProductData) OrderExtras() *order.OrderExtraProvider {
+	return order.NewOrderExtraProvider(d.client)
+}
+
+// OrderRefunds 返回当前产品子库 order_refunds 订单退款记录表级 Provider。
+func (d *ProductData) OrderRefunds() *order.OrderRefundProvider {
+	return order.NewOrderRefundProvider(d.client)
+}
+
+// OrderCallbacks 返回当前产品子库 order_callbacks 订单异步回调通知表级 Provider。
+func (d *ProductData) OrderCallbacks() *order.OrderCallbackProvider {
+	return order.NewOrderCallbackProvider(d.client)
 }
 
 // WithTx 在当前产品子库的单一事务内执行多步读写操作，回调失败自动回滚。

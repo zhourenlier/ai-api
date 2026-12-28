@@ -35,6 +35,8 @@ type Plan struct {
 	PriceCents int64 `json:"price_cents,omitempty"`
 	// OriginalPriceCents holds the value of the "original_price_cents" field.
 	OriginalPriceCents int64 `json:"original_price_cents,omitempty"`
+	// AllowCustomPrice holds the value of the "allow_custom_price" field.
+	AllowCustomPrice bool `json:"allow_custom_price,omitempty"`
 	// Status holds the value of the "status" field.
 	Status int `json:"status,omitempty"`
 	// SortOrder holds the value of the "sort_order" field.
@@ -63,6 +65,8 @@ func (*Plan) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case plan.FieldPaymentConfig, plan.FieldPlanInfo, plan.FieldParams:
 			values[i] = new([]byte)
+		case plan.FieldAllowCustomPrice:
+			values[i] = new(sql.NullBool)
 		case plan.FieldID, plan.FieldPlanType, plan.FieldPriceCents, plan.FieldOriginalPriceCents, plan.FieldStatus, plan.FieldSortOrder:
 			values[i] = new(sql.NullInt64)
 		case plan.FieldCode, plan.FieldName, plan.FieldSubtitle, plan.FieldBadge, plan.FieldCurrency, plan.FieldRemark:
@@ -137,6 +141,12 @@ func (_m *Plan) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field original_price_cents", values[i])
 			} else if value.Valid {
 				_m.OriginalPriceCents = value.Int64
+			}
+		case plan.FieldAllowCustomPrice:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field allow_custom_price", values[i])
+			} else if value.Valid {
+				_m.AllowCustomPrice = value.Bool
 			}
 		case plan.FieldStatus:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
@@ -258,6 +268,9 @@ func (_m *Plan) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("original_price_cents=")
 	builder.WriteString(fmt.Sprintf("%v", _m.OriginalPriceCents))
+	builder.WriteString(", ")
+	builder.WriteString("allow_custom_price=")
+	builder.WriteString(fmt.Sprintf("%v", _m.AllowCustomPrice))
 	builder.WriteString(", ")
 	builder.WriteString("status=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Status))

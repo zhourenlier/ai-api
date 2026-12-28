@@ -20,10 +20,12 @@ import (
 	"project.com/pkg/messaging"
 	"project.com/pkg/oauthx"
 	"project.com/pkg/observability"
+	"project.com/pkg/paygateway"
 	"project.com/pkg/redisx"
 	"project.com/pkg/storage"
 	v1 "project.com/services/api/api/v1"
 	"project.com/services/api/internal/biz"
+	commercebiz "project.com/services/api/internal/biz/commerce"
 	"project.com/services/api/internal/repository"
 	appserver "project.com/services/api/internal/server"
 	"project.com/services/common"
@@ -41,6 +43,7 @@ func wireApp() (*app.HTTPApplication, func(), error) {
 		observability.NewMetrics,
 		redisx.ProviderSet,
 		oauthx.ProviderSet,
+		paygateway.DefaultRegistry,
 		storage.ProviderSet,
 		captcha.ProviderSet,
 		auth.New,
@@ -54,6 +57,7 @@ func wireApp() (*app.HTTPApplication, func(), error) {
 		common.NewDeviceResolverMiddleware,
 		common.ProviderSet,
 		biz.ProviderSet,
+		commercebiz.ProviderSet,
 		v1.ProviderSet,
 		wire.Bind(new(common.ProductLookup), new(*httpbridge.MasterLookupAdapter)),
 		wire.Bind(new(common.MaintenanceLookup), new(*httpbridge.MasterLookupAdapter)),
@@ -67,6 +71,7 @@ func wireApp() (*app.HTTPApplication, func(), error) {
 		wire.Bind(new(biz.SlideCaptchaStore), new(*redisx.CaptchaStore)),
 		wire.Bind(new(biz.OAuthStateStore), new(*redisx.OAuthStore)),
 		wire.Bind(new(biz.SourceEventPublisher), new(*messaging.Publisher)),
+		wire.Bind(new(commercebiz.OrderEventPublisher), new(*messaging.Publisher)),
 		wire.Bind(new(v1.AuthConfigService), new(*biz.AuthConfigUsecase)),
 		wire.Bind(new(v1.CaptchaService), new(*biz.CaptchaUsecase)),
 		wire.Bind(new(v1.SmsService), new(*biz.SmsUsecase)),
@@ -76,6 +81,9 @@ func wireApp() (*app.HTTPApplication, func(), error) {
 		wire.Bind(new(v1.EventService), new(*biz.EventUsecase)),
 		wire.Bind(new(v1.StorageService), new(*biz.StorageUsecase)),
 		wire.Bind(new(v1.PlanService), new(*biz.PlanUsecase)),
+		wire.Bind(new(v1.CouponService), new(*commercebiz.CouponUsecase)),
+		wire.Bind(new(v1.MembershipService), new(*commercebiz.MembershipUsecase)),
+		wire.Bind(new(v1.OrderService), new(*commercebiz.OrderUsecase)),
 		appserver.ProviderSet,
 		app.NewHTTPApplication,
 	))

@@ -3,6 +3,7 @@ package v1
 
 import (
 	"github.com/google/wire"
+	"project.com/services/admin/api/v1/commerce"
 	"project.com/services/admin/model"
 )
 
@@ -21,6 +22,9 @@ type Servers struct {
 	Crypto            *CryptoServer
 	OAuthApp          *OAuthAppServer
 	Plan              *PlanServer
+	Coupon            *commerce.CouponServer
+	Membership        *commerce.MembershipServer
+	Order             *commerce.OrderServer
 }
 
 // ProviderSet 聚合管理端全部 HTTP Handler 构造器供 Wire 注入使用。
@@ -38,6 +42,7 @@ var ProviderSet = wire.NewSet(
 	NewCryptoServer,
 	NewOAuthAppServer,
 	NewPlanServer,
+	commerce.ProviderSet,
 	wire.Struct(new(Servers), "*"),
 )
 

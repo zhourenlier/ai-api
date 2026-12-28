@@ -106,6 +106,8 @@ worker:
       user_sessions:
         enabled: true
         retention_days: 180
+      temp_orders:
+        enabled: true
 analytics:
   timezone: Asia/Shanghai
   event_delays:
