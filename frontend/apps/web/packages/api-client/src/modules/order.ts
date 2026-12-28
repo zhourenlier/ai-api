@@ -8,6 +8,10 @@ import type {
   ClientOrderPreview,
   ClientOrderPreviewInput,
   ClientOrderView,
+  OrderCheckoutSummary,
+  OrderPayInitiateInput,
+  OrderPayInitiateResult,
+  OrderPaySyncInput,
   PageQuery,
   RequestOptions,
 } from '../types';
@@ -16,6 +20,16 @@ export interface OrderModule {
   preview(input: ClientOrderPreviewInput, options?: RequestOptions): Promise<ClientOrderPreview>;
   create(input: ClientOrderCreateInput, options?: RequestOptions): Promise<ClientOrderView>;
   payByCoupon(orderNo: string, options?: RequestOptions): Promise<ClientOrderView>;
+  getCheckoutSummary(
+    orderNo: string,
+    payToken?: string,
+    options?: RequestOptions,
+  ): Promise<OrderCheckoutSummary>;
+  initiatePay(
+    input: OrderPayInitiateInput,
+    options?: RequestOptions,
+  ): Promise<OrderPayInitiateResult>;
+  syncPay(input: OrderPaySyncInput, options?: RequestOptions): Promise<ClientOrderView>;
   listMine(query?: PageQuery, options?: RequestOptions): Promise<ClientOrderPage>;
   getDetail(orderNo: string, options?: RequestOptions): Promise<ClientOrderView>;
 }
@@ -44,6 +58,29 @@ export function createOrderModule(
         ...options,
         method: 'POST',
         body: { orderNo },
+        productScoped: true,
+      }),
+    getCheckoutSummary: (orderNo, payToken, options = {}) => {
+      const params = new URLSearchParams({ orderNo });
+      if (payToken) params.set('payToken', payToken);
+      return request<OrderCheckoutSummary>(`/api/v1/orders/checkout?${params.toString()}`, {
+        ...options,
+        method: 'GET',
+        productScoped: true,
+      });
+    },
+    initiatePay: (input, options = {}) =>
+      request<OrderPayInitiateResult>('/api/v1/orders/pay/initiate', {
+        ...options,
+        method: 'POST',
+        body: input,
+        productScoped: true,
+      }),
+    syncPay: (input, options = {}) =>
+      request<ClientOrderView>('/api/v1/orders/pay/sync', {
+        ...options,
+        method: 'POST',
+        body: input,
         productScoped: true,
       }),
     listMine: (query = {}, options = {}) => {

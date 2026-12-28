@@ -2,6 +2,20 @@
 
 本文件是项目唯一的核心业务更新日志。新增条目必须按日期倒序放在最前方，并使用规定标题和完整字段。
 
+## [2026-12-28] 支付与公共网关 — common 架构治理、轻量公共收银台与支付宝全链路接入
+
+- 需求/业务域编号：PAYMENT-ALIPAY-COMMON-001（详见 `docs/features/alipay-payment.md`）。
+- 变更范围：
+  1. 后端 `common` 架构治理：将原 `server/services/common` 中的共享 HTTP 中间件与 `batch/` 整体下沉至 `server/pkg/httpmw/`；按 `services/api` 标准单向分层重建独立第 4 常驻服务 `server/services/common`（默认 `:8002`，Wire 组合根），同步升级 `check-import-boundaries.go`、`check-provider-boundaries.mjs`、`check-wire.mjs` 与 `Taskfile.yml`。
+  2. 双库模型与三级支付配置化：主库新增 `payment_accounts`（Atlas 迁移 `20261228000001_add_payment_accounts.sql`，兼容支付宝普通公钥/证书双模式及微信一商户多 AppID），AES-256-GCM 加密存储私钥与证书并级联失效 Redis 缓存；产品子库 `settings` 新增 `payment_channels`，`temp_orders`/`orders`/`order_refunds` 迁移新增 `pay_account_id`（`temp_orders` 同步记录 `last_pay_channel`/`last_trade_type`，`ProductSchemaVersion = "20261228000001"`）。
+  3. 统一支付网关与支付宝驱动：扩展 `pkg/paygateway.Gateway` 补齐 `QueryPay`/`ClosePay`/`QueryRefund`，新增 `pkg/paygateway/crypto.go`（AES-GCM 凭证加解密与免登 HMAC `PayToken`）与 `pkg/paygateway/alipay/`（`smartwalle/alipay/v3` 驱动，支持 `page`/`wap`/`app`/`qr` 4 端、`expire_at - 5m` 安全拉起窗、RSA2 验签、主动查单与退款）。
+  4. 四服务业务闭环与轻量支付页：`services/api` 创单自动签发 `payToken` 与 `checkoutUrl`，新增 `GET /api/v1/orders/checkout`、统一 `POST /api/v1/orders/pay/initiate`（含 `OrderPayLock`、切渠道关旧单、`oauthCode` 预留）与 `POST /api/v1/orders/pay/sync`；`services/common` 通过 Go `embed.FS` 直出轻量收银台 `GET /pay/:product_key/:order_no`（固定 `referrer=origin`、微信 WebView 引导、可见态阶梯轮询）并承接 `POST /webhooks/:provider/notify(/:account_code)` 及 `refund-notify`（含跨渠道重复付款告警与自动原路退回）；`services/admin` 新增全局支付账号池 CRUD、产品支付渠道配置与支付宝原路退款；`services/worker` 扩展 `orderReconciler` 定时对账自愈三方退款中订单。
+  5. OpenAPI 与双端前端：更新 `openapi.yaml` 并重新生成双端 `generated.ts`；Admin 新增 `/payment-accounts` 支付账号与产品渠道管理页、套餐表单支付宝账号下拉选择器及临时单「同步支付状态」补偿入口（`POST /admin/v1/temp-orders/:id/sync-pay`）；Web SDK 与 `/commerce` 沙盒补齐收银台一键跳转入口。
+  6. 资金安全与生产可用性加固：Admin 退款升级为两阶段状态机（先置 `2=退款中`，三方明确失败时原子回滚至 `1=已支付` 并标退款单 `3=失败` 支持重试，异步/对账确认后统一推进至 `3=已退款`）；`pkg/httpmw` 自动将 `url_vars.{common_url,web_url}` Origin 合入 CORS 白名单并允许 3 个免登收银台接口直通 `crypto.mode=required`；对 `returnUrl` 做 `http(s)://` 双重白名单防 XSS（二维码渲染职责完全归属子系统前端，公共收银台不暴露后端二维码接口）；`api` 与 `common` 补齐 `payment_accounts`/`payment_channels` 5 分钟 Redis 读穿缓存，支付宝 SDK 强制配置 8 秒 HTTP 与 RPC 超时。
+- API/数据/权限/消息影响：新增 4 个平台权限 `system.payment-account.{read,create,update,delete}`，新增主库 `payment_accounts` 表与产品子库订单表 `pay_account_id` 列，新增 10 个 OpenAPI 接口与 `common` 服务 Webhook/支付页路由。
+- 验证：执行双库 Atlas 迁移哈希与校验、4 服务 Wire 生成、全套后端静态/边界/注释/代码规模/契约/文档门禁、`-race` 单元测试（含本地 RSA2 支付宝验签单测）、双端前端格式化/Lint/TypeScript/单测/生产构建，以及本地四服务真实联调测试（当前环境未安装全局 `task` CLI，已逐项等效执行全部底层命令）。
+- 流程日志与性能影响：回调路由携带 `:account_code` 实现 O(1) 定位账号密钥；支付宝 SDK 客户端按凭证指纹内存缓存避免重复解析私钥；收银台采用可见态阶梯轮询避免闲置标签页消耗查单配额。
+
 ## [2026-12-28] 订单、优惠券与会员支付 — 垂直子包拆分、统一支付策略层、Worker 自愈巡检与高频缓存优化
 
 - 需求/业务域编号：ORDER-COUPON-MEMBERSHIP-003（架构演进与规范收尾）。

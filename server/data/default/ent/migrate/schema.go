@@ -306,6 +306,45 @@ var (
 			},
 		},
 	}
+	// PaymentAccountsColumns holds the columns for the "payment_accounts" table.
+	PaymentAccountsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "provider", Type: field.TypeInt, SchemaType: map[string]string{"postgres": "smallint"}},
+		{Name: "code", Type: field.TypeString, Unique: true, Size: 64},
+		{Name: "name", Type: field.TypeString, Size: 100},
+		{Name: "mch_id", Type: field.TypeString, Size: 64, Default: ""},
+		{Name: "app_id", Type: field.TypeString, Size: 64, Default: ""},
+		{Name: "sign_mode", Type: field.TypeInt, Default: 1, SchemaType: map[string]string{"postgres": "smallint"}},
+		{Name: "is_sandbox", Type: field.TypeBool, Default: false},
+		{Name: "config", Type: field.TypeJSON, SchemaType: map[string]string{"postgres": "jsonb"}},
+		{Name: "status", Type: field.TypeInt, Default: 1, SchemaType: map[string]string{"postgres": "smallint"}},
+		{Name: "remark", Type: field.TypeString, Size: 255, Default: ""},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+	}
+	// PaymentAccountsTable holds the schema information for the "payment_accounts" table.
+	PaymentAccountsTable = &schema.Table{
+		Name:       "payment_accounts",
+		Columns:    PaymentAccountsColumns,
+		PrimaryKey: []*schema.Column{PaymentAccountsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "paymentaccount_provider_status",
+				Unique:  false,
+				Columns: []*schema.Column{PaymentAccountsColumns[1], PaymentAccountsColumns[9]},
+			},
+			{
+				Name:    "paymentaccount_provider_app_id",
+				Unique:  false,
+				Columns: []*schema.Column{PaymentAccountsColumns[1], PaymentAccountsColumns[5]},
+			},
+			{
+				Name:    "paymentaccount_provider_mch_id",
+				Unique:  false,
+				Columns: []*schema.Column{PaymentAccountsColumns[1], PaymentAccountsColumns[4]},
+			},
+		},
+	}
 	// PermissionsColumns holds the columns for the "permissions" table.
 	PermissionsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
@@ -471,6 +510,7 @@ var (
 		OauthAppsTable,
 		OauthSubjectsTable,
 		OutboxEventsTable,
+		PaymentAccountsTable,
 		PermissionsTable,
 		ProcessedMessagesTable,
 		ProductsTable,

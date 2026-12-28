@@ -3,9 +3,9 @@ package api
 
 import (
 	"github.com/gin-gonic/gin"
+	"project.com/pkg/httpmw"
 	"project.com/pkg/httpx"
 	v1 "project.com/services/admin/api/v1"
-	"project.com/services/common"
 )
 
 // RouteMiddlewares 聚合管理端路由所需的认证、授权、审计与产品上下文解析中间件。
@@ -19,7 +19,7 @@ type RouteMiddlewares struct {
 // RegisterRoutes 按 OpenAPI 注册管理端路由，严格分离认证、产品上下文解析与权限授权中间件。
 func RegisterRoutes(
 	router *gin.Engine,
-	health *common.Health,
+	health *httpmw.Health,
 	servers *v1.Servers,
 	middlewares RouteMiddlewares,
 ) {
@@ -87,6 +87,13 @@ func RegisterRoutes(
 		authenticated.PATCH("/oauth-apps/:id", audit("system.oauth-app.update", "oauth-app.update", "oauth_app"), authorize("system.oauth-app.update"), servers.OAuthApp.UpdateApp)
 		authenticated.DELETE("/oauth-apps/:id", audit("system.oauth-app.delete", "oauth-app.delete", "oauth_app"), authorize("system.oauth-app.delete"), servers.OAuthApp.DeleteApp)
 	}
+	if servers.PaymentAccount != nil {
+		authenticated.GET("/payment-accounts", authorize("system.payment-account.read"), servers.PaymentAccount.ListAccounts)
+		authenticated.POST("/payment-accounts", audit("system.payment-account.create", "payment-account.create", "payment_account"), authorize("system.payment-account.create"), servers.PaymentAccount.CreateAccount)
+		authenticated.GET("/payment-accounts/options", authorize("product.setting.read"), servers.PaymentAccount.ListOptions)
+		authenticated.PATCH("/payment-accounts/:id", audit("system.payment-account.update", "payment-account.update", "payment_account"), authorize("system.payment-account.update"), servers.PaymentAccount.UpdateAccount)
+		authenticated.DELETE("/payment-accounts/:id", audit("system.payment-account.delete", "payment-account.delete", "payment_account"), authorize("system.payment-account.delete"), servers.PaymentAccount.DeleteAccount)
+	}
 
 	// 产品域子库接口：严格按 Authenticate -> ResolveProduct -> Authorize 顺序挂载
 	productScoped := authenticated.Group("")
@@ -116,6 +123,10 @@ func registerProductScopedRoutes(productScoped *gin.RouterGroup, servers *v1.Ser
 	if servers.OAuthApp != nil {
 		productScoped.GET("/product-settings/oauth", authorize("product.setting.read"), servers.OAuthApp.GetProductSetting)
 		productScoped.PATCH("/product-settings/oauth", audit("product.setting.update", "product-oauth-setting.update", "product_oauth_setting"), authorize("product.setting.update"), servers.OAuthApp.UpdateProductSetting)
+	}
+	if servers.PaymentAccount != nil {
+		productScoped.GET("/product-settings/payment-channels", authorize("product.setting.read"), servers.PaymentAccount.GetProductChannels)
+		productScoped.PATCH("/product-settings/payment-channels", audit("product.setting.update", "product-payment-channels.update", "product_setting"), authorize("product.setting.update"), servers.PaymentAccount.UpdateProductChannels)
 	}
 
 	if servers.Source != nil {
@@ -159,6 +170,7 @@ func registerProductScopedRoutes(productScoped *gin.RouterGroup, servers *v1.Ser
 		productScoped.GET("/orders", authorize("product.order.read"), servers.Order.ListOrders)
 		productScoped.GET("/orders/:id", authorize("product.order.read"), servers.Order.GetOrder)
 		productScoped.GET("/temp-orders", authorize("product.order.read"), servers.Order.ListTempOrders)
+		productScoped.POST("/temp-orders/:id/sync-pay", audit("product.order.refund", "temp-order.sync-pay", "order"), authorize("product.order.refund"), servers.Order.SyncTempOrderPay)
 		productScoped.POST("/orders/:id/refund", audit("product.order.refund", "order.refund", "order"), authorize("product.order.refund"), servers.Order.RefundOrder)
 		productScoped.POST("/orders/:id/retry-fulfill", audit("product.order.refund", "order.retry-fulfill", "order"), authorize("product.order.refund"), servers.Order.RetryFulfill)
 		productScoped.GET("/order-refunds", authorize("product.order.read"), servers.Order.ListRefunds)

@@ -1,8 +1,22 @@
 <script setup lang="ts">
+import { onMounted, ref } from 'vue';
+import type { AdminPaymentAccountOption } from '@project/api-client';
+import { useAdminApi } from '../../app/services';
 import type { PlanBaseFormState } from './plan-form';
 
 const form = defineModel<PlanBaseFormState>({ required: true });
 const paramsPlaceholder = '请输入合法 JSON 对象，例如 {"theme": "gold"}';
+const api = useAdminApi();
+const alipayAccounts = ref<AdminPaymentAccountOption[]>([]);
+
+onMounted(async () => {
+  try {
+    const res = await api.listPaymentAccountOptions(3);
+    alipayAccounts.value = res.items ?? [];
+  } catch {
+    alipayAccounts.value = [];
+  }
+});
 </script>
 
 <template>
@@ -20,13 +34,22 @@ const paramsPlaceholder = '请输入合法 JSON 对象，例如 {"theme": "gold"
       </el-form-item>
     </el-col>
     <el-col :span="12">
-      <el-form-item label="支付宝商户号">
-        <el-input
+      <el-form-item label="支付宝收单账号">
+        <el-select
           v-model="form.alipayMchId"
-          placeholder="留空走产品默认商户"
-          maxlength="64"
+          placeholder="留空走产品默认支付宝账号"
+          filterable
+          allow-create
           clearable
-        />
+          style="width: 100%"
+        >
+          <el-option
+            v-for="opt in alipayAccounts"
+            :key="opt.code"
+            :label="`${opt.name} (${opt.code})${opt.isSandbox ? ' [沙箱]' : ''}`"
+            :value="opt.code"
+          />
+        </el-select>
       </el-form-item>
     </el-col>
   </el-row>

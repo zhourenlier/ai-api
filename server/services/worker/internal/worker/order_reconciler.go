@@ -9,40 +9,55 @@ import (
 	productdata "project.com/data/product"
 	sharedmodel "project.com/model"
 	"project.com/pkg/messaging"
+	"project.com/pkg/paygateway"
 )
 
 const (
 	orderReconcileInterval     = 60 * time.Second
 	orderFulfillGraceWindow    = 2 * time.Minute
 	orderCallbackPendingGrace  = 1 * time.Minute
+	orderRefundPollGrace       = 1 * time.Minute
 	orderReconcileBatchPerProd = 50
 )
 
-// orderReconciler 定期扫描全部就绪产品子库，自动自愈极端崩溃导致的滞留待履约订单，并在未启用 RabbitMQ 延迟插件时兜底补发到期外部回调。
-type orderReconciler struct {
-	products  *defaultdata.ProductProvider
-	manager   *productdata.ProductDBManager
-	publisher *messaging.Publisher
-	interval  time.Duration
-	logger    *slog.Logger
+// orderReconcilerInput 封装订单自愈巡检器构造所需全部依赖。
+type orderReconcilerInput struct {
+	Products        *defaultdata.ProductProvider
+	PaymentAccounts *defaultdata.PaymentAccountProvider
+	Manager         *productdata.ProductDBManager
+	Publisher       *messaging.Publisher
+	Gateways        *paygateway.Registry
+	Cipher          *paygateway.SecretCipher
+	Logger          *slog.Logger
 }
 
-// newOrderReconciler 创建订单履约与外部回调自动自愈巡检器。
-func newOrderReconciler(
-	products *defaultdata.ProductProvider,
-	manager *productdata.ProductDBManager,
-	publisher *messaging.Publisher,
-	logger *slog.Logger,
-) *orderReconciler {
+// orderReconciler 定期扫描全部就绪产品子库，自动自愈滞留待履约订单、到期外部回调与三方退款中订单。
+type orderReconciler struct {
+	products        *defaultdata.ProductProvider
+	paymentAccounts *defaultdata.PaymentAccountProvider
+	manager         *productdata.ProductDBManager
+	publisher       *messaging.Publisher
+	gateways        *paygateway.Registry
+	cipher          *paygateway.SecretCipher
+	interval        time.Duration
+	logger          *slog.Logger
+}
+
+// newOrderReconciler 创建订单履约、外部回调与三方退款自动自愈巡检器。
+func newOrderReconciler(input orderReconcilerInput) *orderReconciler {
+	logger := input.Logger
 	if logger == nil {
 		logger = slog.Default()
 	}
 	return &orderReconciler{
-		products:  products,
-		manager:   manager,
-		publisher: publisher,
-		interval:  orderReconcileInterval,
-		logger:    logger,
+		products:        input.Products,
+		paymentAccounts: input.PaymentAccounts,
+		manager:         input.Manager,
+		publisher:       input.Publisher,
+		gateways:        input.Gateways,
+		cipher:          input.Cipher,
+		interval:        orderReconcileInterval,
+		logger:          logger,
 	}
 }
 
@@ -84,6 +99,7 @@ func (r *orderReconciler) reconcileOnce(ctx context.Context) {
 		}
 		r.reconcileStuckFulfillments(ctx, prod.ID, prod.ProductKey, prod.QueueMode, db, now)
 		r.reconcileDueCallbacks(ctx, prod.ID, prod.ProductKey, prod.QueueMode, db, now)
+		r.reconcileProcessingRefunds(ctx, prod.ID, prod.ProductKey, prod.QueueMode, db, now)
 	}
 }
 
@@ -152,6 +168,76 @@ func (r *orderReconciler) reconcileDueCallbacks(
 		if pubErr := r.publisher.Publish(ctx, evt, queueMode, productKey); pubErr != nil {
 			r.logger.Warn("order reconciler dispatch due callback failed",
 				"product_id", productID, "callback_id", cb.ID, "order_no", cb.OrderNo, "error", pubErr)
+		}
+	}
+}
+
+// reconcileProcessingRefunds 轮询三方渠道处理中（status=1）的退款单，经统一 Gateway.QueryRefund 确认成功后自动完结并投递退款事件。
+func (r *orderReconciler) reconcileProcessingRefunds(
+	ctx context.Context,
+	productID int,
+	productKey, queueMode string,
+	db *productdata.ProductData,
+	now time.Time,
+) {
+	if r.gateways == nil || r.paymentAccounts == nil || r.cipher == nil {
+		return
+	}
+	rows, err := db.OrderRefunds().ListProcessingBefore(ctx, now.Add(-orderRefundPollGrace), orderReconcileBatchPerProd)
+	if err != nil || len(rows) == 0 {
+		return
+	}
+	for _, rf := range rows {
+		if rf.PayAccountID <= 0 {
+			continue
+		}
+		gw, gwErr := r.gateways.Get(rf.PayChannel)
+		if gwErr != nil {
+			continue
+		}
+		acc, accErr := r.paymentAccounts.GetByID(ctx, rf.PayAccountID)
+		if accErr != nil {
+			continue
+		}
+		creds, decErr := r.cipher.DecryptAccountCredentials(paygateway.DecryptAccountInput{
+			AccountID: acc.ID,
+			Code:      acc.Code,
+			Provider:  acc.Provider,
+			MchID:     acc.MchID,
+			AppID:     acc.AppID,
+			SignMode:  acc.SignMode,
+			IsSandbox: acc.IsSandbox,
+			Config:    acc.Config,
+			UpdatedAt: acc.UpdatedAt,
+		})
+		if decErr != nil {
+			continue
+		}
+		ev, qErr := gw.QueryRefund(ctx, paygateway.QueryRefundRequest{
+			RefundNo:    rf.RefundNo,
+			OrderNo:     rf.OrderNo,
+			Credentials: creds,
+		})
+		if qErr != nil {
+			continue
+		}
+		_ = db.WithTx(ctx, func(tx *productdata.ProductData) error {
+			_, _ = tx.Orders().MarkRefunded(ctx, rf.OrderID, rf.RefundCents, now)
+			_ = tx.OrderRefunds().UpdateChannelResult(ctx, rf.RefundNo, ev.ChannelRefundNo, ev.RawPayload, now)
+			return nil
+		})
+		evt, evtErr := messaging.NewProductEvent(messaging.EventProductOrderRefunded, productID, "reconciler", messaging.ProductOrderRefundedPayload{
+			RefundNo:        rf.RefundNo,
+			OrderID:         rf.OrderID,
+			OrderNo:         rf.OrderNo,
+			UserID:          rf.UserID,
+			UserCouponID:    rf.UserCouponID,
+			RefundCents:     rf.RefundCents,
+			OperatorAdminID: rf.OperatorAdminID,
+			Reason:          rf.Reason,
+		})
+		if evtErr == nil {
+			_ = r.publisher.Publish(ctx, evt, queueMode, productKey)
 		}
 	}
 }

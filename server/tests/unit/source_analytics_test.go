@@ -13,11 +13,11 @@ import (
 	"project.com/conf"
 	sharedmodel "project.com/model"
 	"project.com/pkg/auth"
+	"project.com/pkg/httpmw"
 	"project.com/pkg/messaging"
 	"project.com/pkg/observability"
 	apiv1 "project.com/services/api/api/v1"
 	apimodel "project.com/services/api/model"
-	"project.com/services/common"
 	workerhandlers "project.com/services/worker/consumer/handlers"
 )
 
@@ -30,22 +30,22 @@ func TestOptionalAuthAndDeviceResolverMiddlewares(t *testing.T) {
 		},
 	})
 	metrics := observability.NewMetrics()
-	productResolver := common.NewProductResolverMiddleware(&stubProductLookup{
-		items: map[string]common.ProductContext{
+	productResolver := httpmw.NewProductResolverMiddleware(&stubProductLookup{
+		items: map[string]httpmw.ProductContext{
 			"app_a": {ID: 1, Key: "app_a", DBName: "project_app_a", Status: sharedmodel.ProductStatusReady},
 		},
 	})
-	optionalAuth := common.NewOptionalUserAuthMiddleware(verifier, nil, metrics)
-	deviceResolver := common.NewDeviceResolverMiddleware()
+	optionalAuth := httpmw.NewOptionalUserAuthMiddleware(verifier, nil, metrics)
+	deviceResolver := httpmw.NewDeviceResolverMiddleware()
 
 	router := gin.New()
 	router.GET("/api/v1/echo", productResolver.Handler(), optionalAuth.Handler(), deviceResolver.Handler(), func(ctx *gin.Context) {
-		principal, hasUser := common.GetUserPrincipal(ctx)
+		principal, hasUser := httpmw.GetUserPrincipal(ctx)
 		ctx.JSON(http.StatusOK, gin.H{
-			"deviceCode": common.GetDeviceCode(ctx),
-			"ctxDevice":  common.DeviceCodeFromContext(ctx.Request.Context()),
-			"deviceOs":   common.GetDeviceOs(ctx),
-			"ctxOs":      common.DeviceOsFromContext(ctx.Request.Context()),
+			"deviceCode": httpmw.GetDeviceCode(ctx),
+			"ctxDevice":  httpmw.DeviceCodeFromContext(ctx.Request.Context()),
+			"deviceOs":   httpmw.GetDeviceOs(ctx),
+			"ctxOs":      httpmw.DeviceOsFromContext(ctx.Request.Context()),
 			"hasUser":    hasUser,
 			"userId":     principal.UserID,
 		})
@@ -200,20 +200,20 @@ func TestUserLoginAndAuthProtectedRoutes(t *testing.T) {
 			ExpireTimeout: time.Hour,
 		},
 	})
-	productResolver := common.NewProductResolverMiddleware(&stubProductLookup{
-		items: map[string]common.ProductContext{
+	productResolver := httpmw.NewProductResolverMiddleware(&stubProductLookup{
+		items: map[string]httpmw.ProductContext{
 			"app_a": {ID: 7, Key: "app_a", DBName: "project_app_a", Status: sharedmodel.ProductStatusReady},
 		},
 	})
-	optionalAuth := common.NewOptionalUserAuthMiddleware(verifier, nil, observability.NewMetrics())
-	deviceResolver := common.NewDeviceResolverMiddleware()
+	optionalAuth := httpmw.NewOptionalUserAuthMiddleware(verifier, nil, observability.NewMetrics())
+	deviceResolver := httpmw.NewDeviceResolverMiddleware()
 	userSrv := apiv1.NewUserServer(&stubUserService{verifier: verifier})
 
 	router := gin.New()
 	group := router.Group("/api/v1", productResolver.Handler(), optionalAuth.Handler(), deviceResolver.Handler())
 	group.POST("/users/login", userSrv.Login)
-	group.GET("/users/me", common.RequireUserAuth(), userSrv.Me)
-	group.GET("/users/:id", common.RequireUserAuth(), userSrv.Get)
+	group.GET("/users/me", httpmw.RequireUserAuth(), userSrv.Me)
+	group.GET("/users/:id", httpmw.RequireUserAuth(), userSrv.Get)
 
 	// 1. 未登录访问 /users/me -> 401
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/users/me", nil)
@@ -297,13 +297,13 @@ func TestSourceEventReportHTTPWithTokenDeviceOverrideAndOs(t *testing.T) {
 	})
 	svc := &stubEventService{}
 	srv := apiv1.NewEventServer(svc)
-	productResolver := common.NewProductResolverMiddleware(&stubProductLookup{
-		items: map[string]common.ProductContext{
+	productResolver := httpmw.NewProductResolverMiddleware(&stubProductLookup{
+		items: map[string]httpmw.ProductContext{
 			"app_a": {ID: 7, Key: "app_a", DBName: "project_app_a", Status: sharedmodel.ProductStatusReady, QueueMode: messaging.QueueModeShared},
 		},
 	})
-	optionalAuth := common.NewOptionalUserAuthMiddleware(verifier, nil, observability.NewMetrics())
-	deviceResolver := common.NewDeviceResolverMiddleware()
+	optionalAuth := httpmw.NewOptionalUserAuthMiddleware(verifier, nil, observability.NewMetrics())
+	deviceResolver := httpmw.NewDeviceResolverMiddleware()
 
 	router := gin.New()
 	router.POST("/api/v1/events/report", productResolver.Handler(), optionalAuth.Handler(), deviceResolver.Handler(), srv.Report)

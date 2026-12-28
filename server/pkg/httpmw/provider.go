@@ -1,4 +1,4 @@
-package common
+package httpmw
 
 import "github.com/google/wire"
 

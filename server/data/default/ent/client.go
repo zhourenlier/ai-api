@@ -24,6 +24,7 @@ import (
 	"project.com/data/default/ent/oauthapp"
 	"project.com/data/default/ent/oauthsubject"
 	"project.com/data/default/ent/outboxevent"
+	"project.com/data/default/ent/paymentaccount"
 	"project.com/data/default/ent/permission"
 	"project.com/data/default/ent/processedmessage"
 	"project.com/data/default/ent/product"
@@ -53,6 +54,8 @@ type Client struct {
 	OAuthSubject *OAuthSubjectClient
 	// OutboxEvent is the client for interacting with the OutboxEvent builders.
 	OutboxEvent *OutboxEventClient
+	// PaymentAccount is the client for interacting with the PaymentAccount builders.
+	PaymentAccount *PaymentAccountClient
 	// Permission is the client for interacting with the Permission builders.
 	Permission *PermissionClient
 	// ProcessedMessage is the client for interacting with the ProcessedMessage builders.
@@ -81,6 +84,7 @@ func (c *Client) init() {
 	c.OAuthApp = NewOAuthAppClient(c.config)
 	c.OAuthSubject = NewOAuthSubjectClient(c.config)
 	c.OutboxEvent = NewOutboxEventClient(c.config)
+	c.PaymentAccount = NewPaymentAccountClient(c.config)
 	c.Permission = NewPermissionClient(c.config)
 	c.ProcessedMessage = NewProcessedMessageClient(c.config)
 	c.Product = NewProductClient(c.config)
@@ -186,6 +190,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		OAuthApp:          NewOAuthAppClient(cfg),
 		OAuthSubject:      NewOAuthSubjectClient(cfg),
 		OutboxEvent:       NewOutboxEventClient(cfg),
+		PaymentAccount:    NewPaymentAccountClient(cfg),
 		Permission:        NewPermissionClient(cfg),
 		ProcessedMessage:  NewProcessedMessageClient(cfg),
 		Product:           NewProductClient(cfg),
@@ -218,6 +223,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		OAuthApp:          NewOAuthAppClient(cfg),
 		OAuthSubject:      NewOAuthSubjectClient(cfg),
 		OutboxEvent:       NewOutboxEventClient(cfg),
+		PaymentAccount:    NewPaymentAccountClient(cfg),
 		Permission:        NewPermissionClient(cfg),
 		ProcessedMessage:  NewProcessedMessageClient(cfg),
 		Product:           NewProductClient(cfg),
@@ -252,8 +258,9 @@ func (c *Client) Close() error {
 func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
 		c.Admin, c.AdminGroup, c.AdminLoginLog, c.AdminOperationLog, c.AdminSession,
-		c.MaintenanceNotice, c.OAuthApp, c.OAuthSubject, c.OutboxEvent, c.Permission,
-		c.ProcessedMessage, c.Product, c.ProductOAuthApp,
+		c.MaintenanceNotice, c.OAuthApp, c.OAuthSubject, c.OutboxEvent,
+		c.PaymentAccount, c.Permission, c.ProcessedMessage, c.Product,
+		c.ProductOAuthApp,
 	} {
 		n.Use(hooks...)
 	}
@@ -264,8 +271,9 @@ func (c *Client) Use(hooks ...Hook) {
 func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
 		c.Admin, c.AdminGroup, c.AdminLoginLog, c.AdminOperationLog, c.AdminSession,
-		c.MaintenanceNotice, c.OAuthApp, c.OAuthSubject, c.OutboxEvent, c.Permission,
-		c.ProcessedMessage, c.Product, c.ProductOAuthApp,
+		c.MaintenanceNotice, c.OAuthApp, c.OAuthSubject, c.OutboxEvent,
+		c.PaymentAccount, c.Permission, c.ProcessedMessage, c.Product,
+		c.ProductOAuthApp,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -292,6 +300,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.OAuthSubject.mutate(ctx, m)
 	case *OutboxEventMutation:
 		return c.OutboxEvent.mutate(ctx, m)
+	case *PaymentAccountMutation:
+		return c.PaymentAccount.mutate(ctx, m)
 	case *PermissionMutation:
 		return c.Permission.mutate(ctx, m)
 	case *ProcessedMessageMutation:
@@ -1582,6 +1592,139 @@ func (c *OutboxEventClient) mutate(ctx context.Context, m *OutboxEventMutation) 
 	}
 }
 
+// PaymentAccountClient is a client for the PaymentAccount schema.
+type PaymentAccountClient struct {
+	config
+}
+
+// NewPaymentAccountClient returns a client for the PaymentAccount from the given config.
+func NewPaymentAccountClient(c config) *PaymentAccountClient {
+	return &PaymentAccountClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `paymentaccount.Hooks(f(g(h())))`.
+func (c *PaymentAccountClient) Use(hooks ...Hook) {
+	c.hooks.PaymentAccount = append(c.hooks.PaymentAccount, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `paymentaccount.Intercept(f(g(h())))`.
+func (c *PaymentAccountClient) Intercept(interceptors ...Interceptor) {
+	c.inters.PaymentAccount = append(c.inters.PaymentAccount, interceptors...)
+}
+
+// Create returns a builder for creating a PaymentAccount entity.
+func (c *PaymentAccountClient) Create() *PaymentAccountCreate {
+	mutation := newPaymentAccountMutation(c.config, OpCreate)
+	return &PaymentAccountCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of PaymentAccount entities.
+func (c *PaymentAccountClient) CreateBulk(builders ...*PaymentAccountCreate) *PaymentAccountCreateBulk {
+	return &PaymentAccountCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *PaymentAccountClient) MapCreateBulk(slice any, setFunc func(*PaymentAccountCreate, int)) *PaymentAccountCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &PaymentAccountCreateBulk{err: fmt.Errorf("calling to PaymentAccountClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*PaymentAccountCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &PaymentAccountCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for PaymentAccount.
+func (c *PaymentAccountClient) Update() *PaymentAccountUpdate {
+	mutation := newPaymentAccountMutation(c.config, OpUpdate)
+	return &PaymentAccountUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *PaymentAccountClient) UpdateOne(_m *PaymentAccount) *PaymentAccountUpdateOne {
+	mutation := newPaymentAccountMutation(c.config, OpUpdateOne, withPaymentAccount(_m))
+	return &PaymentAccountUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *PaymentAccountClient) UpdateOneID(id int) *PaymentAccountUpdateOne {
+	mutation := newPaymentAccountMutation(c.config, OpUpdateOne, withPaymentAccountID(id))
+	return &PaymentAccountUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for PaymentAccount.
+func (c *PaymentAccountClient) Delete() *PaymentAccountDelete {
+	mutation := newPaymentAccountMutation(c.config, OpDelete)
+	return &PaymentAccountDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *PaymentAccountClient) DeleteOne(_m *PaymentAccount) *PaymentAccountDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *PaymentAccountClient) DeleteOneID(id int) *PaymentAccountDeleteOne {
+	builder := c.Delete().Where(paymentaccount.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &PaymentAccountDeleteOne{builder}
+}
+
+// Query returns a query builder for PaymentAccount.
+func (c *PaymentAccountClient) Query() *PaymentAccountQuery {
+	return &PaymentAccountQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypePaymentAccount},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a PaymentAccount entity by its id.
+func (c *PaymentAccountClient) Get(ctx context.Context, id int) (*PaymentAccount, error) {
+	return c.Query().Where(paymentaccount.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *PaymentAccountClient) GetX(ctx context.Context, id int) *PaymentAccount {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *PaymentAccountClient) Hooks() []Hook {
+	return c.hooks.PaymentAccount
+}
+
+// Interceptors returns the client interceptors.
+func (c *PaymentAccountClient) Interceptors() []Interceptor {
+	return c.inters.PaymentAccount
+}
+
+func (c *PaymentAccountClient) mutate(ctx context.Context, m *PaymentAccountMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&PaymentAccountCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&PaymentAccountUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&PaymentAccountUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&PaymentAccountDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown PaymentAccount mutation op: %q", m.Op())
+	}
+}
+
 // PermissionClient is a client for the Permission schema.
 type PermissionClient struct {
 	config
@@ -2134,12 +2277,12 @@ func (c *ProductOAuthAppClient) mutate(ctx context.Context, m *ProductOAuthAppMu
 type (
 	hooks struct {
 		Admin, AdminGroup, AdminLoginLog, AdminOperationLog, AdminSession,
-		MaintenanceNotice, OAuthApp, OAuthSubject, OutboxEvent, Permission,
-		ProcessedMessage, Product, ProductOAuthApp []ent.Hook
+		MaintenanceNotice, OAuthApp, OAuthSubject, OutboxEvent, PaymentAccount,
+		Permission, ProcessedMessage, Product, ProductOAuthApp []ent.Hook
 	}
 	inters struct {
 		Admin, AdminGroup, AdminLoginLog, AdminOperationLog, AdminSession,
-		MaintenanceNotice, OAuthApp, OAuthSubject, OutboxEvent, Permission,
-		ProcessedMessage, Product, ProductOAuthApp []ent.Interceptor
+		MaintenanceNotice, OAuthApp, OAuthSubject, OutboxEvent, PaymentAccount,
+		Permission, ProcessedMessage, Product, ProductOAuthApp []ent.Interceptor
 	}
 )

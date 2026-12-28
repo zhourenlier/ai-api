@@ -36,6 +36,11 @@ func (TempOrder) Fields() []ent.Field {
 		field.Int64("payable_cents").Default(0),
 		field.Int("user_coupon_id").Default(0),
 		field.Int("coupon_id").Default(0),
+		field.Int("pay_account_id").Default(0),
+		field.Int("last_pay_channel").Default(0).SchemaType(map[string]string{
+			dialect.Postgres: "smallint",
+		}),
+		field.String("last_trade_type").Default("").MaxLen(24),
 		field.String("notify_url").Default("").MaxLen(500),
 		field.JSON("params", map[string]any{}).Optional().SchemaType(map[string]string{
 			dialect.Postgres: "jsonb",

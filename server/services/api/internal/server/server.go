@@ -4,22 +4,22 @@ package server
 import (
 	"github.com/gin-gonic/gin"
 	"project.com/conf"
+	"project.com/pkg/httpmw"
 	api "project.com/services/api/api"
 	v1 "project.com/services/api/api/v1"
-	"project.com/services/common"
 )
 
 // New 创建用户端 Gin engine，并按 ResolveProduct -> CheckProductMaintenance -> OptionalUserAuth -> ResolveDevice -> CryptoTransport 顺序挂载业务路由保护链。
 func New(
 	config *conf.Configs,
-	health *common.Health,
-	middleware *common.Middleware,
+	health *httpmw.Health,
+	middleware *httpmw.Middleware,
 	servers *v1.Servers,
-	productResolver *common.ProductResolverMiddleware,
-	maintenance *common.ProductMaintenanceMiddleware,
-	optionalAuth *common.OptionalUserAuthMiddleware,
-	deviceResolver *common.DeviceResolverMiddleware,
-	cryptoTransport *common.CryptoTransportMiddleware,
+	productResolver *httpmw.ProductResolverMiddleware,
+	maintenance *httpmw.ProductMaintenanceMiddleware,
+	optionalAuth *httpmw.OptionalUserAuthMiddleware,
+	deviceResolver *httpmw.DeviceResolverMiddleware,
+	cryptoTransport *httpmw.CryptoTransportMiddleware,
 ) *gin.Engine {
 	engine := gin.New()
 	engine.Use(middleware.Common()...)
@@ -39,7 +39,7 @@ func New(
 	if cryptoTransport != nil {
 		middlewares.CryptoTransport = cryptoTransport.Handler()
 	}
-	middlewares.RequireUserAuth = common.RequireUserAuth()
+	middlewares.RequireUserAuth = httpmw.RequireUserAuth()
 	api.RegisterRoutes(engine, health, servers, middlewares)
 	return engine
 }

@@ -15,6 +15,8 @@ import (
 	"project.com/pkg/email"
 	"project.com/pkg/messaging"
 	"project.com/pkg/observability"
+	"project.com/pkg/paygateway"
+	"project.com/pkg/paygateway/alipay"
 	"project.com/pkg/redisx"
 	"project.com/pkg/sms"
 	"project.com/services/worker/consumer"
@@ -25,22 +27,23 @@ import (
 
 // Deps 聚合由 Wire 注入的 Worker 核心依赖，避免手动重复编排资源清理。
 type Deps struct {
-	Config        *conf.Configs
-	Options       Options
-	Logger        *slog.Logger
-	Metrics       *observability.Metrics
-	Products      *defaultdata.ProductProvider
-	Outbox        *defaultdata.OutboxEventProvider
-	Processed     *defaultdata.ProcessedMessageProvider
-	OperationLogs *defaultdata.AdminOperationLogProvider
-	LoginLogs     *defaultdata.AdminLoginLogProvider
-	MessageClient *messaging.Client
-	FailedStore   messaging.FailedMessageStore
-	ProductDBs    *productdata.ProductDBManager
-	RedisCache    *redisx.Cache
-	RedisLocker   *redisx.Locker
-	SMSSender     sms.Sender
-	EmailSender   email.Sender
+	Config          *conf.Configs
+	Options         Options
+	Logger          *slog.Logger
+	Metrics         *observability.Metrics
+	Products        *defaultdata.ProductProvider
+	PaymentAccounts *defaultdata.PaymentAccountProvider
+	Outbox          *defaultdata.OutboxEventProvider
+	Processed       *defaultdata.ProcessedMessageProvider
+	OperationLogs   *defaultdata.AdminOperationLogProvider
+	LoginLogs       *defaultdata.AdminLoginLogProvider
+	MessageClient   *messaging.Client
+	FailedStore     messaging.FailedMessageStore
+	ProductDBs      *productdata.ProductDBManager
+	RedisCache      *redisx.Cache
+	RedisLocker     *redisx.Locker
+	SMSSender       sms.Sender
+	EmailSender     email.Sender
 }
 
 // Application 承载公用队列消费者与可选 Outbox 补发/公共清理/订单自愈巡检任务的统一运行与优雅退出生命周期。
@@ -106,7 +109,19 @@ func NewApplicationFromDeps(deps Deps) (*Application, error) {
 	if runAux {
 		outboxRelay = relay.NewRelay(deps.Config.Outbox, &outboxRelayStoreAdapter{outbox: deps.Outbox}, deps.MessageClient, logger, deps.Metrics)
 		purger = buildHousekeepingScheduler(deps, analyticsLoc, logger)
-		reconciler = newOrderReconciler(deps.Products, deps.ProductDBs, retryPublisher, logger)
+		secret := deps.Config.OAuth.SecretKey
+		if secret == "" {
+			secret = deps.Config.JwtAuth.Key
+		}
+		reconciler = newOrderReconciler(orderReconcilerInput{
+			Products:        deps.Products,
+			PaymentAccounts: deps.PaymentAccounts,
+			Manager:         deps.ProductDBs,
+			Publisher:       retryPublisher,
+			Gateways:        paygateway.NewRegistry(paygateway.NewCouponFreeGateway(), alipay.NewGateway()),
+			Cipher:          paygateway.NewSecretCipher(secret),
+			Logger:          logger,
+		})
 	}
 	logger.Info("worker dependencies ready",
 		"queue_mode", normalizeQueueTarget(deps.Options.Queue),

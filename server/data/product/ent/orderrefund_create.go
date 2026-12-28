@@ -52,6 +52,20 @@ func (_c *OrderRefundCreate) SetPayChannel(v int) *OrderRefundCreate {
 	return _c
 }
 
+// SetPayAccountID sets the "pay_account_id" field.
+func (_c *OrderRefundCreate) SetPayAccountID(v int) *OrderRefundCreate {
+	_c.mutation.SetPayAccountID(v)
+	return _c
+}
+
+// SetNillablePayAccountID sets the "pay_account_id" field if the given value is not nil.
+func (_c *OrderRefundCreate) SetNillablePayAccountID(v *int) *OrderRefundCreate {
+	if v != nil {
+		_c.SetPayAccountID(*v)
+	}
+	return _c
+}
+
 // SetRefundCents sets the "refund_cents" field.
 func (_c *OrderRefundCreate) SetRefundCents(v int64) *OrderRefundCreate {
 	_c.mutation.SetRefundCents(v)
@@ -219,6 +233,10 @@ func (_c *OrderRefundCreate) ExecX(ctx context.Context) {
 
 // defaults sets the default values of the builder before save.
 func (_c *OrderRefundCreate) defaults() {
+	if _, ok := _c.mutation.PayAccountID(); !ok {
+		v := orderrefund.DefaultPayAccountID
+		_c.mutation.SetPayAccountID(v)
+	}
 	if _, ok := _c.mutation.RefundCents(); !ok {
 		v := orderrefund.DefaultRefundCents
 		_c.mutation.SetRefundCents(v)
@@ -289,6 +307,9 @@ func (_c *OrderRefundCreate) check() error {
 	}
 	if _, ok := _c.mutation.PayChannel(); !ok {
 		return &ValidationError{Name: "pay_channel", err: errors.New(`ent: missing required field "OrderRefund.pay_channel"`)}
+	}
+	if _, ok := _c.mutation.PayAccountID(); !ok {
+		return &ValidationError{Name: "pay_account_id", err: errors.New(`ent: missing required field "OrderRefund.pay_account_id"`)}
 	}
 	if _, ok := _c.mutation.RefundCents(); !ok {
 		return &ValidationError{Name: "refund_cents", err: errors.New(`ent: missing required field "OrderRefund.refund_cents"`)}
@@ -370,6 +391,10 @@ func (_c *OrderRefundCreate) createSpec() (*OrderRefund, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.PayChannel(); ok {
 		_spec.SetField(orderrefund.FieldPayChannel, field.TypeInt, value)
 		_node.PayChannel = value
+	}
+	if value, ok := _c.mutation.PayAccountID(); ok {
+		_spec.SetField(orderrefund.FieldPayAccountID, field.TypeInt, value)
+		_node.PayAccountID = value
 	}
 	if value, ok := _c.mutation.RefundCents(); ok {
 		_spec.SetField(orderrefund.FieldRefundCents, field.TypeInt64, value)
@@ -538,6 +563,24 @@ func (u *OrderRefundUpsert) UpdatePayChannel() *OrderRefundUpsert {
 // AddPayChannel adds v to the "pay_channel" field.
 func (u *OrderRefundUpsert) AddPayChannel(v int) *OrderRefundUpsert {
 	u.Add(orderrefund.FieldPayChannel, v)
+	return u
+}
+
+// SetPayAccountID sets the "pay_account_id" field.
+func (u *OrderRefundUpsert) SetPayAccountID(v int) *OrderRefundUpsert {
+	u.Set(orderrefund.FieldPayAccountID, v)
+	return u
+}
+
+// UpdatePayAccountID sets the "pay_account_id" field to the value that was provided on create.
+func (u *OrderRefundUpsert) UpdatePayAccountID() *OrderRefundUpsert {
+	u.SetExcluded(orderrefund.FieldPayAccountID)
+	return u
+}
+
+// AddPayAccountID adds v to the "pay_account_id" field.
+func (u *OrderRefundUpsert) AddPayAccountID(v int) *OrderRefundUpsert {
+	u.Add(orderrefund.FieldPayAccountID, v)
 	return u
 }
 
@@ -818,6 +861,27 @@ func (u *OrderRefundUpsertOne) AddPayChannel(v int) *OrderRefundUpsertOne {
 func (u *OrderRefundUpsertOne) UpdatePayChannel() *OrderRefundUpsertOne {
 	return u.Update(func(s *OrderRefundUpsert) {
 		s.UpdatePayChannel()
+	})
+}
+
+// SetPayAccountID sets the "pay_account_id" field.
+func (u *OrderRefundUpsertOne) SetPayAccountID(v int) *OrderRefundUpsertOne {
+	return u.Update(func(s *OrderRefundUpsert) {
+		s.SetPayAccountID(v)
+	})
+}
+
+// AddPayAccountID adds v to the "pay_account_id" field.
+func (u *OrderRefundUpsertOne) AddPayAccountID(v int) *OrderRefundUpsertOne {
+	return u.Update(func(s *OrderRefundUpsert) {
+		s.AddPayAccountID(v)
+	})
+}
+
+// UpdatePayAccountID sets the "pay_account_id" field to the value that was provided on create.
+func (u *OrderRefundUpsertOne) UpdatePayAccountID() *OrderRefundUpsertOne {
+	return u.Update(func(s *OrderRefundUpsert) {
+		s.UpdatePayAccountID()
 	})
 }
 
@@ -1288,6 +1352,27 @@ func (u *OrderRefundUpsertBulk) AddPayChannel(v int) *OrderRefundUpsertBulk {
 func (u *OrderRefundUpsertBulk) UpdatePayChannel() *OrderRefundUpsertBulk {
 	return u.Update(func(s *OrderRefundUpsert) {
 		s.UpdatePayChannel()
+	})
+}
+
+// SetPayAccountID sets the "pay_account_id" field.
+func (u *OrderRefundUpsertBulk) SetPayAccountID(v int) *OrderRefundUpsertBulk {
+	return u.Update(func(s *OrderRefundUpsert) {
+		s.SetPayAccountID(v)
+	})
+}
+
+// AddPayAccountID adds v to the "pay_account_id" field.
+func (u *OrderRefundUpsertBulk) AddPayAccountID(v int) *OrderRefundUpsertBulk {
+	return u.Update(func(s *OrderRefundUpsert) {
+		s.AddPayAccountID(v)
+	})
+}
+
+// UpdatePayAccountID sets the "pay_account_id" field to the value that was provided on create.
+func (u *OrderRefundUpsertBulk) UpdatePayAccountID() *OrderRefundUpsertBulk {
+	return u.Update(func(s *OrderRefundUpsert) {
+		s.UpdatePayAccountID()
 	})
 }
 

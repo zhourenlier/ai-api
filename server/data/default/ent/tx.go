@@ -30,6 +30,8 @@ type Tx struct {
 	OAuthSubject *OAuthSubjectClient
 	// OutboxEvent is the client for interacting with the OutboxEvent builders.
 	OutboxEvent *OutboxEventClient
+	// PaymentAccount is the client for interacting with the PaymentAccount builders.
+	PaymentAccount *PaymentAccountClient
 	// Permission is the client for interacting with the Permission builders.
 	Permission *PermissionClient
 	// ProcessedMessage is the client for interacting with the ProcessedMessage builders.
@@ -178,6 +180,7 @@ func (tx *Tx) init() {
 	tx.OAuthApp = NewOAuthAppClient(tx.config)
 	tx.OAuthSubject = NewOAuthSubjectClient(tx.config)
 	tx.OutboxEvent = NewOutboxEventClient(tx.config)
+	tx.PaymentAccount = NewPaymentAccountClient(tx.config)
 	tx.Permission = NewPermissionClient(tx.config)
 	tx.ProcessedMessage = NewProcessedMessageClient(tx.config)
 	tx.Product = NewProductClient(tx.config)

@@ -4658,6 +4658,8 @@ type OrderMutation struct {
 	addcoupon_id          *int
 	pay_channel           *int
 	addpay_channel        *int
+	pay_account_id        *int
+	addpay_account_id     *int
 	channel_trade_no      *string
 	pay_status            *int
 	addpay_status         *int
@@ -5643,6 +5645,62 @@ func (m *OrderMutation) ResetPayChannel() {
 	m.addpay_channel = nil
 }
 
+// SetPayAccountID sets the "pay_account_id" field.
+func (m *OrderMutation) SetPayAccountID(i int) {
+	m.pay_account_id = &i
+	m.addpay_account_id = nil
+}
+
+// PayAccountID returns the value of the "pay_account_id" field in the mutation.
+func (m *OrderMutation) PayAccountID() (r int, exists bool) {
+	v := m.pay_account_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPayAccountID returns the old "pay_account_id" field's value of the Order entity.
+// If the Order object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *OrderMutation) OldPayAccountID(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPayAccountID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPayAccountID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPayAccountID: %w", err)
+	}
+	return oldValue.PayAccountID, nil
+}
+
+// AddPayAccountID adds i to the "pay_account_id" field.
+func (m *OrderMutation) AddPayAccountID(i int) {
+	if m.addpay_account_id != nil {
+		*m.addpay_account_id += i
+	} else {
+		m.addpay_account_id = &i
+	}
+}
+
+// AddedPayAccountID returns the value that was added to the "pay_account_id" field in this mutation.
+func (m *OrderMutation) AddedPayAccountID() (r int, exists bool) {
+	v := m.addpay_account_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetPayAccountID resets all changes to the "pay_account_id" field.
+func (m *OrderMutation) ResetPayAccountID() {
+	m.pay_account_id = nil
+	m.addpay_account_id = nil
+}
+
 // SetChannelTradeNo sets the "channel_trade_no" field.
 func (m *OrderMutation) SetChannelTradeNo(s string) {
 	m.channel_trade_no = &s
@@ -6152,7 +6210,7 @@ func (m *OrderMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *OrderMutation) Fields() []string {
-	fields := make([]string, 0, 29)
+	fields := make([]string, 0, 30)
 	if m.order_no != nil {
 		fields = append(fields, order.FieldOrderNo)
 	}
@@ -6206,6 +6264,9 @@ func (m *OrderMutation) Fields() []string {
 	}
 	if m.pay_channel != nil {
 		fields = append(fields, order.FieldPayChannel)
+	}
+	if m.pay_account_id != nil {
+		fields = append(fields, order.FieldPayAccountID)
 	}
 	if m.channel_trade_no != nil {
 		fields = append(fields, order.FieldChannelTradeNo)
@@ -6284,6 +6345,8 @@ func (m *OrderMutation) Field(name string) (ent.Value, bool) {
 		return m.CouponID()
 	case order.FieldPayChannel:
 		return m.PayChannel()
+	case order.FieldPayAccountID:
+		return m.PayAccountID()
 	case order.FieldChannelTradeNo:
 		return m.ChannelTradeNo()
 	case order.FieldPayStatus:
@@ -6351,6 +6414,8 @@ func (m *OrderMutation) OldField(ctx context.Context, name string) (ent.Value, e
 		return m.OldCouponID(ctx)
 	case order.FieldPayChannel:
 		return m.OldPayChannel(ctx)
+	case order.FieldPayAccountID:
+		return m.OldPayAccountID(ctx)
 	case order.FieldChannelTradeNo:
 		return m.OldChannelTradeNo(ctx)
 	case order.FieldPayStatus:
@@ -6508,6 +6573,13 @@ func (m *OrderMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetPayChannel(v)
 		return nil
+	case order.FieldPayAccountID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPayAccountID(v)
+		return nil
 	case order.FieldChannelTradeNo:
 		v, ok := value.(string)
 		if !ok {
@@ -6626,6 +6698,9 @@ func (m *OrderMutation) AddedFields() []string {
 	if m.addpay_channel != nil {
 		fields = append(fields, order.FieldPayChannel)
 	}
+	if m.addpay_account_id != nil {
+		fields = append(fields, order.FieldPayAccountID)
+	}
 	if m.addpay_status != nil {
 		fields = append(fields, order.FieldPayStatus)
 	}
@@ -6662,6 +6737,8 @@ func (m *OrderMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedCouponID()
 	case order.FieldPayChannel:
 		return m.AddedPayChannel()
+	case order.FieldPayAccountID:
+		return m.AddedPayAccountID()
 	case order.FieldPayStatus:
 		return m.AddedPayStatus()
 	case order.FieldFulfillStatus:
@@ -6751,6 +6828,13 @@ func (m *OrderMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddPayChannel(v)
+		return nil
+	case order.FieldPayAccountID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddPayAccountID(v)
 		return nil
 	case order.FieldPayStatus:
 		v, ok := value.(int)
@@ -6867,6 +6951,9 @@ func (m *OrderMutation) ResetField(name string) error {
 		return nil
 	case order.FieldPayChannel:
 		m.ResetPayChannel()
+		return nil
+	case order.FieldPayAccountID:
+		m.ResetPayAccountID()
 		return nil
 	case order.FieldChannelTradeNo:
 		m.ResetChannelTradeNo()
@@ -9300,6 +9387,8 @@ type OrderRefundMutation struct {
 	adduser_id           *int
 	pay_channel          *int
 	addpay_channel       *int
+	pay_account_id       *int
+	addpay_account_id    *int
 	refund_cents         *int64
 	addrefund_cents      *int64
 	user_coupon_id       *int
@@ -9656,6 +9745,62 @@ func (m *OrderRefundMutation) AddedPayChannel() (r int, exists bool) {
 func (m *OrderRefundMutation) ResetPayChannel() {
 	m.pay_channel = nil
 	m.addpay_channel = nil
+}
+
+// SetPayAccountID sets the "pay_account_id" field.
+func (m *OrderRefundMutation) SetPayAccountID(i int) {
+	m.pay_account_id = &i
+	m.addpay_account_id = nil
+}
+
+// PayAccountID returns the value of the "pay_account_id" field in the mutation.
+func (m *OrderRefundMutation) PayAccountID() (r int, exists bool) {
+	v := m.pay_account_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPayAccountID returns the old "pay_account_id" field's value of the OrderRefund entity.
+// If the OrderRefund object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *OrderRefundMutation) OldPayAccountID(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPayAccountID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPayAccountID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPayAccountID: %w", err)
+	}
+	return oldValue.PayAccountID, nil
+}
+
+// AddPayAccountID adds i to the "pay_account_id" field.
+func (m *OrderRefundMutation) AddPayAccountID(i int) {
+	if m.addpay_account_id != nil {
+		*m.addpay_account_id += i
+	} else {
+		m.addpay_account_id = &i
+	}
+}
+
+// AddedPayAccountID returns the value that was added to the "pay_account_id" field in this mutation.
+func (m *OrderRefundMutation) AddedPayAccountID() (r int, exists bool) {
+	v := m.addpay_account_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetPayAccountID resets all changes to the "pay_account_id" field.
+func (m *OrderRefundMutation) ResetPayAccountID() {
+	m.pay_account_id = nil
+	m.addpay_account_id = nil
 }
 
 // SetRefundCents sets the "refund_cents" field.
@@ -10158,7 +10303,7 @@ func (m *OrderRefundMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *OrderRefundMutation) Fields() []string {
-	fields := make([]string, 0, 15)
+	fields := make([]string, 0, 16)
 	if m.refund_no != nil {
 		fields = append(fields, orderrefund.FieldRefundNo)
 	}
@@ -10173,6 +10318,9 @@ func (m *OrderRefundMutation) Fields() []string {
 	}
 	if m.pay_channel != nil {
 		fields = append(fields, orderrefund.FieldPayChannel)
+	}
+	if m.pay_account_id != nil {
+		fields = append(fields, orderrefund.FieldPayAccountID)
 	}
 	if m.refund_cents != nil {
 		fields = append(fields, orderrefund.FieldRefundCents)
@@ -10222,6 +10370,8 @@ func (m *OrderRefundMutation) Field(name string) (ent.Value, bool) {
 		return m.UserID()
 	case orderrefund.FieldPayChannel:
 		return m.PayChannel()
+	case orderrefund.FieldPayAccountID:
+		return m.PayAccountID()
 	case orderrefund.FieldRefundCents:
 		return m.RefundCents()
 	case orderrefund.FieldUserCouponID:
@@ -10261,6 +10411,8 @@ func (m *OrderRefundMutation) OldField(ctx context.Context, name string) (ent.Va
 		return m.OldUserID(ctx)
 	case orderrefund.FieldPayChannel:
 		return m.OldPayChannel(ctx)
+	case orderrefund.FieldPayAccountID:
+		return m.OldPayAccountID(ctx)
 	case orderrefund.FieldRefundCents:
 		return m.OldRefundCents(ctx)
 	case orderrefund.FieldUserCouponID:
@@ -10324,6 +10476,13 @@ func (m *OrderRefundMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetPayChannel(v)
+		return nil
+	case orderrefund.FieldPayAccountID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPayAccountID(v)
 		return nil
 	case orderrefund.FieldRefundCents:
 		v, ok := value.(int64)
@@ -10412,6 +10571,9 @@ func (m *OrderRefundMutation) AddedFields() []string {
 	if m.addpay_channel != nil {
 		fields = append(fields, orderrefund.FieldPayChannel)
 	}
+	if m.addpay_account_id != nil {
+		fields = append(fields, orderrefund.FieldPayAccountID)
+	}
 	if m.addrefund_cents != nil {
 		fields = append(fields, orderrefund.FieldRefundCents)
 	}
@@ -10438,6 +10600,8 @@ func (m *OrderRefundMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedUserID()
 	case orderrefund.FieldPayChannel:
 		return m.AddedPayChannel()
+	case orderrefund.FieldPayAccountID:
+		return m.AddedPayAccountID()
 	case orderrefund.FieldRefundCents:
 		return m.AddedRefundCents()
 	case orderrefund.FieldUserCouponID:
@@ -10475,6 +10639,13 @@ func (m *OrderRefundMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddPayChannel(v)
+		return nil
+	case orderrefund.FieldPayAccountID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddPayAccountID(v)
 		return nil
 	case orderrefund.FieldRefundCents:
 		v, ok := value.(int64)
@@ -10560,6 +10731,9 @@ func (m *OrderRefundMutation) ResetField(name string) error {
 		return nil
 	case orderrefund.FieldPayChannel:
 		m.ResetPayChannel()
+		return nil
+	case orderrefund.FieldPayAccountID:
+		m.ResetPayAccountID()
 		return nil
 	case orderrefund.FieldRefundCents:
 		m.ResetRefundCents()
@@ -14977,6 +15151,11 @@ type TempOrderMutation struct {
 	adduser_coupon_id     *int
 	coupon_id             *int
 	addcoupon_id          *int
+	pay_account_id        *int
+	addpay_account_id     *int
+	last_pay_channel      *int
+	addlast_pay_channel   *int
+	last_trade_type       *string
 	notify_url            *string
 	params                *map[string]interface{}
 	source_id             *int
@@ -15849,6 +16028,154 @@ func (m *TempOrderMutation) ResetCouponID() {
 	m.addcoupon_id = nil
 }
 
+// SetPayAccountID sets the "pay_account_id" field.
+func (m *TempOrderMutation) SetPayAccountID(i int) {
+	m.pay_account_id = &i
+	m.addpay_account_id = nil
+}
+
+// PayAccountID returns the value of the "pay_account_id" field in the mutation.
+func (m *TempOrderMutation) PayAccountID() (r int, exists bool) {
+	v := m.pay_account_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPayAccountID returns the old "pay_account_id" field's value of the TempOrder entity.
+// If the TempOrder object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TempOrderMutation) OldPayAccountID(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPayAccountID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPayAccountID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPayAccountID: %w", err)
+	}
+	return oldValue.PayAccountID, nil
+}
+
+// AddPayAccountID adds i to the "pay_account_id" field.
+func (m *TempOrderMutation) AddPayAccountID(i int) {
+	if m.addpay_account_id != nil {
+		*m.addpay_account_id += i
+	} else {
+		m.addpay_account_id = &i
+	}
+}
+
+// AddedPayAccountID returns the value that was added to the "pay_account_id" field in this mutation.
+func (m *TempOrderMutation) AddedPayAccountID() (r int, exists bool) {
+	v := m.addpay_account_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetPayAccountID resets all changes to the "pay_account_id" field.
+func (m *TempOrderMutation) ResetPayAccountID() {
+	m.pay_account_id = nil
+	m.addpay_account_id = nil
+}
+
+// SetLastPayChannel sets the "last_pay_channel" field.
+func (m *TempOrderMutation) SetLastPayChannel(i int) {
+	m.last_pay_channel = &i
+	m.addlast_pay_channel = nil
+}
+
+// LastPayChannel returns the value of the "last_pay_channel" field in the mutation.
+func (m *TempOrderMutation) LastPayChannel() (r int, exists bool) {
+	v := m.last_pay_channel
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLastPayChannel returns the old "last_pay_channel" field's value of the TempOrder entity.
+// If the TempOrder object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TempOrderMutation) OldLastPayChannel(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLastPayChannel is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLastPayChannel requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLastPayChannel: %w", err)
+	}
+	return oldValue.LastPayChannel, nil
+}
+
+// AddLastPayChannel adds i to the "last_pay_channel" field.
+func (m *TempOrderMutation) AddLastPayChannel(i int) {
+	if m.addlast_pay_channel != nil {
+		*m.addlast_pay_channel += i
+	} else {
+		m.addlast_pay_channel = &i
+	}
+}
+
+// AddedLastPayChannel returns the value that was added to the "last_pay_channel" field in this mutation.
+func (m *TempOrderMutation) AddedLastPayChannel() (r int, exists bool) {
+	v := m.addlast_pay_channel
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetLastPayChannel resets all changes to the "last_pay_channel" field.
+func (m *TempOrderMutation) ResetLastPayChannel() {
+	m.last_pay_channel = nil
+	m.addlast_pay_channel = nil
+}
+
+// SetLastTradeType sets the "last_trade_type" field.
+func (m *TempOrderMutation) SetLastTradeType(s string) {
+	m.last_trade_type = &s
+}
+
+// LastTradeType returns the value of the "last_trade_type" field in the mutation.
+func (m *TempOrderMutation) LastTradeType() (r string, exists bool) {
+	v := m.last_trade_type
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLastTradeType returns the old "last_trade_type" field's value of the TempOrder entity.
+// If the TempOrder object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TempOrderMutation) OldLastTradeType(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLastTradeType is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLastTradeType requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLastTradeType: %w", err)
+	}
+	return oldValue.LastTradeType, nil
+}
+
+// ResetLastTradeType resets all changes to the "last_trade_type" field.
+func (m *TempOrderMutation) ResetLastTradeType() {
+	m.last_trade_type = nil
+}
+
 // SetNotifyURL sets the "notify_url" field.
 func (m *TempOrderMutation) SetNotifyURL(s string) {
 	m.notify_url = &s
@@ -16296,7 +16623,7 @@ func (m *TempOrderMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *TempOrderMutation) Fields() []string {
-	fields := make([]string, 0, 26)
+	fields := make([]string, 0, 29)
 	if m.order_no != nil {
 		fields = append(fields, temporder.FieldOrderNo)
 	}
@@ -16344,6 +16671,15 @@ func (m *TempOrderMutation) Fields() []string {
 	}
 	if m.coupon_id != nil {
 		fields = append(fields, temporder.FieldCouponID)
+	}
+	if m.pay_account_id != nil {
+		fields = append(fields, temporder.FieldPayAccountID)
+	}
+	if m.last_pay_channel != nil {
+		fields = append(fields, temporder.FieldLastPayChannel)
+	}
+	if m.last_trade_type != nil {
+		fields = append(fields, temporder.FieldLastTradeType)
 	}
 	if m.notify_url != nil {
 		fields = append(fields, temporder.FieldNotifyURL)
@@ -16415,6 +16751,12 @@ func (m *TempOrderMutation) Field(name string) (ent.Value, bool) {
 		return m.UserCouponID()
 	case temporder.FieldCouponID:
 		return m.CouponID()
+	case temporder.FieldPayAccountID:
+		return m.PayAccountID()
+	case temporder.FieldLastPayChannel:
+		return m.LastPayChannel()
+	case temporder.FieldLastTradeType:
+		return m.LastTradeType()
 	case temporder.FieldNotifyURL:
 		return m.NotifyURL()
 	case temporder.FieldParams:
@@ -16476,6 +16818,12 @@ func (m *TempOrderMutation) OldField(ctx context.Context, name string) (ent.Valu
 		return m.OldUserCouponID(ctx)
 	case temporder.FieldCouponID:
 		return m.OldCouponID(ctx)
+	case temporder.FieldPayAccountID:
+		return m.OldPayAccountID(ctx)
+	case temporder.FieldLastPayChannel:
+		return m.OldLastPayChannel(ctx)
+	case temporder.FieldLastTradeType:
+		return m.OldLastTradeType(ctx)
 	case temporder.FieldNotifyURL:
 		return m.OldNotifyURL(ctx)
 	case temporder.FieldParams:
@@ -16617,6 +16965,27 @@ func (m *TempOrderMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetCouponID(v)
 		return nil
+	case temporder.FieldPayAccountID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPayAccountID(v)
+		return nil
+	case temporder.FieldLastPayChannel:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLastPayChannel(v)
+		return nil
+	case temporder.FieldLastTradeType:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLastTradeType(v)
+		return nil
 	case temporder.FieldNotifyURL:
 		v, ok := value.(string)
 		if !ok {
@@ -16722,6 +17091,12 @@ func (m *TempOrderMutation) AddedFields() []string {
 	if m.addcoupon_id != nil {
 		fields = append(fields, temporder.FieldCouponID)
 	}
+	if m.addpay_account_id != nil {
+		fields = append(fields, temporder.FieldPayAccountID)
+	}
+	if m.addlast_pay_channel != nil {
+		fields = append(fields, temporder.FieldLastPayChannel)
+	}
 	if m.addsource_id != nil {
 		fields = append(fields, temporder.FieldSourceID)
 	}
@@ -16754,6 +17129,10 @@ func (m *TempOrderMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedUserCouponID()
 	case temporder.FieldCouponID:
 		return m.AddedCouponID()
+	case temporder.FieldPayAccountID:
+		return m.AddedPayAccountID()
+	case temporder.FieldLastPayChannel:
+		return m.AddedLastPayChannel()
 	case temporder.FieldSourceID:
 		return m.AddedSourceID()
 	case temporder.FieldDeviceOs:
@@ -16829,6 +17208,20 @@ func (m *TempOrderMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddCouponID(v)
+		return nil
+	case temporder.FieldPayAccountID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddPayAccountID(v)
+		return nil
+	case temporder.FieldLastPayChannel:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddLastPayChannel(v)
 		return nil
 	case temporder.FieldSourceID:
 		v, ok := value.(int)
@@ -16927,6 +17320,15 @@ func (m *TempOrderMutation) ResetField(name string) error {
 		return nil
 	case temporder.FieldCouponID:
 		m.ResetCouponID()
+		return nil
+	case temporder.FieldPayAccountID:
+		m.ResetPayAccountID()
+		return nil
+	case temporder.FieldLastPayChannel:
+		m.ResetLastPayChannel()
+		return nil
+	case temporder.FieldLastTradeType:
+		m.ResetLastTradeType()
 		return nil
 	case temporder.FieldNotifyURL:
 		m.ResetNotifyURL()

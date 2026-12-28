@@ -29,6 +29,7 @@ const {
   openOrderDetail,
   handleRefund,
   handleRetryFulfill,
+  handleSyncTempOrderPay,
   saveCallbackSetting,
   handleRetryCallback,
 } = useOrdersPage();
@@ -162,6 +163,19 @@ const CALLBACK_STATUS_LABELS: Record<number, string> = {
           <el-table-column prop="userCouponId" label="锁券 ID" width="95" />
           <el-table-column prop="expireAt" label="过期清理时间" width="180" />
           <el-table-column prop="createdAt" label="创建时间" width="180" />
+          <el-table-column label="操作" width="130" fixed="right">
+            <template #default="{ row }">
+              <el-button
+                v-if="session.hasPermissions(['product.order.refund'])"
+                size="small"
+                type="primary"
+                plain
+                @click="handleSyncTempOrderPay(row)"
+              >
+                同步支付状态
+              </el-button>
+            </template>
+          </el-table-column>
         </el-table>
         <div class="pagination">
           <el-pagination

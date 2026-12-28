@@ -7,8 +7,8 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"project.com/pkg/httpmw"
 	"project.com/pkg/httpx"
-	"project.com/services/common"
 )
 
 type productUserRevokeSessionsRequest struct {
@@ -52,7 +52,7 @@ type productUserSessionResponse struct {
 
 // ListOperationLogs 按游标分页查询指定用户的操作与注销备份日志。
 func (s *ProductUserServer) ListOperationLogs(ctx *gin.Context) {
-	prod, ok := common.GetProductContext(ctx)
+	prod, ok := httpmw.GetProductContext(ctx)
 	if !ok {
 		httpx.Failure(ctx, http.StatusBadRequest, "PRODUCT_KEY_REQUIRED", "请求头缺少产品标识 X-Product-Key")
 		return
@@ -90,7 +90,7 @@ func (s *ProductUserServer) ListOperationLogs(ctx *gin.Context) {
 
 // ListSessions 分页查询指定用户的在线设备或全部登录会话记录。
 func (s *ProductUserServer) ListSessions(ctx *gin.Context) {
-	prod, ok := common.GetProductContext(ctx)
+	prod, ok := httpmw.GetProductContext(ctx)
 	if !ok {
 		httpx.Failure(ctx, http.StatusBadRequest, "PRODUCT_KEY_REQUIRED", "请求头缺少产品标识 X-Product-Key")
 		return
@@ -126,7 +126,7 @@ func (s *ProductUserServer) ListSessions(ctx *gin.Context) {
 
 // RevokeSessions 强制下线指定用户的单个或全部在线设备会话。
 func (s *ProductUserServer) RevokeSessions(ctx *gin.Context) {
-	prod, ok := common.GetProductContext(ctx)
+	prod, ok := httpmw.GetProductContext(ctx)
 	if !ok {
 		httpx.Failure(ctx, http.StatusBadRequest, "PRODUCT_KEY_REQUIRED", "请求头缺少产品标识 X-Product-Key")
 		return

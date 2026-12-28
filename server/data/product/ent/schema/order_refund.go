@@ -23,6 +23,7 @@ func (OrderRefund) Fields() []ent.Field {
 		field.Int("pay_channel").SchemaType(map[string]string{
 			dialect.Postgres: "smallint",
 		}),
+		field.Int("pay_account_id").Default(0),
 		field.Int64("refund_cents").Default(0),
 		field.Int("user_coupon_id").Default(0),
 		field.Int("status").Default(sharedmodel.OrderRefundStatusProcessing).SchemaType(map[string]string{

@@ -12,9 +12,9 @@ import (
 	"project.com/conf"
 	sharedmodel "project.com/model"
 	"project.com/pkg/auth"
+	"project.com/pkg/httpmw"
 	"project.com/pkg/internalauth"
 	"project.com/pkg/observability"
-	"project.com/services/common"
 )
 
 func TestInternalAuthVerifierRules(t *testing.T) {
@@ -129,23 +129,23 @@ func TestOptionalUserAuthSysKeyMiddleware(t *testing.T) {
 	})
 	loader := &stubAuthStateLoader{
 		found: true,
-		state: common.UserAuthState{Status: sharedmodel.UserStatusEnabled, Sessions: map[string]common.UserSessionAuthState{}},
+		state: httpmw.UserAuthState{Status: sharedmodel.UserStatusEnabled, Sessions: map[string]httpmw.UserSessionAuthState{}},
 	}
-	mw := common.NewOptionalUserAuthMiddleware(jwtVerifier, nil, observability.NewMetrics()).
+	mw := httpmw.NewOptionalUserAuthMiddleware(jwtVerifier, nil, observability.NewMetrics()).
 		SetStateLoader(loader).
 		SetInternalVerifier(intVerifier)
 
 	router := gin.New()
 	router.Use(func(ctx *gin.Context) {
-		ctx.Set(common.ProductContextKey, common.ProductContext{ID: 1, Key: "test"})
+		ctx.Set(httpmw.ProductContextKey, httpmw.ProductContext{ID: 1, Key: "test"})
 		ctx.Next()
 	})
 	router.Use(mw.Handler())
-	router.GET("/api/v1/users/me", common.RequireUserAuth(), func(ctx *gin.Context) {
-		p, _ := common.GetUserPrincipal(ctx)
+	router.GET("/api/v1/users/me", httpmw.RequireUserAuth(), func(ctx *gin.Context) {
+		p, _ := httpmw.GetUserPrincipal(ctx)
 		ctx.JSON(http.StatusOK, gin.H{"uid": p.UserID, "internal": p.Internal, "clientId": p.ClientID, "skipCrypto": p.SkipCrypto})
 	})
-	router.POST("/api/v1/users/me/cancel", common.RequireUserAuth(), func(ctx *gin.Context) {
+	router.POST("/api/v1/users/me/cancel", httpmw.RequireUserAuth(), func(ctx *gin.Context) {
 		ctx.JSON(http.StatusOK, gin.H{"ok": true})
 	})
 

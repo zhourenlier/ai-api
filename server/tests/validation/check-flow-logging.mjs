@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 
 const middleware =
-  readFileSync('server/services/common/middleware.go', 'utf8') +
+  readFileSync('server/pkg/httpmw/middleware.go', 'utf8') +
   '\n' +
   readFileSync('server/pkg/logging/logging.go', 'utf8');
 const required = ['request_id', 'service', 'action', 'result', 'code', 'duration_ms'];

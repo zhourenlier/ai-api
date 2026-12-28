@@ -119,6 +119,27 @@ func (_u *OrderRefundUpdate) AddPayChannel(v int) *OrderRefundUpdate {
 	return _u
 }
 
+// SetPayAccountID sets the "pay_account_id" field.
+func (_u *OrderRefundUpdate) SetPayAccountID(v int) *OrderRefundUpdate {
+	_u.mutation.ResetPayAccountID()
+	_u.mutation.SetPayAccountID(v)
+	return _u
+}
+
+// SetNillablePayAccountID sets the "pay_account_id" field if the given value is not nil.
+func (_u *OrderRefundUpdate) SetNillablePayAccountID(v *int) *OrderRefundUpdate {
+	if v != nil {
+		_u.SetPayAccountID(*v)
+	}
+	return _u
+}
+
+// AddPayAccountID adds value to the "pay_account_id" field.
+func (_u *OrderRefundUpdate) AddPayAccountID(v int) *OrderRefundUpdate {
+	_u.mutation.AddPayAccountID(v)
+	return _u
+}
+
 // SetRefundCents sets the "refund_cents" field.
 func (_u *OrderRefundUpdate) SetRefundCents(v int64) *OrderRefundUpdate {
 	_u.mutation.ResetRefundCents()
@@ -381,6 +402,12 @@ func (_u *OrderRefundUpdate) sqlSave(ctx context.Context) (_node int, err error)
 	if value, ok := _u.mutation.AddedPayChannel(); ok {
 		_spec.AddField(orderrefund.FieldPayChannel, field.TypeInt, value)
 	}
+	if value, ok := _u.mutation.PayAccountID(); ok {
+		_spec.SetField(orderrefund.FieldPayAccountID, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedPayAccountID(); ok {
+		_spec.AddField(orderrefund.FieldPayAccountID, field.TypeInt, value)
+	}
 	if value, ok := _u.mutation.RefundCents(); ok {
 		_spec.SetField(orderrefund.FieldRefundCents, field.TypeInt64, value)
 	}
@@ -534,6 +561,27 @@ func (_u *OrderRefundUpdateOne) SetNillablePayChannel(v *int) *OrderRefundUpdate
 // AddPayChannel adds value to the "pay_channel" field.
 func (_u *OrderRefundUpdateOne) AddPayChannel(v int) *OrderRefundUpdateOne {
 	_u.mutation.AddPayChannel(v)
+	return _u
+}
+
+// SetPayAccountID sets the "pay_account_id" field.
+func (_u *OrderRefundUpdateOne) SetPayAccountID(v int) *OrderRefundUpdateOne {
+	_u.mutation.ResetPayAccountID()
+	_u.mutation.SetPayAccountID(v)
+	return _u
+}
+
+// SetNillablePayAccountID sets the "pay_account_id" field if the given value is not nil.
+func (_u *OrderRefundUpdateOne) SetNillablePayAccountID(v *int) *OrderRefundUpdateOne {
+	if v != nil {
+		_u.SetPayAccountID(*v)
+	}
+	return _u
+}
+
+// AddPayAccountID adds value to the "pay_account_id" field.
+func (_u *OrderRefundUpdateOne) AddPayAccountID(v int) *OrderRefundUpdateOne {
+	_u.mutation.AddPayAccountID(v)
 	return _u
 }
 
@@ -828,6 +876,12 @@ func (_u *OrderRefundUpdateOne) sqlSave(ctx context.Context) (_node *OrderRefund
 	}
 	if value, ok := _u.mutation.AddedPayChannel(); ok {
 		_spec.AddField(orderrefund.FieldPayChannel, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.PayAccountID(); ok {
+		_spec.SetField(orderrefund.FieldPayAccountID, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedPayAccountID(); ok {
+		_spec.AddField(orderrefund.FieldPayAccountID, field.TypeInt, value)
 	}
 	if value, ok := _u.mutation.RefundCents(); ok {
 		_spec.SetField(orderrefund.FieldRefundCents, field.TypeInt64, value)

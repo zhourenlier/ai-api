@@ -6,11 +6,13 @@ import (
 	"strings"
 	"time"
 
+	defaultdata "project.com/data/default"
 	productdata "project.com/data/product"
 	coupondata "project.com/data/product/coupon"
 	productent "project.com/data/product/ent"
 	orderdata "project.com/data/product/order"
 	sharedmodel "project.com/model"
+	"project.com/pkg/redisx"
 	"project.com/services/api/model"
 )
 
@@ -21,15 +23,23 @@ type OrderRepository interface {
 	ConfirmPaidByCouponOrFree(ctx context.Context, productID, userID int, orderNo string, now time.Time) (model.OrderPaidConfirmResult, error)
 	ListMyOrders(ctx context.Context, productID, userID, offset, limit int) ([]model.ClientOrderView, int, error)
 	GetMyOrderByNo(ctx context.Context, productID, userID int, orderNo string) (model.ClientOrderView, error)
+	GetPaymentChannels(ctx context.Context, productID int) (sharedmodel.PaymentChannelsSetting, error)
+	GetPaymentAccountByCode(ctx context.Context, code string) (*model.PaymentAccountRecord, error)
+	GetPaymentAccountByID(ctx context.Context, id int) (*model.PaymentAccountRecord, error)
+	GetOrderPayContext(ctx context.Context, productID int, orderNo string) (model.OrderPayContext, error)
+	UpdateTempOrderPayAttempt(ctx context.Context, productID int, orderNo string, payAccountID, payChannel int, tradeType string) error
+	SettleTempOrder(ctx context.Context, productID int, input model.SettleOrderInput) (model.OrderPaidConfirmResult, error)
 }
 
 type orderRepository struct {
-	manager *productdata.ProductDBManager
+	manager  *productdata.ProductDBManager
+	accounts *defaultdata.PaymentAccountProvider
+	cache    *redisx.Cache
 }
 
-// NewOrderRepository 创建经 ProductDBManager 路由的用户端订单仓储实现。
-func NewOrderRepository(manager *productdata.ProductDBManager) OrderRepository {
-	return &orderRepository{manager: manager}
+// NewOrderRepository 创建经 ProductDBManager、主库账号池与 Redis 读缓存路由的用户端订单仓储实现。
+func NewOrderRepository(manager *productdata.ProductDBManager, accounts *defaultdata.PaymentAccountProvider, cache *redisx.Cache) OrderRepository {
+	return &orderRepository{manager: manager, accounts: accounts, cache: cache}
 }
 
 // Preview 基于单套餐与可选优惠券实时试算原价、改价、减免金额与应付金额。

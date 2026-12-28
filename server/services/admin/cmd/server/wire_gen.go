@@ -16,10 +16,12 @@ import (
 	"project.com/pkg/app"
 	"project.com/pkg/auth"
 	"project.com/pkg/cryptox"
+	"project.com/pkg/httpmw"
 	"project.com/pkg/logging"
 	"project.com/pkg/oauthx"
 	"project.com/pkg/observability"
 	"project.com/pkg/paygateway"
+	"project.com/pkg/paygateway/alipay"
 	"project.com/pkg/redisx"
 	"project.com/services/admin/api/v1"
 	commerce3 "project.com/services/admin/api/v1/commerce"
@@ -28,7 +30,6 @@ import (
 	"project.com/services/admin/internal/repository"
 	"project.com/services/admin/internal/repository/commerce"
 	"project.com/services/admin/internal/server"
-	"project.com/services/common"
 )
 
 // Injectors from wire.go:
@@ -39,9 +40,9 @@ func wireApp() (*app.HTTPApplication, func(), error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	health := common.NewHealth(configs)
+	health := httpmw.NewHealth(configs)
 	logger := logging.New(configs)
-	middleware := common.NewMiddleware(configs, logger)
+	middleware := httpmw.NewMiddleware(configs, logger)
 	verifier := auth.New(configs)
 	dataData, cleanup, err := data.NewData(configs)
 	if err != nil {
@@ -80,7 +81,7 @@ func wireApp() (*app.HTTPApplication, func(), error) {
 	client, cleanup3 := redisx.NewClient(configs, logger)
 	cache := redisx.NewCache(client)
 	productDBManager, cleanup4 := provideProductDBManager(configs, masterLookupAdapter, cache, metrics)
-	productResolverMiddleware := common.NewCachedProductResolver(masterLookupAdapter, cache)
+	productResolverMiddleware := httpmw.NewCachedProductResolver(masterLookupAdapter, cache)
 	productCacheInvalidator := provideCacheInvalidator(productDBManager, productResolverMiddleware)
 	locker := redisx.NewLocker(client)
 	productUsecase := biz.NewProductUsecase(productRepository, configs, publisher, productCacheInvalidator, locker)
@@ -131,9 +132,14 @@ func wireApp() (*app.HTTPApplication, func(), error) {
 	membershipUsecase := commerce2.NewMembershipUsecase(membershipRepository, cache, logger)
 	membershipServer := commerce3.NewMembershipServer(membershipUsecase)
 	orderRepository := commerce.NewOrderRepository(productDBManager)
-	paygatewayRegistry := paygateway.DefaultRegistry()
-	orderUsecase := commerce2.NewOrderUsecase(orderRepository, paygatewayRegistry, publisher, logger)
+	paymentAccountProvider := data.NewPaymentAccountProvider(dataData)
+	paymentAccountRepository := commerce.NewPaymentAccountRepository(paymentAccountProvider, productDBManager)
+	secretCipher := providePaySecretCipher(configs)
+	paygatewayRegistry := providePayGatewayRegistry()
+	orderUsecase := commerce2.NewOrderUsecase(orderRepository, paymentAccountRepository, secretCipher, paygatewayRegistry, publisher, logger)
 	orderServer := commerce3.NewOrderServer(orderUsecase)
+	paymentAccountUsecase := commerce2.NewPaymentAccountUsecase(paymentAccountRepository, configs, secretCipher, cache)
+	paymentAccountServer := commerce3.NewPaymentAccountServer(paymentAccountUsecase)
 	servers := &v1.Servers{
 		Auth:              authServer,
 		Admin:             adminServer,
@@ -151,6 +157,7 @@ func wireApp() (*app.HTTPApplication, func(), error) {
 		Coupon:            couponServer,
 		Membership:        membershipServer,
 		Order:             orderServer,
+		PaymentAccount:    paymentAccountServer,
 	}
 	authMiddleware := server.NewAuthMiddleware(authUsecase, auditLogUsecase, logger)
 	engine := server.New(configs, health, middleware, servers, authMiddleware, productResolverMiddleware)
@@ -194,6 +201,20 @@ func provideCryptoCipher(config *conf.Configs) (*cryptox.Cipher, error) {
 	return cryptox.NewFromPrivateKeyFile(config.Crypto.PrivateKeyFile)
 }
 
+// providePayGatewayRegistry 注册管理端支持的支付与退款通道策略（含优惠券免付与支付宝驱动）。
+func providePayGatewayRegistry() *paygateway.Registry {
+	return paygateway.NewRegistry(paygateway.NewCouponFreeGateway(), alipay.NewGateway())
+}
+
+// providePaySecretCipher 基于全局 OAuth/JWT 主密钥构造支付账号凭证 AES-256-GCM 加解密器。
+func providePaySecretCipher(config *conf.Configs) *paygateway.SecretCipher {
+	secret := config.OAuth.SecretKey
+	if secret == "" {
+		secret = config.JwtAuth.Key
+	}
+	return paygateway.NewSecretCipher(secret)
+}
+
 // provideProductDBManager 创建管理端多产品连接池管理器、挂载 Redis 共享缓存并注册进程退出清理回调。
 func provideProductDBManager(config *conf.Configs, lookup *httpbridge.MasterLookupAdapter, cache *redisx.Cache, metrics *observability.Metrics) (*product.ProductDBManager, func()) {
 	manager := product.NewProductDBManager(config.Data.Product, lookup, metrics).SetCache(cache)
@@ -202,7 +223,7 @@ func provideProductDBManager(config *conf.Configs, lookup *httpbridge.MasterLook
 
 type adminCacheInvalidator struct {
 	manager  *product.ProductDBManager
-	resolver *common.ProductResolverMiddleware
+	resolver *httpmw.ProductResolverMiddleware
 }
 
 // EvictProduct 在产品停用或状态变更时同时驱逐连接池缓存与 X-Product-Key 解析缓存。
@@ -216,6 +237,6 @@ func (a *adminCacheInvalidator) EvictProduct(productID int, productKey string) {
 }
 
 // provideCacheInvalidator 组合连接池驱逐器与元数据缓存失效器供产品用例使用。
-func provideCacheInvalidator(manager *product.ProductDBManager, resolver *common.ProductResolverMiddleware) biz.ProductCacheInvalidator {
+func provideCacheInvalidator(manager *product.ProductDBManager, resolver *httpmw.ProductResolverMiddleware) biz.ProductCacheInvalidator {
 	return &adminCacheInvalidator{manager: manager, resolver: resolver}
 }

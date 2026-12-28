@@ -10,6 +10,8 @@ const (
 	SettingKeyAuth = "auth"
 	// SettingKeyPaymentCallback 标识产品子库 settings 表中保存全局统一支付/退款异步回调地址与签名密钥的配置键。
 	SettingKeyPaymentCallback = "payment_callback"
+	// SettingKeyPaymentChannels 标识产品子库 settings 表中保存产品级支付渠道默认收单账号与收银台模板的配置键。
+	SettingKeyPaymentChannels = "payment_channels"
 
 	// DefaultAuthMaxDevices 表示单用户在单个产品下默认允许同时在线的最大设备数。
 	DefaultAuthMaxDevices = 3
@@ -24,6 +26,75 @@ type PaymentCallbackSetting struct {
 	Enabled    bool   `json:"enabled"`
 	NotifyURL  string `json:"notify_url"`
 	SignSecret string `json:"sign_secret"`
+}
+
+// PaymentChannelEntrySetting 描述单个支付渠道（如支付宝或微信）的产品级默认配置。
+type PaymentChannelEntrySetting struct {
+	Enabled            bool   `json:"enabled"`
+	DefaultAccountCode string `json:"default_account_code"`
+	NotifyURLTemplate  string `json:"notify_url_template"`
+}
+
+// PaymentChannelsSetting 描述产品子库 settings.payment_channels 下的全部收单渠道与收银台 URL 模板配置。
+type PaymentChannelsSetting struct {
+	CheckoutURLTemplate string                     `json:"checkout_url_template"`
+	Alipay              PaymentChannelEntrySetting `json:"alipay"`
+	Wechat              PaymentChannelEntrySetting `json:"wechat"`
+}
+
+// DefaultPaymentChannelsSetting 返回未配置时的默认产品支付渠道设置（默认关闭，预填标准 common_url 模板）。
+func DefaultPaymentChannelsSetting() PaymentChannelsSetting {
+	return PaymentChannelsSetting{
+		CheckoutURLTemplate: "{common_url}/pay/{product_key}/{order_no}",
+		Alipay: PaymentChannelEntrySetting{
+			Enabled:            false,
+			DefaultAccountCode: "",
+			NotifyURLTemplate:  "{common_url}/webhooks/alipay/notify/{account_code}",
+		},
+		Wechat: PaymentChannelEntrySetting{
+			Enabled:            false,
+			DefaultAccountCode: "",
+			NotifyURLTemplate:  "{common_url}/webhooks/wechat/notify/{account_code}",
+		},
+	}
+}
+
+// NormalizePaymentChannelsSetting 清洗产品支付渠道配置首尾空白，并为缺省模板补充标准默认值。
+func NormalizePaymentChannelsSetting(setting PaymentChannelsSetting) PaymentChannelsSetting {
+	defaults := DefaultPaymentChannelsSetting()
+	setting.CheckoutURLTemplate = strings.TrimSpace(setting.CheckoutURLTemplate)
+	if setting.CheckoutURLTemplate == "" {
+		setting.CheckoutURLTemplate = defaults.CheckoutURLTemplate
+	}
+	setting.Alipay.DefaultAccountCode = strings.TrimSpace(setting.Alipay.DefaultAccountCode)
+	setting.Alipay.NotifyURLTemplate = strings.TrimSpace(setting.Alipay.NotifyURLTemplate)
+	if setting.Alipay.NotifyURLTemplate == "" {
+		setting.Alipay.NotifyURLTemplate = defaults.Alipay.NotifyURLTemplate
+	}
+	setting.Wechat.DefaultAccountCode = strings.TrimSpace(setting.Wechat.DefaultAccountCode)
+	setting.Wechat.NotifyURLTemplate = strings.TrimSpace(setting.Wechat.NotifyURLTemplate)
+	if setting.Wechat.NotifyURLTemplate == "" {
+		setting.Wechat.NotifyURLTemplate = defaults.Wechat.NotifyURLTemplate
+	}
+	return setting
+}
+
+// ValidatePaymentChannelsSetting 校验产品级支付渠道配置字段长度与启用态必填项，返回空字符串表示通过。
+func ValidatePaymentChannelsSetting(setting PaymentChannelsSetting) string {
+	setting = NormalizePaymentChannelsSetting(setting)
+	if len(setting.CheckoutURLTemplate) > 500 {
+		return "收银台地址模板长度不能超过 500 个字符"
+	}
+	if len(setting.Alipay.NotifyURLTemplate) > 500 || len(setting.Wechat.NotifyURLTemplate) > 500 {
+		return "异步回调地址模板长度不能超过 500 个字符"
+	}
+	if setting.Alipay.DefaultAccountCode != "" && !IsValidPaymentAccountCode(setting.Alipay.DefaultAccountCode) {
+		return "支付宝默认账号编码格式不合法"
+	}
+	if setting.Wechat.DefaultAccountCode != "" && !IsValidPaymentAccountCode(setting.Wechat.DefaultAccountCode) {
+		return "微信默认账号编码格式不合法"
+	}
+	return ""
 }
 
 // DefaultPaymentCallbackSetting 返回未配置时的默认关闭态全局回调配置。

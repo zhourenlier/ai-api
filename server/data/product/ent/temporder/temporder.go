@@ -45,6 +45,12 @@ const (
 	FieldUserCouponID = "user_coupon_id"
 	// FieldCouponID holds the string denoting the coupon_id field in the database.
 	FieldCouponID = "coupon_id"
+	// FieldPayAccountID holds the string denoting the pay_account_id field in the database.
+	FieldPayAccountID = "pay_account_id"
+	// FieldLastPayChannel holds the string denoting the last_pay_channel field in the database.
+	FieldLastPayChannel = "last_pay_channel"
+	// FieldLastTradeType holds the string denoting the last_trade_type field in the database.
+	FieldLastTradeType = "last_trade_type"
 	// FieldNotifyURL holds the string denoting the notify_url field in the database.
 	FieldNotifyURL = "notify_url"
 	// FieldParams holds the string denoting the params field in the database.
@@ -88,6 +94,9 @@ var Columns = []string{
 	FieldPayableCents,
 	FieldUserCouponID,
 	FieldCouponID,
+	FieldPayAccountID,
+	FieldLastPayChannel,
+	FieldLastTradeType,
 	FieldNotifyURL,
 	FieldParams,
 	FieldSourceID,
@@ -145,6 +154,14 @@ var (
 	DefaultUserCouponID int
 	// DefaultCouponID holds the default value on creation for the "coupon_id" field.
 	DefaultCouponID int
+	// DefaultPayAccountID holds the default value on creation for the "pay_account_id" field.
+	DefaultPayAccountID int
+	// DefaultLastPayChannel holds the default value on creation for the "last_pay_channel" field.
+	DefaultLastPayChannel int
+	// DefaultLastTradeType holds the default value on creation for the "last_trade_type" field.
+	DefaultLastTradeType string
+	// LastTradeTypeValidator is a validator for the "last_trade_type" field. It is called by the builders before save.
+	LastTradeTypeValidator func(string) error
 	// DefaultNotifyURL holds the default value on creation for the "notify_url" field.
 	DefaultNotifyURL string
 	// NotifyURLValidator is a validator for the "notify_url" field. It is called by the builders before save.
@@ -254,6 +271,21 @@ func ByUserCouponID(opts ...sql.OrderTermOption) OrderOption {
 // ByCouponID orders the results by the coupon_id field.
 func ByCouponID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldCouponID, opts...).ToFunc()
+}
+
+// ByPayAccountID orders the results by the pay_account_id field.
+func ByPayAccountID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldPayAccountID, opts...).ToFunc()
+}
+
+// ByLastPayChannel orders the results by the last_pay_channel field.
+func ByLastPayChannel(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldLastPayChannel, opts...).ToFunc()
+}
+
+// ByLastTradeType orders the results by the last_trade_type field.
+func ByLastTradeType(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldLastTradeType, opts...).ToFunc()
 }
 
 // ByNotifyURL orders the results by the notify_url field.

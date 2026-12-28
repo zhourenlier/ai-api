@@ -129,6 +129,21 @@ func CouponID(v int) predicate.TempOrder {
 	return predicate.TempOrder(sql.FieldEQ(FieldCouponID, v))
 }
 
+// PayAccountID applies equality check predicate on the "pay_account_id" field. It's identical to PayAccountIDEQ.
+func PayAccountID(v int) predicate.TempOrder {
+	return predicate.TempOrder(sql.FieldEQ(FieldPayAccountID, v))
+}
+
+// LastPayChannel applies equality check predicate on the "last_pay_channel" field. It's identical to LastPayChannelEQ.
+func LastPayChannel(v int) predicate.TempOrder {
+	return predicate.TempOrder(sql.FieldEQ(FieldLastPayChannel, v))
+}
+
+// LastTradeType applies equality check predicate on the "last_trade_type" field. It's identical to LastTradeTypeEQ.
+func LastTradeType(v string) predicate.TempOrder {
+	return predicate.TempOrder(sql.FieldEQ(FieldLastTradeType, v))
+}
+
 // NotifyURL applies equality check predicate on the "notify_url" field. It's identical to NotifyURLEQ.
 func NotifyURL(v string) predicate.TempOrder {
 	return predicate.TempOrder(sql.FieldEQ(FieldNotifyURL, v))
@@ -867,6 +882,151 @@ func CouponIDLT(v int) predicate.TempOrder {
 // CouponIDLTE applies the LTE predicate on the "coupon_id" field.
 func CouponIDLTE(v int) predicate.TempOrder {
 	return predicate.TempOrder(sql.FieldLTE(FieldCouponID, v))
+}
+
+// PayAccountIDEQ applies the EQ predicate on the "pay_account_id" field.
+func PayAccountIDEQ(v int) predicate.TempOrder {
+	return predicate.TempOrder(sql.FieldEQ(FieldPayAccountID, v))
+}
+
+// PayAccountIDNEQ applies the NEQ predicate on the "pay_account_id" field.
+func PayAccountIDNEQ(v int) predicate.TempOrder {
+	return predicate.TempOrder(sql.FieldNEQ(FieldPayAccountID, v))
+}
+
+// PayAccountIDIn applies the In predicate on the "pay_account_id" field.
+func PayAccountIDIn(vs ...int) predicate.TempOrder {
+	return predicate.TempOrder(sql.FieldIn(FieldPayAccountID, vs...))
+}
+
+// PayAccountIDNotIn applies the NotIn predicate on the "pay_account_id" field.
+func PayAccountIDNotIn(vs ...int) predicate.TempOrder {
+	return predicate.TempOrder(sql.FieldNotIn(FieldPayAccountID, vs...))
+}
+
+// PayAccountIDGT applies the GT predicate on the "pay_account_id" field.
+func PayAccountIDGT(v int) predicate.TempOrder {
+	return predicate.TempOrder(sql.FieldGT(FieldPayAccountID, v))
+}
+
+// PayAccountIDGTE applies the GTE predicate on the "pay_account_id" field.
+func PayAccountIDGTE(v int) predicate.TempOrder {
+	return predicate.TempOrder(sql.FieldGTE(FieldPayAccountID, v))
+}
+
+// PayAccountIDLT applies the LT predicate on the "pay_account_id" field.
+func PayAccountIDLT(v int) predicate.TempOrder {
+	return predicate.TempOrder(sql.FieldLT(FieldPayAccountID, v))
+}
+
+// PayAccountIDLTE applies the LTE predicate on the "pay_account_id" field.
+func PayAccountIDLTE(v int) predicate.TempOrder {
+	return predicate.TempOrder(sql.FieldLTE(FieldPayAccountID, v))
+}
+
+// LastPayChannelEQ applies the EQ predicate on the "last_pay_channel" field.
+func LastPayChannelEQ(v int) predicate.TempOrder {
+	return predicate.TempOrder(sql.FieldEQ(FieldLastPayChannel, v))
+}
+
+// LastPayChannelNEQ applies the NEQ predicate on the "last_pay_channel" field.
+func LastPayChannelNEQ(v int) predicate.TempOrder {
+	return predicate.TempOrder(sql.FieldNEQ(FieldLastPayChannel, v))
+}
+
+// LastPayChannelIn applies the In predicate on the "last_pay_channel" field.
+func LastPayChannelIn(vs ...int) predicate.TempOrder {
+	return predicate.TempOrder(sql.FieldIn(FieldLastPayChannel, vs...))
+}
+
+// LastPayChannelNotIn applies the NotIn predicate on the "last_pay_channel" field.
+func LastPayChannelNotIn(vs ...int) predicate.TempOrder {
+	return predicate.TempOrder(sql.FieldNotIn(FieldLastPayChannel, vs...))
+}
+
+// LastPayChannelGT applies the GT predicate on the "last_pay_channel" field.
+func LastPayChannelGT(v int) predicate.TempOrder {
+	return predicate.TempOrder(sql.FieldGT(FieldLastPayChannel, v))
+}
+
+// LastPayChannelGTE applies the GTE predicate on the "last_pay_channel" field.
+func LastPayChannelGTE(v int) predicate.TempOrder {
+	return predicate.TempOrder(sql.FieldGTE(FieldLastPayChannel, v))
+}
+
+// LastPayChannelLT applies the LT predicate on the "last_pay_channel" field.
+func LastPayChannelLT(v int) predicate.TempOrder {
+	return predicate.TempOrder(sql.FieldLT(FieldLastPayChannel, v))
+}
+
+// LastPayChannelLTE applies the LTE predicate on the "last_pay_channel" field.
+func LastPayChannelLTE(v int) predicate.TempOrder {
+	return predicate.TempOrder(sql.FieldLTE(FieldLastPayChannel, v))
+}
+
+// LastTradeTypeEQ applies the EQ predicate on the "last_trade_type" field.
+func LastTradeTypeEQ(v string) predicate.TempOrder {
+	return predicate.TempOrder(sql.FieldEQ(FieldLastTradeType, v))
+}
+
+// LastTradeTypeNEQ applies the NEQ predicate on the "last_trade_type" field.
+func LastTradeTypeNEQ(v string) predicate.TempOrder {
+	return predicate.TempOrder(sql.FieldNEQ(FieldLastTradeType, v))
+}
+
+// LastTradeTypeIn applies the In predicate on the "last_trade_type" field.
+func LastTradeTypeIn(vs ...string) predicate.TempOrder {
+	return predicate.TempOrder(sql.FieldIn(FieldLastTradeType, vs...))
+}
+
+// LastTradeTypeNotIn applies the NotIn predicate on the "last_trade_type" field.
+func LastTradeTypeNotIn(vs ...string) predicate.TempOrder {
+	return predicate.TempOrder(sql.FieldNotIn(FieldLastTradeType, vs...))
+}
+
+// LastTradeTypeGT applies the GT predicate on the "last_trade_type" field.
+func LastTradeTypeGT(v string) predicate.TempOrder {
+	return predicate.TempOrder(sql.FieldGT(FieldLastTradeType, v))
+}
+
+// LastTradeTypeGTE applies the GTE predicate on the "last_trade_type" field.
+func LastTradeTypeGTE(v string) predicate.TempOrder {
+	return predicate.TempOrder(sql.FieldGTE(FieldLastTradeType, v))
+}
+
+// LastTradeTypeLT applies the LT predicate on the "last_trade_type" field.
+func LastTradeTypeLT(v string) predicate.TempOrder {
+	return predicate.TempOrder(sql.FieldLT(FieldLastTradeType, v))
+}
+
+// LastTradeTypeLTE applies the LTE predicate on the "last_trade_type" field.
+func LastTradeTypeLTE(v string) predicate.TempOrder {
+	return predicate.TempOrder(sql.FieldLTE(FieldLastTradeType, v))
+}
+
+// LastTradeTypeContains applies the Contains predicate on the "last_trade_type" field.
+func LastTradeTypeContains(v string) predicate.TempOrder {
+	return predicate.TempOrder(sql.FieldContains(FieldLastTradeType, v))
+}
+
+// LastTradeTypeHasPrefix applies the HasPrefix predicate on the "last_trade_type" field.
+func LastTradeTypeHasPrefix(v string) predicate.TempOrder {
+	return predicate.TempOrder(sql.FieldHasPrefix(FieldLastTradeType, v))
+}
+
+// LastTradeTypeHasSuffix applies the HasSuffix predicate on the "last_trade_type" field.
+func LastTradeTypeHasSuffix(v string) predicate.TempOrder {
+	return predicate.TempOrder(sql.FieldHasSuffix(FieldLastTradeType, v))
+}
+
+// LastTradeTypeEqualFold applies the EqualFold predicate on the "last_trade_type" field.
+func LastTradeTypeEqualFold(v string) predicate.TempOrder {
+	return predicate.TempOrder(sql.FieldEqualFold(FieldLastTradeType, v))
+}
+
+// LastTradeTypeContainsFold applies the ContainsFold predicate on the "last_trade_type" field.
+func LastTradeTypeContainsFold(v string) predicate.TempOrder {
+	return predicate.TempOrder(sql.FieldContainsFold(FieldLastTradeType, v))
 }
 
 // NotifyURLEQ applies the EQ predicate on the "notify_url" field.

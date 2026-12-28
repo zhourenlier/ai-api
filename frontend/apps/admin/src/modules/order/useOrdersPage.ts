@@ -161,6 +161,17 @@ export function useOrdersPage() {
     }
   }
 
+  /** 手动向第三方网关查询未支付临时单实际支付状态并自动转正入账。 */
+  async function handleSyncTempOrderPay(row: AdminTempOrder) {
+    try {
+      await api.syncTempOrderPay(row.id);
+      ElMessage.success('已同步支付状态并转正入账');
+      await loadCurrentTab();
+    } catch (err) {
+      error.value = err;
+    }
+  }
+
   /** 手动重推单条外部 HTTP 回调通知任务。 */
   async function handleRetryCallback(row: AdminOrderCallback) {
     try {
@@ -209,6 +220,7 @@ export function useOrdersPage() {
     openOrderDetail,
     handleRefund,
     handleRetryFulfill,
+    handleSyncTempOrderPay,
     saveCallbackSetting,
     handleRetryCallback,
   };

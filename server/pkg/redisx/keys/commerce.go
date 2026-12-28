@@ -31,3 +31,18 @@ func CouponClaimLock(productID, userID int) string {
 func PublicCoupons(productID int) string {
 	return fmt.Sprintf("product:%d:coupons:public", productID)
 }
+
+// PaymentAccountByID 构造主库全局支付账号按整数 ID 查询的共享缓存键。
+func PaymentAccountByID(accountID int) string {
+	return fmt.Sprintf("master:payment_account:id:%d", accountID)
+}
+
+// PaymentAccountByCode 构造主库全局支付账号按唯一编码查询的共享缓存键。
+func PaymentAccountByCode(code string) string {
+	return fmt.Sprintf("master:payment_account:code:%s", code)
+}
+
+// PaymentChannelsSetting 构造单个产品支付渠道配置的共享缓存键。
+func PaymentChannelsSetting(productID int) string {
+	return fmt.Sprintf("product:%d:setting:payment_channels", productID)
+}

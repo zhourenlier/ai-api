@@ -4,9 +4,9 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
+	"project.com/pkg/httpmw"
 	"project.com/pkg/httpx"
 	"project.com/services/api/model"
-	"project.com/services/common"
 )
 
 type uploadSignRequest struct {
@@ -27,12 +27,12 @@ func NewStorageServer(storage StorageService) *StorageServer {
 
 // CreateUploadSign 为已登录用户签发限时对象存储 PUT 直传地址与规范对象 Key。
 func (s *StorageServer) CreateUploadSign(ctx *gin.Context) {
-	prod, ok := common.GetProductContext(ctx)
+	prod, ok := httpmw.GetProductContext(ctx)
 	if !ok {
 		httpx.Failure(ctx, http.StatusBadRequest, "PRODUCT_KEY_REQUIRED", "请求头缺少产品标识 X-Product-Key")
 		return
 	}
-	principal, authed := common.GetUserPrincipal(ctx)
+	principal, authed := httpmw.GetUserPrincipal(ctx)
 	if !authed || principal.UserID <= 0 {
 		httpx.Failure(ctx, http.StatusUnauthorized, "UNAUTHORIZED", "请先登录")
 		return

@@ -6,9 +6,9 @@ import (
 	"strings"
 
 	"github.com/gin-gonic/gin"
+	"project.com/pkg/httpmw"
 	"project.com/pkg/httpx"
 	"project.com/services/api/model"
-	"project.com/services/common"
 )
 
 type clientPlanPaymentConfigResponse struct {
@@ -60,7 +60,7 @@ func NewPlanServer(plans PlanService) *PlanServer {
 
 // List 按必传查询参数 type（1=会员套餐, 2=积分套餐）返回当前产品的启用态套餐列表。
 func (s *PlanServer) List(ctx *gin.Context) {
-	prod, ok := common.GetProductContext(ctx)
+	prod, ok := httpmw.GetProductContext(ctx)
 	if !ok {
 		httpx.Failure(ctx, http.StatusBadRequest, "PRODUCT_KEY_REQUIRED", "请求头缺少产品标识 X-Product-Key")
 		return
@@ -91,7 +91,7 @@ func (s *PlanServer) List(ctx *gin.Context) {
 
 // Get 按路径参数 :id 返回当前产品下唯一启用态套餐详情，禁用或已软删除返回 404。
 func (s *PlanServer) Get(ctx *gin.Context) {
-	prod, ok := common.GetProductContext(ctx)
+	prod, ok := httpmw.GetProductContext(ctx)
 	if !ok {
 		httpx.Failure(ctx, http.StatusBadRequest, "PRODUCT_KEY_REQUIRED", "请求头缺少产品标识 X-Product-Key")
 		return

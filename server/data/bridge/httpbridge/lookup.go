@@ -6,7 +6,7 @@ import (
 
 	"project.com/data/bridge"
 	defaultdata "project.com/data/default"
-	"project.com/services/common"
+	"project.com/pkg/httpmw"
 )
 
 // MasterLookupAdapter 将主库产品与维护通知 Provider 适配为 HTTP 中间件与连接池管理器所需的窄接口。
@@ -26,15 +26,15 @@ func NewMasterLookupAdapter(products *defaultdata.ProductProvider, notices *defa
 }
 
 // LookupProductByKey 按 X-Product-Key 查询主库产品信息，供 ResolveProduct 中间件使用。
-func (a *MasterLookupAdapter) LookupProductByKey(ctx context.Context, productKey string) (common.ProductContext, error) {
+func (a *MasterLookupAdapter) LookupProductByKey(ctx context.Context, productKey string) (httpmw.ProductContext, error) {
 	item, err := a.products.GetByKey(ctx, productKey)
 	if err != nil {
 		if defaultdata.IsNotFound(err) {
-			return common.ProductContext{}, common.ErrProductNotFound
+			return httpmw.ProductContext{}, httpmw.ErrProductNotFound
 		}
-		return common.ProductContext{}, err
+		return httpmw.ProductContext{}, err
 	}
-	return common.ProductContext{
+	return httpmw.ProductContext{
 		ID:        item.ID,
 		Key:       item.ProductKey,
 		DBName:    item.DbName,
@@ -44,7 +44,7 @@ func (a *MasterLookupAdapter) LookupProductByKey(ctx context.Context, productKey
 }
 
 // LookupActiveMaintenance 按整数 productID 查询该产品当前是否开启维护通知，供 CheckProductMaintenance 中间件使用。
-func (a *MasterLookupAdapter) LookupActiveMaintenance(ctx context.Context, productID int) (*common.MaintenanceInfo, error) {
+func (a *MasterLookupAdapter) LookupActiveMaintenance(ctx context.Context, productID int) (*httpmw.MaintenanceInfo, error) {
 	item, err := a.notices.GetEnabledByProductID(ctx, productID)
 	if err != nil {
 		if defaultdata.IsNotFound(err) {
@@ -52,7 +52,7 @@ func (a *MasterLookupAdapter) LookupActiveMaintenance(ctx context.Context, produ
 		}
 		return nil, err
 	}
-	return &common.MaintenanceInfo{
+	return &httpmw.MaintenanceInfo{
 		Title:   item.Title,
 		Content: item.Content,
 		StartAt: item.StartAt,

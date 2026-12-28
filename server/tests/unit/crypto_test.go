@@ -14,11 +14,11 @@ import (
 	sharedmodel "project.com/model"
 	"project.com/pkg/auth"
 	"project.com/pkg/cryptox"
+	"project.com/pkg/httpmw"
 	"project.com/pkg/httpx"
 	"project.com/pkg/internalauth"
 	"project.com/pkg/observability"
 	adminv1 "project.com/services/admin/api/v1"
-	"project.com/services/common"
 )
 
 func mustTestCipher(t *testing.T) *cryptox.Cipher {
@@ -87,16 +87,16 @@ func TestCryptoMiddlewareModesAndSysKeyBypassSecurity(t *testing.T) {
 	})
 	loader := &stubAuthStateLoader{
 		found: true,
-		state: common.UserAuthState{Status: sharedmodel.UserStatusEnabled, Sessions: map[string]common.UserSessionAuthState{}},
+		state: httpmw.UserAuthState{Status: sharedmodel.UserStatusEnabled, Sessions: map[string]httpmw.UserSessionAuthState{}},
 	}
-	authMW := common.NewOptionalUserAuthMiddleware(jwtVerifier, nil, observability.NewMetrics()).
+	authMW := httpmw.NewOptionalUserAuthMiddleware(jwtVerifier, nil, observability.NewMetrics()).
 		SetStateLoader(loader).
 		SetInternalVerifier(intVerifier)
-	cryptoMW := common.NewCryptoTransportMiddleware(conf.CryptoModeRequired, cipher)
+	cryptoMW := httpmw.NewCryptoTransportMiddleware(conf.CryptoModeRequired, cipher)
 
 	router := gin.New()
 	router.Use(func(ctx *gin.Context) {
-		ctx.Set(common.ProductContextKey, common.ProductContext{ID: 1, Key: "test"})
+		ctx.Set(httpmw.ProductContextKey, httpmw.ProductContext{ID: 1, Key: "test"})
 		ctx.Next()
 	})
 	router.Use(authMW.Handler(), cryptoMW.Handler())
@@ -137,8 +137,8 @@ func TestCryptoMiddlewareModesAndSysKeyBypassSecurity(t *testing.T) {
 	reqSys.Header.Set("Content-Type", "application/json")
 	wSys := httptest.NewRecorder()
 	router.ServeHTTP(wSys, reqSys)
-	if wSys.Code != http.StatusOK || wSys.Header().Get(common.HeaderEncrypted) != "" {
-		t.Fatalf("expected plain 200 for valid sysKey bypass, got %d enc=%q body=%s", wSys.Code, wSys.Header().Get(common.HeaderEncrypted), wSys.Body.String())
+	if wSys.Code != http.StatusOK || wSys.Header().Get(httpmw.HeaderEncrypted) != "" {
+		t.Fatalf("expected plain 200 for valid sysKey bypass, got %d enc=%q body=%s", wSys.Code, wSys.Header().Get(httpmw.HeaderEncrypted), wSys.Body.String())
 	}
 
 	// 4. POST 加密请求 -> 服务端透明解密业务处理 + 加密响应 data
@@ -146,11 +146,11 @@ func TestCryptoMiddlewareModesAndSysKeyBypassSecurity(t *testing.T) {
 	envBytes, _ := json.Marshal(env)
 	reqEnc := httptest.NewRequest(http.MethodPost, "/api/v1/echo", bytes.NewReader(envBytes))
 	reqEnc.Header.Set("Content-Type", "application/json")
-	reqEnc.Header.Set(common.HeaderEncrypt, cryptox.VersionV1)
+	reqEnc.Header.Set(httpmw.HeaderEncrypt, cryptox.VersionV1)
 	wEnc := httptest.NewRecorder()
 	router.ServeHTTP(wEnc, reqEnc)
-	if wEnc.Code != http.StatusOK || wEnc.Header().Get(common.HeaderEncrypted) != cryptox.VersionV1 {
-		t.Fatalf("expected encrypted 200, got %d enc=%q body=%s", wEnc.Code, wEnc.Header().Get(common.HeaderEncrypted), wEnc.Body.String())
+	if wEnc.Code != http.StatusOK || wEnc.Header().Get(httpmw.HeaderEncrypted) != cryptox.VersionV1 {
+		t.Fatalf("expected encrypted 200, got %d enc=%q body=%s", wEnc.Code, wEnc.Header().Get(httpmw.HeaderEncrypted), wEnc.Body.String())
 	}
 	var respEnv struct {
 		Code string               `json:"code"`
@@ -167,11 +167,11 @@ func TestCryptoMiddlewareModesAndSysKeyBypassSecurity(t *testing.T) {
 	// 5. GET 加密请求（使用 X-Encrypt-Key）-> 加密响应 data
 	wrappedKey, _ := cipher.WrapKey(aesKey)
 	reqGet := httptest.NewRequest(http.MethodGet, "/api/v1/ping", nil)
-	reqGet.Header.Set(common.HeaderEncrypt, cryptox.VersionV1)
-	reqGet.Header.Set(common.HeaderEncryptKey, wrappedKey)
+	reqGet.Header.Set(httpmw.HeaderEncrypt, cryptox.VersionV1)
+	reqGet.Header.Set(httpmw.HeaderEncryptKey, wrappedKey)
 	wGet := httptest.NewRecorder()
 	router.ServeHTTP(wGet, reqGet)
-	if wGet.Code != http.StatusOK || wGet.Header().Get(common.HeaderEncrypted) != cryptox.VersionV1 {
+	if wGet.Code != http.StatusOK || wGet.Header().Get(httpmw.HeaderEncrypted) != cryptox.VersionV1 {
 		t.Fatalf("expected encrypted GET 200, got %d body=%s", wGet.Code, wGet.Body.String())
 	}
 
@@ -180,7 +180,7 @@ func TestCryptoMiddlewareModesAndSysKeyBypassSecurity(t *testing.T) {
 	reqSub = reqSub.WithContext(httpx.WithBatchSubRequest(reqSub.Context()))
 	wSub := httptest.NewRecorder()
 	router.ServeHTTP(wSub, reqSub)
-	if wSub.Code != http.StatusOK || wSub.Header().Get(common.HeaderEncrypted) != "" {
+	if wSub.Code != http.StatusOK || wSub.Header().Get(httpmw.HeaderEncrypted) != "" {
 		t.Fatalf("expected plain 200 for batch subrequest, got %d body=%s", wSub.Code, wSub.Body.String())
 	}
 }
@@ -238,7 +238,7 @@ func TestAdminCryptoDebugServer(t *testing.T) {
 
 func TestCommonMiddlewareCORSAndPanicEnvelope(t *testing.T) {
 	gin.SetMode(gin.TestMode)
-	mw := common.NewMiddleware(&conf.Configs{
+	mw := httpmw.NewMiddleware(&conf.Configs{
 		Server: conf.Server{Service: "api"},
 		Other:  conf.Other{AllowOrigins: []string{"http://localhost:5174"}},
 	}, nil)

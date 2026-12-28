@@ -17,6 +17,7 @@ type OrderRefundCreateInput struct {
 	OrderNo         string
 	UserID          int
 	PayChannel      int
+	PayAccountID    int
 	RefundCents     int64
 	UserCouponID    int
 	ChannelRefundNo string
@@ -57,6 +58,7 @@ func (p *OrderRefundProvider) Create(ctx context.Context, input OrderRefundCreat
 		SetOrderNo(input.OrderNo).
 		SetUserID(input.UserID).
 		SetPayChannel(input.PayChannel).
+		SetPayAccountID(input.PayAccountID).
 		SetRefundCents(input.RefundCents).
 		SetUserCouponID(input.UserCouponID).
 		SetStatus(sharedmodel.OrderRefundStatusProcessing).
@@ -109,6 +111,21 @@ func (p *OrderRefundProvider) List(ctx context.Context, filter OrderRefundListFi
 	return items, total, err
 }
 
+// MarkFailed 当第三方网关明确拒绝退款时将处理中退款单标记为失败（status=3），自动释放部分唯一索引允许再次重试。
+func (p *OrderRefundProvider) MarkFailed(ctx context.Context, refundNo, reason string, now time.Time) (int, error) {
+	builder := p.client.OrderRefund.Update().
+		Where(
+			orderrefund.RefundNoEQ(strings.TrimSpace(refundNo)),
+			orderrefund.StatusEQ(sharedmodel.OrderRefundStatusProcessing),
+		).
+		SetStatus(sharedmodel.OrderRefundStatusFailed).
+		SetUpdatedAt(now)
+	if trimmed := strings.TrimSpace(reason); trimmed != "" {
+		builder.SetReason(trimmed)
+	}
+	return builder.Save(ctx)
+}
+
 // MarkSucceeded 在退款异步回收队列完成退券与会员回收后，将退款单状态更新为已完成（status=2）。
 func (p *OrderRefundProvider) MarkSucceeded(ctx context.Context, refundNo string, now time.Time) (int, error) {
 	return p.client.OrderRefund.Update().
@@ -120,4 +137,35 @@ func (p *OrderRefundProvider) MarkSucceeded(ctx context.Context, refundNo string
 		SetRefundedAt(now).
 		SetUpdatedAt(now).
 		Save(ctx)
+}
+
+// UpdateChannelResult 在收到第三方退款同步/异步确认后回填渠道退款流水号与原始报文。
+func (p *OrderRefundProvider) UpdateChannelResult(ctx context.Context, refundNo, channelRefundNo string, raw map[string]any, now time.Time) error {
+	builder := p.client.OrderRefund.Update().
+		Where(orderrefund.RefundNoEQ(strings.TrimSpace(refundNo))).
+		SetUpdatedAt(now)
+	if strings.TrimSpace(channelRefundNo) != "" {
+		builder.SetChannelRefundNo(strings.TrimSpace(channelRefundNo))
+	}
+	if len(raw) > 0 {
+		builder.SetRefundNotifyRaw(raw)
+	}
+	_, err := builder.Save(ctx)
+	return err
+}
+
+// ListProcessingBefore 查询创建时间早于指定阈值且仍处于处理中（status=1）的三方渠道退款单，供 Worker 对账轮询。
+func (p *OrderRefundProvider) ListProcessingBefore(ctx context.Context, cutoff time.Time, limit int) ([]*ent.OrderRefund, error) {
+	if limit <= 0 {
+		limit = 50
+	}
+	return p.client.OrderRefund.Query().
+		Where(
+			orderrefund.StatusEQ(sharedmodel.OrderRefundStatusProcessing),
+			orderrefund.PayChannelNEQ(sharedmodel.PayChannelCoupon),
+			orderrefund.CreatedAtLTE(cutoff),
+		).
+		Order(ent.Asc(orderrefund.FieldID)).
+		Limit(limit).
+		All(ctx)
 }

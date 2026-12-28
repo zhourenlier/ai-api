@@ -14,12 +14,12 @@ import (
 
 	"github.com/gin-gonic/gin"
 	sharedmodel "project.com/model"
+	"project.com/pkg/httpmw"
 	"project.com/pkg/messaging"
 	"project.com/pkg/paygateway"
 	"project.com/pkg/webhook"
 	"project.com/services/admin/api/v1/commerce"
 	adminmodel "project.com/services/admin/model"
-	"project.com/services/common"
 	"project.com/services/worker/consumer/handlers"
 )
 
@@ -144,7 +144,7 @@ func TestPaymentCallbackSecretMaskingAndAdminHandler(t *testing.T) {
 	})
 	router := gin.New()
 	router.Use(func(c *gin.Context) {
-		c.Set(common.ProductContextKey, common.ProductContext{ID: 1, Key: "demo", QueueMode: "shared"})
+		c.Set(httpmw.ProductContextKey, httpmw.ProductContext{ID: 1, Key: "demo", QueueMode: "shared"})
 		c.Next()
 	})
 	router.GET("/admin/v1/product-settings/payment-callback", srv.GetPaymentCallbackSetting)
@@ -195,6 +195,9 @@ func (s *stubAdminOrderService) RefundOrder(_ context.Context, _ adminmodel.Admi
 	return adminmodel.AdminOrderRefund{}, nil
 }
 func (s *stubAdminOrderService) RetryFulfill(_ context.Context, _ int, _, _ string, _ int, _ string) (adminmodel.AdminOrder, error) {
+	return s.order, nil
+}
+func (s *stubAdminOrderService) SyncTempOrderPay(_ context.Context, _ int, _, _ string, _ int, _ string) (adminmodel.AdminOrder, error) {
 	return s.order, nil
 }
 func (s *stubAdminOrderService) ListRefunds(_ context.Context, _ int, _ adminmodel.AdminOrderRefundListFilter, _ adminmodel.Page) ([]adminmodel.AdminOrderRefund, int, error) {

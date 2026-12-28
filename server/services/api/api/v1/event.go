@@ -4,9 +4,9 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
+	"project.com/pkg/httpmw"
 	"project.com/pkg/httpx"
 	"project.com/services/api/model"
-	"project.com/services/common"
 )
 
 type sourceEventReportRequest struct {
@@ -33,12 +33,12 @@ func NewEventServer(events EventService) *EventServer {
 
 // Report 接收客户端事件上报，自动读取经中间件校验（并可能由登录 Token 覆盖）的设备码并异步投递消费队列，返回 HTTP 202。
 func (s *EventServer) Report(ctx *gin.Context) {
-	prod, ok := common.GetProductContext(ctx)
+	prod, ok := httpmw.GetProductContext(ctx)
 	if !ok {
 		httpx.Failure(ctx, http.StatusBadRequest, "PRODUCT_KEY_REQUIRED", "请求头缺少产品标识 X-Product-Key")
 		return
 	}
-	deviceCode := common.GetDeviceCode(ctx)
+	deviceCode := httpmw.GetDeviceCode(ctx)
 	if deviceCode == "" {
 		httpx.Failure(ctx, http.StatusBadRequest, "DEVICE_CODE_REQUIRED", "请求头缺少设备标识 X-Device-Code")
 		return
@@ -58,7 +58,7 @@ func (s *EventServer) Report(ctx *gin.Context) {
 		Source:     body.Source,
 		EventType:  body.EventType,
 		DeviceCode: deviceCode,
-		Os:         common.GetDeviceOs(ctx),
+		Os:         httpmw.GetDeviceOs(ctx),
 	}, requestIDValue)
 	if err != nil {
 		writeError(ctx, err)

@@ -32,6 +32,7 @@ func wireWorker(config *conf.Configs, opts worker.Options) (*worker.Application,
 		return nil, nil, err
 	}
 	productProvider := data.NewProductProvider(dataData)
+	paymentAccountProvider := data.NewPaymentAccountProvider(dataData)
 	outboxEventProvider := data.NewOutboxEventProvider(dataData)
 	processedMessageProvider := data.NewProcessedMessageProvider(dataData)
 	adminOperationLogProvider := data.NewAdminOperationLogProvider(dataData)
@@ -50,22 +51,23 @@ func wireWorker(config *conf.Configs, opts worker.Options) (*worker.Application,
 	sender := provideSMSSender(config, logger)
 	emailSender := provideEmailSender(config, logger)
 	deps := worker.Deps{
-		Config:        config,
-		Options:       opts,
-		Logger:        logger,
-		Metrics:       metrics,
-		Products:      productProvider,
-		Outbox:        outboxEventProvider,
-		Processed:     processedMessageProvider,
-		OperationLogs: adminOperationLogProvider,
-		LoginLogs:     adminLoginLogProvider,
-		MessageClient: client,
-		FailedStore:   failedMessageStore,
-		ProductDBs:    productDBManager,
-		RedisCache:    cache,
-		RedisLocker:   locker,
-		SMSSender:     sender,
-		EmailSender:   emailSender,
+		Config:          config,
+		Options:         opts,
+		Logger:          logger,
+		Metrics:         metrics,
+		Products:        productProvider,
+		PaymentAccounts: paymentAccountProvider,
+		Outbox:          outboxEventProvider,
+		Processed:       processedMessageProvider,
+		OperationLogs:   adminOperationLogProvider,
+		LoginLogs:       adminLoginLogProvider,
+		MessageClient:   client,
+		FailedStore:     failedMessageStore,
+		ProductDBs:      productDBManager,
+		RedisCache:      cache,
+		RedisLocker:     locker,
+		SMSSender:       sender,
+		EmailSender:     emailSender,
 	}
 	application, err := worker.NewApplicationFromDeps(deps)
 	if err != nil {

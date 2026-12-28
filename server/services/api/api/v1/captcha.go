@@ -4,9 +4,9 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
+	"project.com/pkg/httpmw"
 	"project.com/pkg/httpx"
 	"project.com/services/api/model"
-	"project.com/services/common"
 )
 
 type slideCaptchaChallengeResponse struct {
@@ -43,12 +43,12 @@ func NewCaptchaServer(captcha CaptchaService) *CaptchaServer {
 
 // CreateSlide 生成滑动拼图验证码底图与拼图块，并将目标坐标写入 Redis 绑定当前产品与设备。
 func (s *CaptchaServer) CreateSlide(ctx *gin.Context) {
-	prod, ok := common.GetProductContext(ctx)
+	prod, ok := httpmw.GetProductContext(ctx)
 	if !ok {
 		httpx.Failure(ctx, http.StatusBadRequest, "PRODUCT_KEY_REQUIRED", "请求头缺少产品标识 X-Product-Key")
 		return
 	}
-	res, err := s.captcha.CreateSlide(ctx.Request.Context(), productTarget(prod), common.GetDeviceCode(ctx))
+	res, err := s.captcha.CreateSlide(ctx.Request.Context(), productTarget(prod), httpmw.GetDeviceCode(ctx))
 	if err != nil {
 		writeError(ctx, err)
 		return
@@ -69,7 +69,7 @@ func (s *CaptchaServer) CreateSlide(ctx *gin.Context) {
 
 // VerifySlide 核验客户端提交的滑动拼图坐标，验证通过后返回一次性短时效票据 captchaTicket。
 func (s *CaptchaServer) VerifySlide(ctx *gin.Context) {
-	prod, ok := common.GetProductContext(ctx)
+	prod, ok := httpmw.GetProductContext(ctx)
 	if !ok {
 		httpx.Failure(ctx, http.StatusBadRequest, "PRODUCT_KEY_REQUIRED", "请求头缺少产品标识 X-Product-Key")
 		return
@@ -83,7 +83,7 @@ func (s *CaptchaServer) VerifySlide(ctx *gin.Context) {
 		CaptchaID:  body.CaptchaID,
 		X:          body.X,
 		Y:          body.Y,
-		DeviceCode: common.GetDeviceCode(ctx),
+		DeviceCode: httpmw.GetDeviceCode(ctx),
 	})
 	if err != nil {
 		writeError(ctx, err)

@@ -7,9 +7,9 @@ import (
 	"strings"
 
 	"github.com/gin-gonic/gin"
+	"project.com/pkg/httpmw"
 	"project.com/pkg/httpx"
 	"project.com/services/admin/model"
-	"project.com/services/common"
 )
 
 // OAuthAppService 定义管理端第三方主体、应用账号池与产品选用配置的业务接口。
@@ -265,7 +265,7 @@ func (s *OAuthAppServer) DeleteApp(ctx *gin.Context) {
 
 // GetProductSetting 查询当前所选产品的第三方登录应用选用配置。
 func (s *OAuthAppServer) GetProductSetting(ctx *gin.Context) {
-	prod, ok := common.GetProductContext(ctx)
+	prod, ok := httpmw.GetProductContext(ctx)
 	if !ok {
 		httpx.Failure(ctx, http.StatusBadRequest, "PRODUCT_KEY_REQUIRED", "请求头缺少产品标识 X-Product-Key")
 		return
@@ -280,7 +280,7 @@ func (s *OAuthAppServer) GetProductSetting(ctx *gin.Context) {
 
 // UpdateProductSetting 保存当前所选产品的第三方登录应用选用配置。
 func (s *OAuthAppServer) UpdateProductSetting(ctx *gin.Context) {
-	prod, ok := common.GetProductContext(ctx)
+	prod, ok := httpmw.GetProductContext(ctx)
 	if !ok {
 		httpx.Failure(ctx, http.StatusBadRequest, "PRODUCT_KEY_REQUIRED", "请求头缺少产品标识 X-Product-Key")
 		return

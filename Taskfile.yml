@@ -23,9 +23,9 @@ tasks:
       - node tests/validation/check-secrets.mjs
 
   wire:generate:
-    desc: 重新生成 API、Admin 与 Worker 服务的 Wire 注入器
+    desc: 重新生成 API、Admin、Common 与 Worker 服务的 Wire 注入器
     cmds:
-      - go -C server run -mod=mod github.com/google/wire/cmd/wire ./services/api/cmd/server ./services/admin/cmd/server ./services/worker/cmd/worker
+      - go -C server run -mod=mod github.com/google/wire/cmd/wire ./services/api/cmd/server ./services/admin/cmd/server ./services/common/cmd/server ./services/worker/cmd/worker
 
   wire:check:
     desc: 校验 Wire 生成文件
@@ -131,6 +131,11 @@ tasks:
     desc: 启动管理后台 HTTP API（默认 :8001）
     cmds:
       - go -C server run ./services/admin/cmd/server {{.CLI_ARGS}}
+
+  common:run:
+    desc: 启动公共支付页与第三方 Webhook 网关服务（默认 :8002）
+    cmds:
+      - go -C server run ./services/common/cmd/server {{.CLI_ARGS}}
 
   worker:run:
     desc: 启动公用 RabbitMQ 消费 Worker（支持 -- -queue=platform|product|sms|all 或逗号组合 -concurrency=N）

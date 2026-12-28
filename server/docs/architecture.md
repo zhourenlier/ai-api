@@ -2,7 +2,7 @@
 
 ## 分层、模块化封装与组合根
 
-HTTP 服务依赖只能由 `cmd → internal/server → api/router → api/v1 → internal/biz → internal/repository → data/pkg` 向下流动；`pkg` 与 `services/common` 不得依赖业务服务、数据层或 Ent。`api` 与 `admin` 使用 Google Wire 生成组合根，Worker 使用普通应用工厂。
+HTTP 服务依赖只能由 `cmd → internal/server → api/router → api/v1 → internal/biz → internal/repository → data/pkg` 向下流动；`pkg`（含 `pkg/httpmw` 中间件库）不得依赖业务服务、数据层或 Ent。`api`、`admin` 与 `common` 使用 Google Wire 生成组合根，Worker 使用 Wire 依赖装配。
 
 - `internal/server` 仅创建 Gin engine、挂载中间件并调用路由注册；`api/router.go` 仅组织路径、路由组及中间件；`api/v1` 仅负责请求绑定、上下文读取与响应转换。
 - `biz` 按模块定义 `XxxUsecase`，只依赖本服务 Repository；`repository` 按模块定义 `XxxRepository`，对外隐藏 Ent 并统一完成实体映射与错误分类；每层 `provider.go` 仅聚合 Wire ProviderSet。
@@ -26,8 +26,9 @@ HTTP 服务依赖只能由 `cmd → internal/server → api/router → api/v1 �
 ## 运行进程
 
 - `services/api/cmd/server`：用户 HTTP API，默认 `:8000`。
-- `services/admin/cmd/server`：管理 HTTP API，默认 `:8001`（配套 `cmd/bootstrap`、`cmd/purge-logs`）。
-- `services/worker/cmd/worker`：RabbitMQ 消费进程，同时承载主库 Outbox 补发程序（`relay`）与每周定时清理（`purge`）。
+- `services/admin/cmd/server`：管理 HTTP API，默认 `:8001`（配套 `cmd/seed`、`cmd/migrate`、`cmd/outbox`）。
+- `services/common/cmd/server`：跨产品轻量公共支付页（`GET /pay/:product_key/:order_no`）与第三方异步 Webhook 网关（`POST /webhooks/:provider/notify(/:account_code)`），默认 `:8002`。
+- `services/worker/cmd/worker`：RabbitMQ 消费进程，同时承载主库 Outbox 补发程序（`relay`）、公共定时清理（`purge`）与订单履约/回调/三方退款对账自愈（`orderReconciler`）。
 - `cmd/migrate`：显式 PostgreSQL Ent 迁移，支持 `--scope=master|products|all`、`--product=<key>`、`--source=default|override`。
 - `cmd/outbox`：Outbox 运维工具，支持 `stats` / `requeue` / `purge`。
 

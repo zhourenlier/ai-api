@@ -37,7 +37,7 @@ function checkInternal(directory) {
 
 walk(server);
 checkInternal(join(server, 'services'));
-for (const service of ['api', 'admin']) {
+for (const service of ['api', 'admin', 'common']) {
   const serviceRoot = join(server, 'services', service);
   for (const forbidden of ['internal/handler', 'internal/service']) {
     const removed = join(serviceRoot, forbidden);
@@ -45,14 +45,14 @@ for (const service of ['api', 'admin']) {
   }
   const router = join(serviceRoot, 'api', 'router.go');
   if (!existsSync(router)) architectureViolations.push(`${service}/api/router.go 缺失`);
-  else if (/services\/(?:api|admin)\/internal\/(?:biz|repository)|data\/default\/ent/.test(readFileSync(router, 'utf8'))) architectureViolations.push(`${service}/api/router.go 不得依赖业务或数据层`);
+  else if (/services\/(?:api|admin|common)\/internal\/(?:biz|repository)|data\/default\/ent/.test(readFileSync(router, 'utf8'))) architectureViolations.push(`${service}/api/router.go 不得依赖业务或数据层`);
 }
-const common = join(server, 'services', 'common');
-if (!existsSync(join(common, 'provider.go')) || !existsSync(join(common, 'health.go')) || !existsSync(join(common, 'middleware.go'))) architectureViolations.push('services/common 必须提供 health、middleware 与 ProviderSet');
-for (const entry of readdirSync(common)) {
+const httpmw = join(server, 'pkg', 'httpmw');
+if (!existsSync(join(httpmw, 'provider.go')) || !existsSync(join(httpmw, 'health.go')) || !existsSync(join(httpmw, 'middleware.go'))) architectureViolations.push('pkg/httpmw 必须提供 health、middleware 与 ProviderSet');
+for (const entry of readdirSync(httpmw)) {
   if (!entry.endsWith('.go')) continue;
-  const source = readFileSync(join(common, entry), 'utf8');
-  if (/project\.com\/services\/(?:api|admin|worker)|project\.com\/data\/(?:default|product)(?:\/ent)?/.test(source)) architectureViolations.push(`services/common/${entry} 不得依赖服务业务或数据层`);
+  const source = readFileSync(join(httpmw, entry), 'utf8');
+  if (/project\.com\/services\/(?:api|admin|common|worker)|project\.com\/data\/(?:default|product)(?:\/ent)?/.test(source)) architectureViolations.push(`pkg/httpmw/${entry} 不得依赖服务业务或数据层`);
 }
 if (queryViolations.length || testViolations.length || missingProviders.length || architectureViolations.length) {
   if (queryViolations.length) console.error(`仅 data/default 与 data/product 可构造 Ent 查询或事务:\n${queryViolations.join('\n')}`);

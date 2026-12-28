@@ -68,8 +68,16 @@ export type ClientMembershipSummary = components['schemas']['ClientMembershipSum
 export type ClientMembershipGrant = components['schemas']['ClientMembershipGrant'];
 export type ClientMembershipGrantPage = components['schemas']['ClientMembershipGrantPage'];
 export type ClientOrderPreview = components['schemas']['ClientOrderPreview'];
-export type ClientOrderView = components['schemas']['ClientOrderView'];
+export type ClientOrderView = components['schemas']['ClientOrderView'] & {
+  payToken?: string;
+  checkoutUrl?: string;
+  channelTradeNo?: string;
+};
 export type ClientOrderPage = components['schemas']['ClientOrderPage'];
+export type OrderCheckoutSummary = components['schemas']['OrderCheckoutSummary'];
+export type OrderPayInitiateInput = components['schemas']['OrderPayInitiateRequest'];
+export type OrderPayInitiateResult = components['schemas']['OrderPayInitiateResult'];
+export type OrderPaySyncInput = components['schemas']['OrderPaySyncRequest'];
 
 export interface PageQuery {
   page?: number;

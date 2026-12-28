@@ -55,6 +55,8 @@ type Order struct {
 	CouponID int `json:"coupon_id,omitempty"`
 	// PayChannel holds the value of the "pay_channel" field.
 	PayChannel int `json:"pay_channel,omitempty"`
+	// PayAccountID holds the value of the "pay_account_id" field.
+	PayAccountID int `json:"pay_account_id,omitempty"`
 	// ChannelTradeNo holds the value of the "channel_trade_no" field.
 	ChannelTradeNo string `json:"channel_trade_no,omitempty"`
 	// PayStatus holds the value of the "pay_status" field.
@@ -89,7 +91,7 @@ func (*Order) scanValues(columns []string) ([]any, error) {
 			values[i] = new([]byte)
 		case order.FieldIsCustomPrice:
 			values[i] = new(sql.NullBool)
-		case order.FieldID, order.FieldUserID, order.FieldPlanID, order.FieldPlanType, order.FieldPlanPriceCents, order.FieldOrderAmountCents, order.FieldDiscountCents, order.FieldPaidCents, order.FieldRefundedCents, order.FieldUserCouponID, order.FieldCouponID, order.FieldPayChannel, order.FieldPayStatus, order.FieldFulfillStatus:
+		case order.FieldID, order.FieldUserID, order.FieldPlanID, order.FieldPlanType, order.FieldPlanPriceCents, order.FieldOrderAmountCents, order.FieldDiscountCents, order.FieldPaidCents, order.FieldRefundedCents, order.FieldUserCouponID, order.FieldCouponID, order.FieldPayChannel, order.FieldPayAccountID, order.FieldPayStatus, order.FieldFulfillStatus:
 			values[i] = new(sql.NullInt64)
 		case order.FieldOrderNo, order.FieldBizOrderNo, order.FieldSourceClient, order.FieldPlanName, order.FieldCurrency, order.FieldChannelTradeNo, order.FieldNotifyURL:
 			values[i] = new(sql.NullString)
@@ -225,6 +227,12 @@ func (_m *Order) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field pay_channel", values[i])
 			} else if value.Valid {
 				_m.PayChannel = int(value.Int64)
+			}
+		case order.FieldPayAccountID:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field pay_account_id", values[i])
+			} else if value.Valid {
+				_m.PayAccountID = int(value.Int64)
 			}
 		case order.FieldChannelTradeNo:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -385,6 +393,9 @@ func (_m *Order) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("pay_channel=")
 	builder.WriteString(fmt.Sprintf("%v", _m.PayChannel))
+	builder.WriteString(", ")
+	builder.WriteString("pay_account_id=")
+	builder.WriteString(fmt.Sprintf("%v", _m.PayAccountID))
 	builder.WriteString(", ")
 	builder.WriteString("channel_trade_no=")
 	builder.WriteString(_m.ChannelTradeNo)

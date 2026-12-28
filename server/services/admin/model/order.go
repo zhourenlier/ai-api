@@ -27,6 +27,7 @@ type AdminOrder struct {
 	UserCouponID     int
 	CouponID         int
 	PayChannel       int
+	PayAccountID     int
 	ChannelTradeNo   string
 	PayStatus        int
 	FulfillStatus    int

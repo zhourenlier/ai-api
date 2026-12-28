@@ -316,6 +316,62 @@ func (_u *TempOrderUpdate) AddCouponID(v int) *TempOrderUpdate {
 	return _u
 }
 
+// SetPayAccountID sets the "pay_account_id" field.
+func (_u *TempOrderUpdate) SetPayAccountID(v int) *TempOrderUpdate {
+	_u.mutation.ResetPayAccountID()
+	_u.mutation.SetPayAccountID(v)
+	return _u
+}
+
+// SetNillablePayAccountID sets the "pay_account_id" field if the given value is not nil.
+func (_u *TempOrderUpdate) SetNillablePayAccountID(v *int) *TempOrderUpdate {
+	if v != nil {
+		_u.SetPayAccountID(*v)
+	}
+	return _u
+}
+
+// AddPayAccountID adds value to the "pay_account_id" field.
+func (_u *TempOrderUpdate) AddPayAccountID(v int) *TempOrderUpdate {
+	_u.mutation.AddPayAccountID(v)
+	return _u
+}
+
+// SetLastPayChannel sets the "last_pay_channel" field.
+func (_u *TempOrderUpdate) SetLastPayChannel(v int) *TempOrderUpdate {
+	_u.mutation.ResetLastPayChannel()
+	_u.mutation.SetLastPayChannel(v)
+	return _u
+}
+
+// SetNillableLastPayChannel sets the "last_pay_channel" field if the given value is not nil.
+func (_u *TempOrderUpdate) SetNillableLastPayChannel(v *int) *TempOrderUpdate {
+	if v != nil {
+		_u.SetLastPayChannel(*v)
+	}
+	return _u
+}
+
+// AddLastPayChannel adds value to the "last_pay_channel" field.
+func (_u *TempOrderUpdate) AddLastPayChannel(v int) *TempOrderUpdate {
+	_u.mutation.AddLastPayChannel(v)
+	return _u
+}
+
+// SetLastTradeType sets the "last_trade_type" field.
+func (_u *TempOrderUpdate) SetLastTradeType(v string) *TempOrderUpdate {
+	_u.mutation.SetLastTradeType(v)
+	return _u
+}
+
+// SetNillableLastTradeType sets the "last_trade_type" field if the given value is not nil.
+func (_u *TempOrderUpdate) SetNillableLastTradeType(v *string) *TempOrderUpdate {
+	if v != nil {
+		_u.SetLastTradeType(*v)
+	}
+	return _u
+}
+
 // SetNotifyURL sets the "notify_url" field.
 func (_u *TempOrderUpdate) SetNotifyURL(v string) *TempOrderUpdate {
 	_u.mutation.SetNotifyURL(v)
@@ -524,6 +580,11 @@ func (_u *TempOrderUpdate) check() error {
 			return &ValidationError{Name: "currency", err: fmt.Errorf(`ent: validator failed for field "TempOrder.currency": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.LastTradeType(); ok {
+		if err := temporder.LastTradeTypeValidator(v); err != nil {
+			return &ValidationError{Name: "last_trade_type", err: fmt.Errorf(`ent: validator failed for field "TempOrder.last_trade_type": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.NotifyURL(); ok {
 		if err := temporder.NotifyURLValidator(v); err != nil {
 			return &ValidationError{Name: "notify_url", err: fmt.Errorf(`ent: validator failed for field "TempOrder.notify_url": %w`, err)}
@@ -633,6 +694,21 @@ func (_u *TempOrderUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.AddedCouponID(); ok {
 		_spec.AddField(temporder.FieldCouponID, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.PayAccountID(); ok {
+		_spec.SetField(temporder.FieldPayAccountID, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedPayAccountID(); ok {
+		_spec.AddField(temporder.FieldPayAccountID, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.LastPayChannel(); ok {
+		_spec.SetField(temporder.FieldLastPayChannel, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedLastPayChannel(); ok {
+		_spec.AddField(temporder.FieldLastPayChannel, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.LastTradeType(); ok {
+		_spec.SetField(temporder.FieldLastTradeType, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.NotifyURL(); ok {
 		_spec.SetField(temporder.FieldNotifyURL, field.TypeString, value)
@@ -977,6 +1053,62 @@ func (_u *TempOrderUpdateOne) AddCouponID(v int) *TempOrderUpdateOne {
 	return _u
 }
 
+// SetPayAccountID sets the "pay_account_id" field.
+func (_u *TempOrderUpdateOne) SetPayAccountID(v int) *TempOrderUpdateOne {
+	_u.mutation.ResetPayAccountID()
+	_u.mutation.SetPayAccountID(v)
+	return _u
+}
+
+// SetNillablePayAccountID sets the "pay_account_id" field if the given value is not nil.
+func (_u *TempOrderUpdateOne) SetNillablePayAccountID(v *int) *TempOrderUpdateOne {
+	if v != nil {
+		_u.SetPayAccountID(*v)
+	}
+	return _u
+}
+
+// AddPayAccountID adds value to the "pay_account_id" field.
+func (_u *TempOrderUpdateOne) AddPayAccountID(v int) *TempOrderUpdateOne {
+	_u.mutation.AddPayAccountID(v)
+	return _u
+}
+
+// SetLastPayChannel sets the "last_pay_channel" field.
+func (_u *TempOrderUpdateOne) SetLastPayChannel(v int) *TempOrderUpdateOne {
+	_u.mutation.ResetLastPayChannel()
+	_u.mutation.SetLastPayChannel(v)
+	return _u
+}
+
+// SetNillableLastPayChannel sets the "last_pay_channel" field if the given value is not nil.
+func (_u *TempOrderUpdateOne) SetNillableLastPayChannel(v *int) *TempOrderUpdateOne {
+	if v != nil {
+		_u.SetLastPayChannel(*v)
+	}
+	return _u
+}
+
+// AddLastPayChannel adds value to the "last_pay_channel" field.
+func (_u *TempOrderUpdateOne) AddLastPayChannel(v int) *TempOrderUpdateOne {
+	_u.mutation.AddLastPayChannel(v)
+	return _u
+}
+
+// SetLastTradeType sets the "last_trade_type" field.
+func (_u *TempOrderUpdateOne) SetLastTradeType(v string) *TempOrderUpdateOne {
+	_u.mutation.SetLastTradeType(v)
+	return _u
+}
+
+// SetNillableLastTradeType sets the "last_trade_type" field if the given value is not nil.
+func (_u *TempOrderUpdateOne) SetNillableLastTradeType(v *string) *TempOrderUpdateOne {
+	if v != nil {
+		_u.SetLastTradeType(*v)
+	}
+	return _u
+}
+
 // SetNotifyURL sets the "notify_url" field.
 func (_u *TempOrderUpdateOne) SetNotifyURL(v string) *TempOrderUpdateOne {
 	_u.mutation.SetNotifyURL(v)
@@ -1198,6 +1330,11 @@ func (_u *TempOrderUpdateOne) check() error {
 			return &ValidationError{Name: "currency", err: fmt.Errorf(`ent: validator failed for field "TempOrder.currency": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.LastTradeType(); ok {
+		if err := temporder.LastTradeTypeValidator(v); err != nil {
+			return &ValidationError{Name: "last_trade_type", err: fmt.Errorf(`ent: validator failed for field "TempOrder.last_trade_type": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.NotifyURL(); ok {
 		if err := temporder.NotifyURLValidator(v); err != nil {
 			return &ValidationError{Name: "notify_url", err: fmt.Errorf(`ent: validator failed for field "TempOrder.notify_url": %w`, err)}
@@ -1324,6 +1461,21 @@ func (_u *TempOrderUpdateOne) sqlSave(ctx context.Context) (_node *TempOrder, er
 	}
 	if value, ok := _u.mutation.AddedCouponID(); ok {
 		_spec.AddField(temporder.FieldCouponID, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.PayAccountID(); ok {
+		_spec.SetField(temporder.FieldPayAccountID, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedPayAccountID(); ok {
+		_spec.AddField(temporder.FieldPayAccountID, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.LastPayChannel(); ok {
+		_spec.SetField(temporder.FieldLastPayChannel, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedLastPayChannel(); ok {
+		_spec.AddField(temporder.FieldLastPayChannel, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.LastTradeType(); ok {
+		_spec.SetField(temporder.FieldLastTradeType, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.NotifyURL(); ok {
 		_spec.SetField(temporder.FieldNotifyURL, field.TypeString, value)

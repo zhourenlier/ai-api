@@ -219,6 +219,20 @@ func (_c *OrderCreate) SetPayChannel(v int) *OrderCreate {
 	return _c
 }
 
+// SetPayAccountID sets the "pay_account_id" field.
+func (_c *OrderCreate) SetPayAccountID(v int) *OrderCreate {
+	_c.mutation.SetPayAccountID(v)
+	return _c
+}
+
+// SetNillablePayAccountID sets the "pay_account_id" field if the given value is not nil.
+func (_c *OrderCreate) SetNillablePayAccountID(v *int) *OrderCreate {
+	if v != nil {
+		_c.SetPayAccountID(*v)
+	}
+	return _c
+}
+
 // SetChannelTradeNo sets the "channel_trade_no" field.
 func (_c *OrderCreate) SetChannelTradeNo(v string) *OrderCreate {
 	_c.mutation.SetChannelTradeNo(v)
@@ -428,6 +442,10 @@ func (_c *OrderCreate) defaults() {
 		v := order.DefaultCouponID
 		_c.mutation.SetCouponID(v)
 	}
+	if _, ok := _c.mutation.PayAccountID(); !ok {
+		v := order.DefaultPayAccountID
+		_c.mutation.SetPayAccountID(v)
+	}
 	if _, ok := _c.mutation.ChannelTradeNo(); !ok {
 		v := order.DefaultChannelTradeNo
 		_c.mutation.SetChannelTradeNo(v)
@@ -544,6 +562,9 @@ func (_c *OrderCreate) check() error {
 	}
 	if _, ok := _c.mutation.PayChannel(); !ok {
 		return &ValidationError{Name: "pay_channel", err: errors.New(`ent: missing required field "Order.pay_channel"`)}
+	}
+	if _, ok := _c.mutation.PayAccountID(); !ok {
+		return &ValidationError{Name: "pay_account_id", err: errors.New(`ent: missing required field "Order.pay_account_id"`)}
 	}
 	if _, ok := _c.mutation.ChannelTradeNo(); !ok {
 		return &ValidationError{Name: "channel_trade_no", err: errors.New(`ent: missing required field "Order.channel_trade_no"`)}
@@ -677,6 +698,10 @@ func (_c *OrderCreate) createSpec() (*Order, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.PayChannel(); ok {
 		_spec.SetField(order.FieldPayChannel, field.TypeInt, value)
 		_node.PayChannel = value
+	}
+	if value, ok := _c.mutation.PayAccountID(); ok {
+		_spec.SetField(order.FieldPayAccountID, field.TypeInt, value)
+		_node.PayAccountID = value
 	}
 	if value, ok := _c.mutation.ChannelTradeNo(); ok {
 		_spec.SetField(order.FieldChannelTradeNo, field.TypeString, value)
@@ -1053,6 +1078,24 @@ func (u *OrderUpsert) UpdatePayChannel() *OrderUpsert {
 // AddPayChannel adds v to the "pay_channel" field.
 func (u *OrderUpsert) AddPayChannel(v int) *OrderUpsert {
 	u.Add(order.FieldPayChannel, v)
+	return u
+}
+
+// SetPayAccountID sets the "pay_account_id" field.
+func (u *OrderUpsert) SetPayAccountID(v int) *OrderUpsert {
+	u.Set(order.FieldPayAccountID, v)
+	return u
+}
+
+// UpdatePayAccountID sets the "pay_account_id" field to the value that was provided on create.
+func (u *OrderUpsert) UpdatePayAccountID() *OrderUpsert {
+	u.SetExcluded(order.FieldPayAccountID)
+	return u
+}
+
+// AddPayAccountID adds v to the "pay_account_id" field.
+func (u *OrderUpsert) AddPayAccountID(v int) *OrderUpsert {
+	u.Add(order.FieldPayAccountID, v)
 	return u
 }
 
@@ -1577,6 +1620,27 @@ func (u *OrderUpsertOne) AddPayChannel(v int) *OrderUpsertOne {
 func (u *OrderUpsertOne) UpdatePayChannel() *OrderUpsertOne {
 	return u.Update(func(s *OrderUpsert) {
 		s.UpdatePayChannel()
+	})
+}
+
+// SetPayAccountID sets the "pay_account_id" field.
+func (u *OrderUpsertOne) SetPayAccountID(v int) *OrderUpsertOne {
+	return u.Update(func(s *OrderUpsert) {
+		s.SetPayAccountID(v)
+	})
+}
+
+// AddPayAccountID adds v to the "pay_account_id" field.
+func (u *OrderUpsertOne) AddPayAccountID(v int) *OrderUpsertOne {
+	return u.Update(func(s *OrderUpsert) {
+		s.AddPayAccountID(v)
+	})
+}
+
+// UpdatePayAccountID sets the "pay_account_id" field to the value that was provided on create.
+func (u *OrderUpsertOne) UpdatePayAccountID() *OrderUpsertOne {
+	return u.Update(func(s *OrderUpsert) {
+		s.UpdatePayAccountID()
 	})
 }
 
@@ -2292,6 +2356,27 @@ func (u *OrderUpsertBulk) AddPayChannel(v int) *OrderUpsertBulk {
 func (u *OrderUpsertBulk) UpdatePayChannel() *OrderUpsertBulk {
 	return u.Update(func(s *OrderUpsert) {
 		s.UpdatePayChannel()
+	})
+}
+
+// SetPayAccountID sets the "pay_account_id" field.
+func (u *OrderUpsertBulk) SetPayAccountID(v int) *OrderUpsertBulk {
+	return u.Update(func(s *OrderUpsert) {
+		s.SetPayAccountID(v)
+	})
+}
+
+// AddPayAccountID adds v to the "pay_account_id" field.
+func (u *OrderUpsertBulk) AddPayAccountID(v int) *OrderUpsertBulk {
+	return u.Update(func(s *OrderUpsert) {
+		s.AddPayAccountID(v)
+	})
+}
+
+// UpdatePayAccountID sets the "pay_account_id" field to the value that was provided on create.
+func (u *OrderUpsertBulk) UpdatePayAccountID() *OrderUpsertBulk {
+	return u.Update(func(s *OrderUpsert) {
+		s.UpdatePayAccountID()
 	})
 }
 

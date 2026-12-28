@@ -139,6 +139,11 @@ func PayChannel(v int) predicate.Order {
 	return predicate.Order(sql.FieldEQ(FieldPayChannel, v))
 }
 
+// PayAccountID applies equality check predicate on the "pay_account_id" field. It's identical to PayAccountIDEQ.
+func PayAccountID(v int) predicate.Order {
+	return predicate.Order(sql.FieldEQ(FieldPayAccountID, v))
+}
+
 // ChannelTradeNo applies equality check predicate on the "channel_trade_no" field. It's identical to ChannelTradeNoEQ.
 func ChannelTradeNo(v string) predicate.Order {
 	return predicate.Order(sql.FieldEQ(FieldChannelTradeNo, v))
@@ -962,6 +967,46 @@ func PayChannelLT(v int) predicate.Order {
 // PayChannelLTE applies the LTE predicate on the "pay_channel" field.
 func PayChannelLTE(v int) predicate.Order {
 	return predicate.Order(sql.FieldLTE(FieldPayChannel, v))
+}
+
+// PayAccountIDEQ applies the EQ predicate on the "pay_account_id" field.
+func PayAccountIDEQ(v int) predicate.Order {
+	return predicate.Order(sql.FieldEQ(FieldPayAccountID, v))
+}
+
+// PayAccountIDNEQ applies the NEQ predicate on the "pay_account_id" field.
+func PayAccountIDNEQ(v int) predicate.Order {
+	return predicate.Order(sql.FieldNEQ(FieldPayAccountID, v))
+}
+
+// PayAccountIDIn applies the In predicate on the "pay_account_id" field.
+func PayAccountIDIn(vs ...int) predicate.Order {
+	return predicate.Order(sql.FieldIn(FieldPayAccountID, vs...))
+}
+
+// PayAccountIDNotIn applies the NotIn predicate on the "pay_account_id" field.
+func PayAccountIDNotIn(vs ...int) predicate.Order {
+	return predicate.Order(sql.FieldNotIn(FieldPayAccountID, vs...))
+}
+
+// PayAccountIDGT applies the GT predicate on the "pay_account_id" field.
+func PayAccountIDGT(v int) predicate.Order {
+	return predicate.Order(sql.FieldGT(FieldPayAccountID, v))
+}
+
+// PayAccountIDGTE applies the GTE predicate on the "pay_account_id" field.
+func PayAccountIDGTE(v int) predicate.Order {
+	return predicate.Order(sql.FieldGTE(FieldPayAccountID, v))
+}
+
+// PayAccountIDLT applies the LT predicate on the "pay_account_id" field.
+func PayAccountIDLT(v int) predicate.Order {
+	return predicate.Order(sql.FieldLT(FieldPayAccountID, v))
+}
+
+// PayAccountIDLTE applies the LTE predicate on the "pay_account_id" field.
+func PayAccountIDLTE(v int) predicate.Order {
+	return predicate.Order(sql.FieldLTE(FieldPayAccountID, v))
 }
 
 // ChannelTradeNoEQ applies the EQ predicate on the "channel_trade_no" field.

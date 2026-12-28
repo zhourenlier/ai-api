@@ -79,6 +79,11 @@ func PayChannel(v int) predicate.OrderRefund {
 	return predicate.OrderRefund(sql.FieldEQ(FieldPayChannel, v))
 }
 
+// PayAccountID applies equality check predicate on the "pay_account_id" field. It's identical to PayAccountIDEQ.
+func PayAccountID(v int) predicate.OrderRefund {
+	return predicate.OrderRefund(sql.FieldEQ(FieldPayAccountID, v))
+}
+
 // RefundCents applies equality check predicate on the "refund_cents" field. It's identical to RefundCentsEQ.
 func RefundCents(v int64) predicate.OrderRefund {
 	return predicate.OrderRefund(sql.FieldEQ(FieldRefundCents, v))
@@ -372,6 +377,46 @@ func PayChannelLT(v int) predicate.OrderRefund {
 // PayChannelLTE applies the LTE predicate on the "pay_channel" field.
 func PayChannelLTE(v int) predicate.OrderRefund {
 	return predicate.OrderRefund(sql.FieldLTE(FieldPayChannel, v))
+}
+
+// PayAccountIDEQ applies the EQ predicate on the "pay_account_id" field.
+func PayAccountIDEQ(v int) predicate.OrderRefund {
+	return predicate.OrderRefund(sql.FieldEQ(FieldPayAccountID, v))
+}
+
+// PayAccountIDNEQ applies the NEQ predicate on the "pay_account_id" field.
+func PayAccountIDNEQ(v int) predicate.OrderRefund {
+	return predicate.OrderRefund(sql.FieldNEQ(FieldPayAccountID, v))
+}
+
+// PayAccountIDIn applies the In predicate on the "pay_account_id" field.
+func PayAccountIDIn(vs ...int) predicate.OrderRefund {
+	return predicate.OrderRefund(sql.FieldIn(FieldPayAccountID, vs...))
+}
+
+// PayAccountIDNotIn applies the NotIn predicate on the "pay_account_id" field.
+func PayAccountIDNotIn(vs ...int) predicate.OrderRefund {
+	return predicate.OrderRefund(sql.FieldNotIn(FieldPayAccountID, vs...))
+}
+
+// PayAccountIDGT applies the GT predicate on the "pay_account_id" field.
+func PayAccountIDGT(v int) predicate.OrderRefund {
+	return predicate.OrderRefund(sql.FieldGT(FieldPayAccountID, v))
+}
+
+// PayAccountIDGTE applies the GTE predicate on the "pay_account_id" field.
+func PayAccountIDGTE(v int) predicate.OrderRefund {
+	return predicate.OrderRefund(sql.FieldGTE(FieldPayAccountID, v))
+}
+
+// PayAccountIDLT applies the LT predicate on the "pay_account_id" field.
+func PayAccountIDLT(v int) predicate.OrderRefund {
+	return predicate.OrderRefund(sql.FieldLT(FieldPayAccountID, v))
+}
+
+// PayAccountIDLTE applies the LTE predicate on the "pay_account_id" field.
+func PayAccountIDLTE(v int) predicate.OrderRefund {
+	return predicate.OrderRefund(sql.FieldLTE(FieldPayAccountID, v))
 }
 
 // RefundCentsEQ applies the EQ predicate on the "refund_cents" field.

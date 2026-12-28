@@ -51,6 +51,12 @@ type TempOrder struct {
 	UserCouponID int `json:"user_coupon_id,omitempty"`
 	// CouponID holds the value of the "coupon_id" field.
 	CouponID int `json:"coupon_id,omitempty"`
+	// PayAccountID holds the value of the "pay_account_id" field.
+	PayAccountID int `json:"pay_account_id,omitempty"`
+	// LastPayChannel holds the value of the "last_pay_channel" field.
+	LastPayChannel int `json:"last_pay_channel,omitempty"`
+	// LastTradeType holds the value of the "last_trade_type" field.
+	LastTradeType string `json:"last_trade_type,omitempty"`
 	// NotifyURL holds the value of the "notify_url" field.
 	NotifyURL string `json:"notify_url,omitempty"`
 	// Params holds the value of the "params" field.
@@ -83,9 +89,9 @@ func (*TempOrder) scanValues(columns []string) ([]any, error) {
 			values[i] = new([]byte)
 		case temporder.FieldIsCustomPrice:
 			values[i] = new(sql.NullBool)
-		case temporder.FieldID, temporder.FieldUserID, temporder.FieldPlanID, temporder.FieldPlanType, temporder.FieldPlanPriceCents, temporder.FieldOrderAmountCents, temporder.FieldDiscountCents, temporder.FieldPayableCents, temporder.FieldUserCouponID, temporder.FieldCouponID, temporder.FieldSourceID, temporder.FieldDeviceOs:
+		case temporder.FieldID, temporder.FieldUserID, temporder.FieldPlanID, temporder.FieldPlanType, temporder.FieldPlanPriceCents, temporder.FieldOrderAmountCents, temporder.FieldDiscountCents, temporder.FieldPayableCents, temporder.FieldUserCouponID, temporder.FieldCouponID, temporder.FieldPayAccountID, temporder.FieldLastPayChannel, temporder.FieldSourceID, temporder.FieldDeviceOs:
 			values[i] = new(sql.NullInt64)
-		case temporder.FieldOrderNo, temporder.FieldBizOrderNo, temporder.FieldSourceClient, temporder.FieldPlanName, temporder.FieldCurrency, temporder.FieldNotifyURL, temporder.FieldDeviceCode, temporder.FieldClientIP, temporder.FieldUserAgent:
+		case temporder.FieldOrderNo, temporder.FieldBizOrderNo, temporder.FieldSourceClient, temporder.FieldPlanName, temporder.FieldCurrency, temporder.FieldLastTradeType, temporder.FieldNotifyURL, temporder.FieldDeviceCode, temporder.FieldClientIP, temporder.FieldUserAgent:
 			values[i] = new(sql.NullString)
 		case temporder.FieldExpireAt, temporder.FieldCreatedAt, temporder.FieldUpdatedAt:
 			values[i] = new(sql.NullTime)
@@ -207,6 +213,24 @@ func (_m *TempOrder) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field coupon_id", values[i])
 			} else if value.Valid {
 				_m.CouponID = int(value.Int64)
+			}
+		case temporder.FieldPayAccountID:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field pay_account_id", values[i])
+			} else if value.Valid {
+				_m.PayAccountID = int(value.Int64)
+			}
+		case temporder.FieldLastPayChannel:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field last_pay_channel", values[i])
+			} else if value.Valid {
+				_m.LastPayChannel = int(value.Int64)
+			}
+		case temporder.FieldLastTradeType:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field last_trade_type", values[i])
+			} else if value.Valid {
+				_m.LastTradeType = value.String
 			}
 		case temporder.FieldNotifyURL:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -353,6 +377,15 @@ func (_m *TempOrder) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("coupon_id=")
 	builder.WriteString(fmt.Sprintf("%v", _m.CouponID))
+	builder.WriteString(", ")
+	builder.WriteString("pay_account_id=")
+	builder.WriteString(fmt.Sprintf("%v", _m.PayAccountID))
+	builder.WriteString(", ")
+	builder.WriteString("last_pay_channel=")
+	builder.WriteString(fmt.Sprintf("%v", _m.LastPayChannel))
+	builder.WriteString(", ")
+	builder.WriteString("last_trade_type=")
+	builder.WriteString(_m.LastTradeType)
 	builder.WriteString(", ")
 	builder.WriteString("notify_url=")
 	builder.WriteString(_m.NotifyURL)

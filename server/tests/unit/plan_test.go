@@ -12,13 +12,13 @@ import (
 	"github.com/gin-gonic/gin"
 	"project.com/conf"
 	sharedmodel "project.com/model"
+	"project.com/pkg/httpmw"
 	adminapi "project.com/services/admin/api"
 	adminv1 "project.com/services/admin/api/v1"
 	adminmodel "project.com/services/admin/model"
 	clientapi "project.com/services/api/api"
 	clientv1 "project.com/services/api/api/v1"
 	clientmodel "project.com/services/api/model"
-	"project.com/services/common"
 )
 
 type stubAdminPlanService struct {
@@ -155,14 +155,14 @@ func TestAdminAndClientPlanHTTPContracts(t *testing.T) {
 	clientSvc := &stubClientPlanService{source: adminSvc}
 
 	adminEngine := gin.New()
-	adminapi.RegisterRoutes(adminEngine, common.NewHealth(&conf.Configs{Server: conf.Server{Service: "admin"}}), &adminv1.Servers{
+	adminapi.RegisterRoutes(adminEngine, httpmw.NewHealth(&conf.Configs{Server: conf.Server{Service: "admin"}}), &adminv1.Servers{
 		Plan: adminv1.NewPlanServer(adminSvc),
 	}, adminapi.RouteMiddlewares{
 		Authenticate: func(c *gin.Context) { c.Next() },
 		Authorize:    func(string) gin.HandlerFunc { return func(c *gin.Context) { c.Next() } },
 		Audit:        func(string, string, string) gin.HandlerFunc { return func(c *gin.Context) { c.Next() } },
 		ResolveProduct: func(c *gin.Context) {
-			c.Set(common.ProductContextKey, common.ProductContext{ID: 1, Key: "test"})
+			c.Set(httpmw.ProductContextKey, httpmw.ProductContext{ID: 1, Key: "test"})
 			c.Next()
 		},
 	})
@@ -201,11 +201,11 @@ func TestAdminAndClientPlanHTTPContracts(t *testing.T) {
 	}
 
 	clientEngine := gin.New()
-	clientapi.RegisterRoutes(clientEngine, common.NewHealth(&conf.Configs{Server: conf.Server{Service: "api"}}), &clientv1.Servers{
+	clientapi.RegisterRoutes(clientEngine, httpmw.NewHealth(&conf.Configs{Server: conf.Server{Service: "api"}}), &clientv1.Servers{
 		Plan: clientv1.NewPlanServer(clientSvc),
 	}, clientapi.RouteMiddlewares{
 		ResolveProduct: func(c *gin.Context) {
-			c.Set(common.ProductContextKey, common.ProductContext{ID: 1, Key: "test"})
+			c.Set(httpmw.ProductContextKey, httpmw.ProductContext{ID: 1, Key: "test"})
 			c.Next()
 		},
 	})

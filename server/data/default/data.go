@@ -31,6 +31,7 @@ var ProviderSet = wire.NewSet(
 	NewOAuthSubjectProvider,
 	NewOAuthAppProvider,
 	NewProductOAuthAppProvider,
+	NewPaymentAccountProvider,
 )
 
 // Data 封装主库 Ent 客户端、底层 SQL 驱动与数据源 DSN，供表级 Provider 与受控 Atlas 迁移共享。

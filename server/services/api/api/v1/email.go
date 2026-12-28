@@ -4,9 +4,9 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
+	"project.com/pkg/httpmw"
 	"project.com/pkg/httpx"
 	"project.com/services/api/model"
-	"project.com/services/common"
 )
 
 type emailSendRequest struct {
@@ -35,7 +35,7 @@ func NewEmailServer(email EmailService) *EmailServer {
 
 // Send 校验邮箱、业务场景与滑动拼图票据，将验证码推送至独立 email 队列并返回受理信息（HTTP 202）。
 func (s *EmailServer) Send(ctx *gin.Context) {
-	prod, ok := common.GetProductContext(ctx)
+	prod, ok := httpmw.GetProductContext(ctx)
 	if !ok {
 		httpx.Failure(ctx, http.StatusBadRequest, "PRODUCT_KEY_REQUIRED", "请求头缺少产品标识 X-Product-Key")
 		return
@@ -49,7 +49,7 @@ func (s *EmailServer) Send(ctx *gin.Context) {
 	requestIDValue, _ := requestID.(string)
 	userID := 0
 	skipCaptcha := false
-	if principal, authed := common.GetUserPrincipal(ctx); authed {
+	if principal, authed := httpmw.GetUserPrincipal(ctx); authed {
 		if principal.UserID > 0 {
 			userID = principal.UserID
 		}
@@ -62,7 +62,7 @@ func (s *EmailServer) Send(ctx *gin.Context) {
 		Scene:          body.Scene,
 		IdempotencyKey: body.IdempotencyKey,
 		CaptchaTicket:  body.CaptchaTicket,
-		DeviceCode:     common.GetDeviceCode(ctx),
+		DeviceCode:     httpmw.GetDeviceCode(ctx),
 		SkipCaptcha:    skipCaptcha,
 		UserID:         userID,
 	}, requestIDValue)

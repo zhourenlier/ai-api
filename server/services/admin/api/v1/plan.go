@@ -8,9 +8,9 @@ import (
 
 	"github.com/gin-gonic/gin"
 	sharedmodel "project.com/model"
+	"project.com/pkg/httpmw"
 	"project.com/pkg/httpx"
 	"project.com/services/admin/model"
-	"project.com/services/common"
 )
 
 type adminPlanPaymentConfigDTO struct {
@@ -401,25 +401,25 @@ func (s *PlanServer) softDeleteByType(ctx *gin.Context, planType int, msg string
 }
 
 // requireProductContext 提取请求头 X-Product-Key 解析后的产品上下文，缺失时返回 400。
-func requireProductContext(ctx *gin.Context) (common.ProductContext, bool) {
-	prod, ok := common.GetProductContext(ctx)
+func requireProductContext(ctx *gin.Context) (httpmw.ProductContext, bool) {
+	prod, ok := httpmw.GetProductContext(ctx)
 	if !ok {
 		httpx.Failure(ctx, http.StatusBadRequest, "PRODUCT_KEY_REQUIRED", "请求头缺少产品标识 X-Product-Key")
-		return common.ProductContext{}, false
+		return httpmw.ProductContext{}, false
 	}
 	return prod, true
 }
 
 // parsePlanListParams 解析套餐分页列表的公共查询参数（含状态与支付扩展字段过滤）。
-func parsePlanListParams(ctx *gin.Context) (common.ProductContext, model.PlanListFilter, model.Page, bool) {
+func parsePlanListParams(ctx *gin.Context) (httpmw.ProductContext, model.PlanListFilter, model.Page, bool) {
 	prod, ok := requireProductContext(ctx)
 	if !ok {
-		return common.ProductContext{}, model.PlanListFilter{}, model.Page{}, false
+		return httpmw.ProductContext{}, model.PlanListFilter{}, model.Page{}, false
 	}
 	statusPtr, err := parseOptionalNonNegativeInt(ctx.Query("status"))
 	if err != nil {
 		httpx.Failure(ctx, http.StatusBadRequest, "INVALID_ARGUMENT", "status 必须为非负整数")
-		return common.ProductContext{}, model.PlanListFilter{}, model.Page{}, false
+		return httpmw.ProductContext{}, model.PlanListFilter{}, model.Page{}, false
 	}
 	filter := model.PlanListFilter{
 		Keyword:      strings.TrimSpace(ctx.Query("keyword")),

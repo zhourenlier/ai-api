@@ -13,17 +13,33 @@ import (
 	"project.com/services/admin/model"
 )
 
-// OrderUsecase 承载管理端订单查询、统一退款确认（投递异步回收与退券队列）、全局回调设置与回调重推业务逻辑。
+// OrderUsecase 承载管理端订单查询、统一退款确认（含支付宝原路退款与异步队列）、全局回调设置与回调重推业务逻辑。
 type OrderUsecase struct {
 	orders    commercerepo.OrderRepository
+	accounts  commercerepo.PaymentAccountRepository
+	cipher    *paygateway.SecretCipher
 	gateways  *paygateway.Registry
 	publisher EventPublisher
 	logger    *slog.Logger
 }
 
 // NewOrderUsecase 创建管理端订单与退款回调业务用例。
-func NewOrderUsecase(orders commercerepo.OrderRepository, gateways *paygateway.Registry, publisher EventPublisher, logger *slog.Logger) *OrderUsecase {
-	return &OrderUsecase{orders: orders, gateways: gateways, publisher: publisher, logger: logger}
+func NewOrderUsecase(
+	orders commercerepo.OrderRepository,
+	accounts commercerepo.PaymentAccountRepository,
+	cipher *paygateway.SecretCipher,
+	gateways *paygateway.Registry,
+	publisher EventPublisher,
+	logger *slog.Logger,
+) *OrderUsecase {
+	return &OrderUsecase{
+		orders:    orders,
+		accounts:  accounts,
+		cipher:    cipher,
+		gateways:  gateways,
+		publisher: publisher,
+		logger:    logger,
+	}
 }
 
 // ListOrders 分页查询指定产品下的正式订单列表。
@@ -66,20 +82,29 @@ func (u *OrderUsecase) RefundOrder(ctx context.Context, input model.AdminOrderRe
 	if err != nil {
 		return model.AdminOrderRefund{}, err
 	}
-	if u.gateways != nil {
-		if gw, gwErr := u.gateways.Get(refund.PayChannel); gwErr == nil {
-			if _, refErr := gw.InitiateRefund(ctx, paygateway.RefundRequest{
-				RefundNo:    refund.RefundNo,
-				OrderNo:     refund.OrderNo,
-				RefundCents: refund.RefundCents,
-				Reason:      reason,
-			}); refErr != nil && u.logger != nil {
-				u.logger.Warn("paygateway initiate refund returned warning",
-					"product_id", input.ProductID, "order_no", refund.OrderNo, "channel", refund.PayChannel, "error", refErr)
-			}
-		}
+	res, gwErr := u.dispatchGatewayRefund(ctx, input.ProductID, input.OrderID, refund, reason)
+	if gwErr != nil {
+		_ = u.orders.AbortOrderRefund(context.WithoutCancel(ctx), commercerepo.AbortOrderRefundInput{
+			ProductID:  input.ProductID,
+			OrderID:    input.OrderID,
+			RefundNo:   refund.RefundNo,
+			FailReason: gwErr.Error(),
+			Now:        time.Now().UTC(),
+		})
+		return model.AdminOrderRefund{}, model.NewError(model.ErrorUnavailable, "REFUND_GATEWAY_FAILED", "三方支付渠道退款失败，已回滚订单状态，请稍后重试")
 	}
-	if u.publisher != nil {
+	if res.Succeeded {
+		_ = u.orders.FinalizeOrderRefund(ctx, commercerepo.FinalizeOrderRefundInput{
+			ProductID:       input.ProductID,
+			OrderID:         input.OrderID,
+			RefundNo:        refund.RefundNo,
+			ChannelRefundNo: res.ChannelRefundNo,
+			RefundCents:     refund.RefundCents,
+			RawPayload:      res.RawPayload,
+			Now:             time.Now().UTC(),
+		})
+	}
+	if res.Succeeded && u.publisher != nil {
 		evt, evtErr := messaging.NewProductEvent(messaging.EventProductOrderRefunded, input.ProductID, input.RequestID, messaging.ProductOrderRefundedPayload{
 			RefundNo:        refund.RefundNo,
 			OrderID:         refund.OrderID,
@@ -100,6 +125,63 @@ func (u *OrderUsecase) RefundOrder(ctx context.Context, input model.AdminOrderRe
 		}
 	}
 	return refund, nil
+}
+
+// dispatchGatewayRefund 向对应收单渠道发起退款并返回通道受理结果（明确失败时返回错误以触发状态回滚）。
+func (u *OrderUsecase) dispatchGatewayRefund(ctx context.Context, productID, orderID int, refund model.AdminOrderRefund, reason string) (paygateway.RefundResult, error) {
+	if refund.PayChannel == sharedmodel.PayChannelCoupon {
+		return paygateway.RefundResult{Channel: sharedmodel.PayChannelCoupon, Succeeded: true}, nil
+	}
+	if u.gateways == nil {
+		return paygateway.RefundResult{}, model.NewError(model.ErrorUnavailable, "PAYMENT_GATEWAY_UNAVAILABLE", "支付网关未注册")
+	}
+	gw, err := u.gateways.Get(refund.PayChannel)
+	if err != nil {
+		return paygateway.RefundResult{}, err
+	}
+	creds := u.loadOrderRefundCredentials(ctx, productID, orderID)
+	res, refErr := gw.InitiateRefund(ctx, paygateway.RefundRequest{
+		RefundNo:    refund.RefundNo,
+		OrderNo:     refund.OrderNo,
+		RefundCents: refund.RefundCents,
+		Reason:      reason,
+		Credentials: creds,
+	})
+	if refErr != nil {
+		if u.logger != nil {
+			u.logger.Warn("paygateway initiate refund failed",
+				"product_id", productID, "order_no", refund.OrderNo, "channel", refund.PayChannel, "error", refErr)
+		}
+		return paygateway.RefundResult{}, refErr
+	}
+	return res, nil
+}
+
+// loadOrderRefundCredentials 按订单固化的 pay_account_id 加载并解密原收单账号凭证。
+func (u *OrderUsecase) loadOrderRefundCredentials(ctx context.Context, productID, orderID int) *paygateway.AccountCredentials {
+	if u.accounts == nil || u.cipher == nil {
+		return nil
+	}
+	ord, err := u.orders.GetOrderDetail(ctx, productID, orderID)
+	if err != nil || ord.PayAccountID <= 0 {
+		return nil
+	}
+	acc, err := u.accounts.GetAccountByID(ctx, ord.PayAccountID)
+	if err != nil {
+		return nil
+	}
+	creds, _ := u.cipher.DecryptAccountCredentials(paygateway.DecryptAccountInput{
+		AccountID: acc.ID,
+		Code:      acc.Code,
+		Provider:  acc.Provider,
+		MchID:     acc.MchID,
+		AppID:     acc.AppID,
+		SignMode:  acc.SignMode,
+		IsSandbox: acc.IsSandbox,
+		Config:    acc.Config,
+		UpdatedAt: acc.UpdatedAt,
+	})
+	return creds
 }
 
 // RetryFulfill 对极端崩溃导致的滞留待履约或履约失败正式订单，重新投递 product.order.paid 异步履约事件。
@@ -147,6 +229,115 @@ func (u *OrderUsecase) RetryFulfill(ctx context.Context, productID int, productK
 		}
 	}
 	return ord, nil
+}
+
+// SyncTempOrderPay 手动向第三方网关查询未支付临时单的实际收款状态，若已付款则自动转正并投递履约队列。
+func (u *OrderUsecase) SyncTempOrderPay(ctx context.Context, productID int, productKey, queueMode string, tempOrderID int, requestID string) (model.AdminOrder, error) {
+	if tempOrderID <= 0 {
+		return model.AdminOrder{}, model.NewError(model.ErrorInvalid, "INVALID_ARGUMENT", "临时订单 ID 必须为正整数")
+	}
+	meta, err := u.orders.GetTempOrderPayMetaByID(ctx, productID, tempOrderID)
+	if err != nil {
+		return model.AdminOrder{}, err
+	}
+	channel := meta.LastPayChannel
+	if channel <= 0 {
+		channel = sharedmodel.PayChannelAlipay
+	}
+	if u.gateways == nil {
+		return model.AdminOrder{}, model.NewError(model.ErrorUnavailable, "PAYMENT_GATEWAY_UNAVAILABLE", "支付网关未注册")
+	}
+	gw, err := u.gateways.Get(channel)
+	if err != nil {
+		return model.AdminOrder{}, model.NewError(model.ErrorInvalid, "PAYMENT_CHANNEL_NOT_SUPPORTED", "暂不支持同步该支付渠道")
+	}
+	creds, err := u.resolveTempOrderCredentials(ctx, productID, meta)
+	if err != nil {
+		return model.AdminOrder{}, err
+	}
+	verified, err := gw.QueryPay(ctx, paygateway.QueryPayRequest{OrderNo: meta.OrderNo, Credentials: creds})
+	if err != nil {
+		return model.AdminOrder{}, model.NewError(model.ErrorConflict, "ORDER_NOT_PAID_YET", "三方支付网关查询结果：该笔临时订单尚未支付成功")
+	}
+	ord, alreadyPaid, err := u.orders.SettleTempOrder(ctx, productID, commercerepo.AdminSettleTempOrderInput{
+		OrderNo:        verified.OrderNo,
+		PayChannel:     verified.Channel,
+		PayAccountID:   creds.AccountID,
+		ChannelTradeNo: verified.ChannelTradeNo,
+		PaidCents:      verified.PaidCents,
+		PaidAt:         verified.PaidAt,
+		PayNotifyRaw:   verified.RawPayload,
+	})
+	if err != nil {
+		return model.AdminOrder{}, err
+	}
+	if !alreadyPaid && u.publisher != nil {
+		u.publishOrderPaidEvent(ctx, productID, productKey, queueMode, ord, requestID)
+	}
+	return ord, nil
+}
+
+// resolveTempOrderCredentials 解析临时单手动查单所需的收单账号凭证（优先使用绑定的 pay_account_id）。
+func (u *OrderUsecase) resolveTempOrderCredentials(ctx context.Context, productID int, meta commercerepo.AdminTempOrderPayMeta) (*paygateway.AccountCredentials, error) {
+	if u.accounts == nil || u.cipher == nil {
+		return nil, model.NewError(model.ErrorUnavailable, "PAYMENT_CHANNEL_NOT_CONFIGURED", "支付账号池尚未初始化")
+	}
+	var acc *model.AdminPaymentAccountRecord
+	var err error
+	if meta.PayAccountID > 0 {
+		acc, err = u.accounts.GetAccountByID(ctx, meta.PayAccountID)
+	} else {
+		code := strings.TrimSpace(meta.AlipayMchCode)
+		if code == "" {
+			if setting, setErr := u.accounts.GetProductPaymentChannels(ctx, productID); setErr == nil {
+				code = strings.TrimSpace(setting.Alipay.DefaultAccountCode)
+			}
+		}
+		if code == "" {
+			return nil, model.NewError(model.ErrorInvalid, "PAYMENT_CHANNEL_NOT_CONFIGURED", "未找到该临时单关联的支付收单账号")
+		}
+		acc, err = u.accounts.GetAccountByCode(ctx, code)
+	}
+	if err != nil {
+		return nil, err
+	}
+	return u.cipher.DecryptAccountCredentials(paygateway.DecryptAccountInput{
+		AccountID: acc.ID,
+		Code:      acc.Code,
+		Provider:  acc.Provider,
+		MchID:     acc.MchID,
+		AppID:     acc.AppID,
+		SignMode:  acc.SignMode,
+		IsSandbox: acc.IsSandbox,
+		Config:    acc.Config,
+		UpdatedAt: acc.UpdatedAt,
+	})
+}
+
+// publishOrderPaidEvent 投递 product.order.paid 异步履约事件供后台手动查单同步与滞留单补发复用。
+func (u *OrderUsecase) publishOrderPaidEvent(ctx context.Context, productID int, productKey, queueMode string, ord model.AdminOrder, requestID string) {
+	sourceID, deviceCode, deviceOS := 0, "", 0
+	if ord.Extra != nil {
+		sourceID = ord.Extra.SourceID
+		deviceCode = ord.Extra.DeviceCode
+		deviceOS = ord.Extra.DeviceOS
+	}
+	evt, evtErr := messaging.NewProductEvent(messaging.EventProductOrderPaid, productID, requestID, messaging.ProductOrderPaidPayload{
+		OrderID:    ord.ID,
+		OrderNo:    ord.OrderNo,
+		UserID:     ord.UserID,
+		PlanID:     ord.PlanID,
+		PlanType:   ord.PlanType,
+		SourceID:   sourceID,
+		PaidCents:  ord.PaidCents,
+		DeviceCode: deviceCode,
+		DeviceOS:   deviceOS,
+	})
+	if evtErr == nil {
+		pubCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
+		defer cancel()
+		_ = u.publisher.Publish(pubCtx, evt, queueMode, productKey)
+	}
 }
 
 // ListRefunds 分页查询指定产品下的订单退款记录列表。

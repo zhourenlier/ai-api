@@ -8,9 +8,9 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"project.com/pkg/httpmw"
 	"project.com/pkg/httpx"
 	"project.com/services/admin/model"
-	"project.com/services/common"
 )
 
 type optionalString struct {
@@ -87,7 +87,7 @@ func NewProductUserServer(users ProductUserService) *ProductUserServer {
 
 // List 查询当前切换产品子库中的用户分页列表，支持按 ID、用户名、手机号、邮箱与状态筛选。
 func (s *ProductUserServer) List(ctx *gin.Context) {
-	prod, ok := common.GetProductContext(ctx)
+	prod, ok := httpmw.GetProductContext(ctx)
 	if !ok {
 		httpx.Failure(ctx, http.StatusBadRequest, "PRODUCT_KEY_REQUIRED", "请求头缺少产品标识 X-Product-Key")
 		return
@@ -123,7 +123,7 @@ func (s *ProductUserServer) List(ctx *gin.Context) {
 
 // Get 查询当前切换产品子库中的单个用户详情。
 func (s *ProductUserServer) Get(ctx *gin.Context) {
-	prod, ok := common.GetProductContext(ctx)
+	prod, ok := httpmw.GetProductContext(ctx)
 	if !ok {
 		httpx.Failure(ctx, http.StatusBadRequest, "PRODUCT_KEY_REQUIRED", "请求头缺少产品标识 X-Product-Key")
 		return
@@ -138,7 +138,7 @@ func (s *ProductUserServer) Get(ctx *gin.Context) {
 
 // Create 在当前切换产品子库中直接创建新用户，成功返回 HTTP 201。
 func (s *ProductUserServer) Create(ctx *gin.Context) {
-	prod, ok := common.GetProductContext(ctx)
+	prod, ok := httpmw.GetProductContext(ctx)
 	if !ok {
 		httpx.Failure(ctx, http.StatusBadRequest, "PRODUCT_KEY_REQUIRED", "请求头缺少产品标识 X-Product-Key")
 		return
@@ -168,7 +168,7 @@ func (s *ProductUserServer) Create(ctx *gin.Context) {
 
 // Update 更新当前切换产品子库中指定用户的资料与启停状态。
 func (s *ProductUserServer) Update(ctx *gin.Context) {
-	prod, ok := common.GetProductContext(ctx)
+	prod, ok := httpmw.GetProductContext(ctx)
 	if !ok {
 		httpx.Failure(ctx, http.StatusBadRequest, "PRODUCT_KEY_REQUIRED", "请求头缺少产品标识 X-Product-Key")
 		return
@@ -200,7 +200,7 @@ func (s *ProductUserServer) Update(ctx *gin.Context) {
 
 // ResetPassword 在后台重置指定用户密码并强制下线其全部在线设备。
 func (s *ProductUserServer) ResetPassword(ctx *gin.Context) {
-	prod, ok := common.GetProductContext(ctx)
+	prod, ok := httpmw.GetProductContext(ctx)
 	if !ok {
 		httpx.Failure(ctx, http.StatusBadRequest, "PRODUCT_KEY_REQUIRED", "请求头缺少产品标识 X-Product-Key")
 		return
@@ -221,7 +221,7 @@ func (s *ProductUserServer) ResetPassword(ctx *gin.Context) {
 
 // Cancel 在后台注销指定用户，清空唯一联系字段、备份快照到操作日志并吊销全部会话。
 func (s *ProductUserServer) Cancel(ctx *gin.Context) {
-	prod, ok := common.GetProductContext(ctx)
+	prod, ok := httpmw.GetProductContext(ctx)
 	if !ok {
 		httpx.Failure(ctx, http.StatusBadRequest, "PRODUCT_KEY_REQUIRED", "请求头缺少产品标识 X-Product-Key")
 		return

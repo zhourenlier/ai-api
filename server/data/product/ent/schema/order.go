@@ -40,6 +40,7 @@ func (Order) Fields() []ent.Field {
 		field.Int("pay_channel").SchemaType(map[string]string{
 			dialect.Postgres: "smallint",
 		}),
+		field.Int("pay_account_id").Default(0),
 		field.String("channel_trade_no").Default("").MaxLen(128),
 		field.Int("pay_status").Default(sharedmodel.OrderPayStatusPaid).SchemaType(map[string]string{
 			dialect.Postgres: "smallint",

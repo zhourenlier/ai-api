@@ -17,11 +17,13 @@ import (
 	"project.com/pkg/auth"
 	"project.com/pkg/captcha"
 	"project.com/pkg/cryptox"
+	"project.com/pkg/httpmw"
 	"project.com/pkg/internalauth"
 	"project.com/pkg/logging"
 	"project.com/pkg/oauthx"
 	"project.com/pkg/observability"
 	"project.com/pkg/paygateway"
+	"project.com/pkg/paygateway/alipay"
 	"project.com/pkg/redisx"
 	"project.com/pkg/storage"
 	"project.com/services/api/api/v1"
@@ -29,7 +31,6 @@ import (
 	"project.com/services/api/internal/biz/commerce"
 	"project.com/services/api/internal/repository"
 	"project.com/services/api/internal/server"
-	"project.com/services/common"
 )
 
 // Injectors from wire.go:
@@ -40,9 +41,9 @@ func wireApp() (*app.HTTPApplication, func(), error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	health := common.NewHealth(configs)
+	health := httpmw.NewHealth(configs)
 	logger := logging.New(configs)
-	middleware := common.NewMiddleware(configs, logger)
+	middleware := httpmw.NewMiddleware(configs, logger)
 	dataData, cleanup, err := data.NewData(configs)
 	if err != nil {
 		return nil, nil, err
@@ -119,9 +120,12 @@ func wireApp() (*app.HTTPApplication, func(), error) {
 	couponUsecase := commerce.NewCouponUsecase(couponRepository, cache, locker)
 	couponServer := v1.NewCouponServer(couponUsecase)
 	membershipServer := v1.NewMembershipServer(membershipUsecase)
-	orderRepository := repository.NewOrderRepository(productDBManager)
-	paygatewayRegistry := paygateway.DefaultRegistry()
-	orderUsecase := commerce.NewOrderUsecase(orderRepository, paygatewayRegistry, publisher, cache, locker, logger)
+	paymentAccountProvider := data.NewPaymentAccountProvider(dataData)
+	orderRepository := repository.NewOrderRepository(productDBManager, paymentAccountProvider, cache)
+	paygatewayRegistry := providePayGatewayRegistry()
+	secretCipher := providePaySecretCipher(configs)
+	payTokenCodec := providePayTokenCodec(configs)
+	orderUsecase := commerce.NewOrderUsecase(configs, orderRepository, paygatewayRegistry, secretCipher, payTokenCodec, publisher, cache, locker, logger)
 	orderServer := v1.NewOrderServer(orderUsecase)
 	servers := &v1.Servers{
 		AuthConfig: authConfigServer,
@@ -138,12 +142,12 @@ func wireApp() (*app.HTTPApplication, func(), error) {
 		Membership: membershipServer,
 		Order:      orderServer,
 	}
-	productResolverMiddleware := common.NewCachedProductResolver(masterLookupAdapter, cache)
-	productMaintenanceMiddleware := common.NewCachedProductMaintenance(masterLookupAdapter, cache)
+	productResolverMiddleware := httpmw.NewCachedProductResolver(masterLookupAdapter, cache)
+	productMaintenanceMiddleware := httpmw.NewCachedProductMaintenance(masterLookupAdapter, cache)
 	internalauthVerifier := provideInternalVerifier(configs)
 	userAuthStateLoader := repository.NewUserAuthStateLoader(productDBManager, cache)
 	optionalUserAuthMiddleware := provideOptionalUserAuth(verifier, internalauthVerifier, userAuthStateLoader, logger, metrics)
-	deviceResolverMiddleware := common.NewDeviceResolverMiddleware()
+	deviceResolverMiddleware := httpmw.NewDeviceResolverMiddleware()
 	cryptoTransportMiddleware := provideCryptoTransport(configs, cipher)
 	engine := server.New(configs, health, middleware, servers, productResolverMiddleware, productMaintenanceMiddleware, optionalUserAuthMiddleware, deviceResolverMiddleware, cryptoTransportMiddleware)
 	httpApplication, cleanup5, err := app.NewHTTPApplication(configs, engine, logger)
@@ -207,8 +211,8 @@ func provideCryptoCipher(config *conf.Configs) (*cryptox.Cipher, error) {
 }
 
 // provideCryptoTransport 创建用户端全局请求解密与响应 data 加密中间件。
-func provideCryptoTransport(config *conf.Configs, cipher *cryptox.Cipher) *common.CryptoTransportMiddleware {
-	return common.NewCryptoTransportMiddleware(config.Crypto.NormalizedMode(), cipher)
+func provideCryptoTransport(config *conf.Configs, cipher *cryptox.Cipher) *httpmw.CryptoTransportMiddleware {
+	return httpmw.NewCryptoTransportMiddleware(config.Crypto.NormalizedMode(), cipher)
 }
 
 // provideProductDBManager 创建用户端多产品连接池管理器、挂载 Redis 共享缓存并注册进程退出清理回调。
@@ -221,11 +225,34 @@ func provideProductDBManager(config *conf.Configs, lookup *httpbridge.MasterLook
 func provideOptionalUserAuth(
 	verifier *auth.Verifier,
 	internalVerifier *internalauth.Verifier,
-	loader common.UserAuthStateLoader,
+	loader httpmw.UserAuthStateLoader,
 	logger *slog.Logger,
 	metrics *observability.Metrics,
-) *common.OptionalUserAuthMiddleware {
-	return common.NewOptionalUserAuthMiddleware(verifier, logger, metrics).
+) *httpmw.OptionalUserAuthMiddleware {
+	return httpmw.NewOptionalUserAuthMiddleware(verifier, logger, metrics).
 		SetStateLoader(loader).
 		SetInternalVerifier(internalVerifier)
+}
+
+// providePayGatewayRegistry 注册用户端支持的支付通道策略（含优惠券免付与支付宝驱动）。
+func providePayGatewayRegistry() *paygateway.Registry {
+	return paygateway.NewRegistry(paygateway.NewCouponFreeGateway(), alipay.NewGateway())
+}
+
+// providePaySecretCipher 基于全局 OAuth/JWT 主密钥构造支付账号凭证 AES-256-GCM 加解密器。
+func providePaySecretCipher(config *conf.Configs) *paygateway.SecretCipher {
+	secret := config.OAuth.SecretKey
+	if secret == "" {
+		secret = config.JwtAuth.Key
+	}
+	return paygateway.NewSecretCipher(secret)
+}
+
+// providePayTokenCodec 基于全局 JWT 主密钥构造公共收银台免登录订单令牌编解码器。
+func providePayTokenCodec(config *conf.Configs) *paygateway.PayTokenCodec {
+	secret := config.OAuth.SecretKey
+	if secret == "" {
+		secret = config.JwtAuth.Key
+	}
+	return paygateway.NewPayTokenCodec(secret)
 }

@@ -12,11 +12,11 @@ import (
 	"project.com/conf"
 	sharedmodel "project.com/model"
 	"project.com/pkg/captcha"
+	"project.com/pkg/httpmw"
 	"project.com/pkg/redisx"
 	rediskeys "project.com/pkg/redisx/keys"
 	apiv1 "project.com/services/api/api/v1"
 	apimodel "project.com/services/api/model"
-	"project.com/services/common"
 )
 
 type stubCaptchaService struct {
@@ -89,8 +89,8 @@ func TestCaptchaRedisKeysAndDegradedStore(t *testing.T) {
 
 func TestCaptchaHTTPRoutesAndSmsTicketForwarding(t *testing.T) {
 	gin.SetMode(gin.TestMode)
-	productResolver := common.NewProductResolverMiddleware(&stubProductLookup{
-		items: map[string]common.ProductContext{
+	productResolver := httpmw.NewProductResolverMiddleware(&stubProductLookup{
+		items: map[string]httpmw.ProductContext{
 			"test": {ID: 7, Key: "test", DBName: "project_test", Status: sharedmodel.ProductStatusReady},
 		},
 	})
@@ -122,7 +122,7 @@ func TestCaptchaHTTPRoutesAndSmsTicketForwarding(t *testing.T) {
 	}
 
 	router := gin.New()
-	group := router.Group("/api/v1", productResolver.Handler(), common.NewDeviceResolverMiddleware().Handler())
+	group := router.Group("/api/v1", productResolver.Handler(), httpmw.NewDeviceResolverMiddleware().Handler())
 	capSrv := apiv1.NewCaptchaServer(capStub)
 	smsSrv := apiv1.NewSmsServer(smsStub)
 	group.POST("/captcha/slide", capSrv.CreateSlide)

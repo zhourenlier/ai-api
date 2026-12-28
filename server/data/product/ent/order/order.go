@@ -49,6 +49,8 @@ const (
 	FieldCouponID = "coupon_id"
 	// FieldPayChannel holds the string denoting the pay_channel field in the database.
 	FieldPayChannel = "pay_channel"
+	// FieldPayAccountID holds the string denoting the pay_account_id field in the database.
+	FieldPayAccountID = "pay_account_id"
 	// FieldChannelTradeNo holds the string denoting the channel_trade_no field in the database.
 	FieldChannelTradeNo = "channel_trade_no"
 	// FieldPayStatus holds the string denoting the pay_status field in the database.
@@ -96,6 +98,7 @@ var Columns = []string{
 	FieldUserCouponID,
 	FieldCouponID,
 	FieldPayChannel,
+	FieldPayAccountID,
 	FieldChannelTradeNo,
 	FieldPayStatus,
 	FieldFulfillStatus,
@@ -156,6 +159,8 @@ var (
 	DefaultUserCouponID int
 	// DefaultCouponID holds the default value on creation for the "coupon_id" field.
 	DefaultCouponID int
+	// DefaultPayAccountID holds the default value on creation for the "pay_account_id" field.
+	DefaultPayAccountID int
 	// DefaultChannelTradeNo holds the default value on creation for the "channel_trade_no" field.
 	DefaultChannelTradeNo string
 	// ChannelTradeNoValidator is a validator for the "channel_trade_no" field. It is called by the builders before save.
@@ -267,6 +272,11 @@ func ByCouponID(opts ...sql.OrderTermOption) OrderOption {
 // ByPayChannel orders the results by the pay_channel field.
 func ByPayChannel(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldPayChannel, opts...).ToFunc()
+}
+
+// ByPayAccountID orders the results by the pay_account_id field.
+func ByPayAccountID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldPayAccountID, opts...).ToFunc()
 }
 
 // ByChannelTradeNo orders the results by the channel_trade_no field.

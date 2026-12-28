@@ -31,6 +31,7 @@ type OrderCreateInput struct {
 	UserCouponID     int
 	CouponID         int
 	PayChannel       int
+	PayAccountID     int
 	ChannelTradeNo   string
 	NotifyURL        string
 	Params           map[string]any
@@ -86,6 +87,7 @@ func (p *OrderProvider) Create(ctx context.Context, input OrderCreateInput) (*en
 		SetUserCouponID(input.UserCouponID).
 		SetCouponID(input.CouponID).
 		SetPayChannel(input.PayChannel).
+		SetPayAccountID(input.PayAccountID).
 		SetChannelTradeNo(input.ChannelTradeNo).
 		SetPayStatus(sharedmodel.OrderPayStatusPaid).
 		SetFulfillStatus(sharedmodel.OrderFulfillStatusPending).
@@ -177,12 +179,36 @@ func (p *OrderProvider) MarkFulfilled(ctx context.Context, orderNo string, fulfi
 		Save(ctx)
 }
 
-// MarkRefunded 在统一退款入口将订单支付状态置为已退款并记录退款金额与时间。
-func (p *OrderProvider) MarkRefunded(ctx context.Context, id int, refundCents int64, refundedAt time.Time) (int, error) {
+// MarkRefunding 在两阶段退款受理阶段将已支付订单置为退款处理中（pay_status=2），防止并发重退。
+func (p *OrderProvider) MarkRefunding(ctx context.Context, id int, now time.Time) (int, error) {
 	return p.client.Order.Update().
 		Where(
 			entorder.IDEQ(id),
 			entorder.PayStatusEQ(sharedmodel.OrderPayStatusPaid),
+		).
+		SetPayStatus(sharedmodel.OrderPayStatusRefunding).
+		SetUpdatedAt(now).
+		Save(ctx)
+}
+
+// RollbackRefundingToPaid 当第三方网关明确拒绝退款时，将订单从退款中（2）回滚回已支付（1）以允许管理员重试。
+func (p *OrderProvider) RollbackRefundingToPaid(ctx context.Context, id int, now time.Time) (int, error) {
+	return p.client.Order.Update().
+		Where(
+			entorder.IDEQ(id),
+			entorder.PayStatusEQ(sharedmodel.OrderPayStatusRefunding),
+		).
+		SetPayStatus(sharedmodel.OrderPayStatusPaid).
+		SetUpdatedAt(now).
+		Save(ctx)
+}
+
+// MarkRefunded 将处于已支付或退款处理中的订单原子推进至已退款（pay_status=3）并记录退款金额与时间。
+func (p *OrderProvider) MarkRefunded(ctx context.Context, id int, refundCents int64, refundedAt time.Time) (int, error) {
+	return p.client.Order.Update().
+		Where(
+			entorder.IDEQ(id),
+			entorder.PayStatusIn(sharedmodel.OrderPayStatusPaid, sharedmodel.OrderPayStatusRefunding),
 		).
 		SetPayStatus(sharedmodel.OrderPayStatusRefunded).
 		SetRefundedCents(refundCents).

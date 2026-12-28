@@ -15,17 +15,17 @@ import (
 	"project.com/conf"
 	sharedmodel "project.com/model"
 	"project.com/pkg/auth"
+	"project.com/pkg/httpmw"
 	"project.com/pkg/observability"
 	adminv1 "project.com/services/admin/api/v1"
 	adminmodel "project.com/services/admin/model"
-	"project.com/services/common"
 )
 
 type stubAuthStateLoader struct {
-	state        common.UserAuthState
+	state        httpmw.UserAuthState
 	found        bool
 	loadErr      error
-	reloadState  common.UserAuthState
+	reloadState  httpmw.UserAuthState
 	reloadFound  bool
 	reloadErr    error
 	useReload    bool
@@ -33,17 +33,17 @@ type stubAuthStateLoader struct {
 	revokeReason int
 }
 
-func (s *stubAuthStateLoader) LoadAuthState(_ context.Context, _, _ int) (common.UserAuthState, bool, error) {
+func (s *stubAuthStateLoader) LoadAuthState(_ context.Context, _, _ int) (httpmw.UserAuthState, bool, error) {
 	if s.loadErr != nil {
-		return common.UserAuthState{}, false, s.loadErr
+		return httpmw.UserAuthState{}, false, s.loadErr
 	}
 	return s.state, s.found, nil
 }
 
-func (s *stubAuthStateLoader) ReloadAuthState(_ context.Context, _, _ int) (common.UserAuthState, bool, error) {
+func (s *stubAuthStateLoader) ReloadAuthState(_ context.Context, _, _ int) (httpmw.UserAuthState, bool, error) {
 	s.reloadCalled++
 	if s.reloadErr != nil {
-		return common.UserAuthState{}, false, s.reloadErr
+		return httpmw.UserAuthState{}, false, s.reloadErr
 	}
 	if s.useReload {
 		return s.reloadState, s.reloadFound, nil
@@ -108,18 +108,18 @@ func TestUserAuthMiddlewareTokenStates(t *testing.T) {
 	past := time.Now().Add(-1 * time.Minute)
 	loader := &stubAuthStateLoader{
 		found: true,
-		state: common.UserAuthState{
+		state: httpmw.UserAuthState{
 			Status: sharedmodel.UserStatusEnabled,
-			Sessions: map[string]common.UserSessionAuthState{
+			Sessions: map[string]httpmw.UserSessionAuthState{
 				"sid-active": {Gen: 2, PrevValidUntil: &future},
 				"sid-stale":  {Gen: 2, PrevValidUntil: &past},
 			},
 		},
 		revokeReason: sharedmodel.SessionRevokeReasonKicked,
 	}
-	mw := common.NewOptionalUserAuthMiddleware(verifier, nil, observability.NewMetrics()).SetStateLoader(loader)
+	mw := httpmw.NewOptionalUserAuthMiddleware(verifier, nil, observability.NewMetrics()).SetStateLoader(loader)
 	router := gin.New()
-	router.GET("/me", mw.Handler(), common.RequireUserAuth(), func(ctx *gin.Context) {
+	router.GET("/me", mw.Handler(), httpmw.RequireUserAuth(), func(ctx *gin.Context) {
 		ctx.JSON(http.StatusOK, gin.H{"ok": true})
 	})
 
@@ -171,9 +171,9 @@ func TestUserAuthMiddlewareTokenStates(t *testing.T) {
 	loader.useReload = true
 	loader.reloadFound = true
 	loader.reloadCalled = 0
-	loader.reloadState = common.UserAuthState{
+	loader.reloadState = httpmw.UserAuthState{
 		Status: sharedmodel.UserStatusEnabled,
-		Sessions: map[string]common.UserSessionAuthState{
+		Sessions: map[string]httpmw.UserSessionAuthState{
 			"sid-active": {Gen: 3, PrevValidUntil: &future},
 			"sid-new":    {Gen: 1},
 		},
@@ -242,7 +242,7 @@ func TestAdminProductUserUpdateNullableFields(t *testing.T) {
 	srv := adminv1.NewProductUserServer(stub)
 	router := gin.New()
 	router.PATCH("/admin/v1/product-users/:id", func(ctx *gin.Context) {
-		ctx.Set(common.ProductContextKey, common.ProductContext{ID: 1, Key: "test"})
+		ctx.Set(httpmw.ProductContextKey, httpmw.ProductContext{ID: 1, Key: "test"})
 		ctx.Next()
 	}, srv.Update)
 

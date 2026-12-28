@@ -28,6 +28,8 @@ type OrderRefund struct {
 	UserID int `json:"user_id,omitempty"`
 	// PayChannel holds the value of the "pay_channel" field.
 	PayChannel int `json:"pay_channel,omitempty"`
+	// PayAccountID holds the value of the "pay_account_id" field.
+	PayAccountID int `json:"pay_account_id,omitempty"`
 	// RefundCents holds the value of the "refund_cents" field.
 	RefundCents int64 `json:"refund_cents,omitempty"`
 	// UserCouponID holds the value of the "user_coupon_id" field.
@@ -58,7 +60,7 @@ func (*OrderRefund) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case orderrefund.FieldRefundNotifyRaw:
 			values[i] = new([]byte)
-		case orderrefund.FieldID, orderrefund.FieldOrderID, orderrefund.FieldUserID, orderrefund.FieldPayChannel, orderrefund.FieldRefundCents, orderrefund.FieldUserCouponID, orderrefund.FieldStatus, orderrefund.FieldOperatorAdminID:
+		case orderrefund.FieldID, orderrefund.FieldOrderID, orderrefund.FieldUserID, orderrefund.FieldPayChannel, orderrefund.FieldPayAccountID, orderrefund.FieldRefundCents, orderrefund.FieldUserCouponID, orderrefund.FieldStatus, orderrefund.FieldOperatorAdminID:
 			values[i] = new(sql.NullInt64)
 		case orderrefund.FieldRefundNo, orderrefund.FieldOrderNo, orderrefund.FieldChannelRefundNo, orderrefund.FieldReason:
 			values[i] = new(sql.NullString)
@@ -114,6 +116,12 @@ func (_m *OrderRefund) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field pay_channel", values[i])
 			} else if value.Valid {
 				_m.PayChannel = int(value.Int64)
+			}
+		case orderrefund.FieldPayAccountID:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field pay_account_id", values[i])
+			} else if value.Valid {
+				_m.PayAccountID = int(value.Int64)
 			}
 		case orderrefund.FieldRefundCents:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
@@ -228,6 +236,9 @@ func (_m *OrderRefund) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("pay_channel=")
 	builder.WriteString(fmt.Sprintf("%v", _m.PayChannel))
+	builder.WriteString(", ")
+	builder.WriteString("pay_account_id=")
+	builder.WriteString(fmt.Sprintf("%v", _m.PayAccountID))
 	builder.WriteString(", ")
 	builder.WriteString("refund_cents=")
 	builder.WriteString(fmt.Sprintf("%v", _m.RefundCents))

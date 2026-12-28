@@ -7,9 +7,9 @@ import (
 	"strings"
 
 	"github.com/gin-gonic/gin"
+	"project.com/pkg/httpmw"
 	"project.com/pkg/httpx"
 	"project.com/services/api/model"
-	"project.com/services/common"
 )
 
 // OrderService 定义用户端单套餐算价试算、下单、优惠券/0元免付确认与订单查询的窄业务接口。
@@ -19,6 +19,9 @@ type OrderService interface {
 	PayByCouponOrFree(ctx context.Context, target model.ProductTarget, userID int, orderNo, requestID string) (model.ClientOrderView, error)
 	ListMyOrders(ctx context.Context, target model.ProductTarget, userID, page, pageSize int) ([]model.ClientOrderView, int, error)
 	GetMyOrderByNo(ctx context.Context, target model.ProductTarget, userID int, orderNo string) (model.ClientOrderView, error)
+	GetCheckoutSummary(ctx context.Context, target model.ProductTarget, userID int, orderNo, payToken string) (model.OrderCheckoutSummary, error)
+	InitiatePay(ctx context.Context, target model.ProductTarget, input model.OrderPayInitiateInput) (model.OrderPayInitiateResult, error)
+	SyncPay(ctx context.Context, target model.ProductTarget, input model.OrderPaySyncInput) (model.ClientOrderView, error)
 }
 
 type orderPreviewRequest struct {
@@ -40,6 +43,20 @@ type orderCreateRequest struct {
 
 type orderCouponPayRequest struct {
 	OrderNo string `json:"orderNo"`
+}
+
+type orderPayInitiateRequest struct {
+	OrderNo   string `json:"orderNo"`
+	PayToken  string `json:"payToken"`
+	Channel   int    `json:"channel"`
+	TradeType string `json:"tradeType"`
+	OAuthCode string `json:"oauthCode"`
+	ReturnURL string `json:"returnUrl"`
+}
+
+type orderPaySyncRequest struct {
+	OrderNo  string `json:"orderNo"`
+	PayToken string `json:"payToken"`
 }
 
 // OrderServer 处理用户端单套餐算价、下单、优惠券/0元免费支付及订单查询 HTTP 接口。
@@ -98,8 +115,8 @@ func (s *OrderServer) Create(ctx *gin.Context) {
 		NotifyURL:        body.NotifyURL,
 		Params:           body.Params,
 		SourceName:       body.Source,
-		DeviceCode:       common.GetDeviceCode(ctx),
-		DeviceOS:         common.GetDeviceOs(ctx),
+		DeviceCode:       httpmw.GetDeviceCode(ctx),
+		DeviceOS:         httpmw.GetDeviceOs(ctx),
 		ClientIP:         ctx.ClientIP(),
 		UserAgent:        ctx.Request.UserAgent(),
 		IsInternal:       principal.Internal,
@@ -131,6 +148,102 @@ func (s *OrderServer) PayByCoupon(ctx *gin.Context) {
 		return
 	}
 	httpx.Success(ctx, paid, "order paid")
+}
+
+// CheckoutSummary 返回公共收银台展示所需的脱敏订单摘要（支持登录态或 URL 免登 payToken）。
+func (s *OrderServer) CheckoutSummary(ctx *gin.Context) {
+	prod, ok := requireClientProduct(ctx)
+	if !ok {
+		return
+	}
+	userID := optionalClientUserID(ctx)
+	orderNo := strings.TrimSpace(ctx.Query("orderNo"))
+	payToken := strings.TrimSpace(ctx.Query("payToken"))
+	summary, err := s.orders.GetCheckoutSummary(ctx.Request.Context(), prod, userID, orderNo, payToken)
+	if err != nil {
+		writeError(ctx, err)
+		return
+	}
+	httpx.Success(ctx, summary, "order checkout summary fetched")
+}
+
+// InitiatePay 统一全渠道支付拉起入口（支持 0 元/券免付与支付宝 page/wap/app/qr，兼容免登 payToken 与登录态）。
+func (s *OrderServer) InitiatePay(ctx *gin.Context) {
+	prod, ok := requireClientProduct(ctx)
+	if !ok {
+		return
+	}
+	var body orderPayInitiateRequest
+	if err := ctx.ShouldBindJSON(&body); err != nil {
+		httpx.Failure(ctx, http.StatusBadRequest, "INVALID_REQUEST", "请求参数格式错误")
+		return
+	}
+	requestID, _ := ctx.Get(httpx.RequestIDKey)
+	requestIDVal, _ := requestID.(string)
+	result, err := s.orders.InitiatePay(ctx.Request.Context(), prod, model.OrderPayInitiateInput{
+		UserID:    optionalClientUserID(ctx),
+		OrderNo:   body.OrderNo,
+		PayToken:  body.PayToken,
+		Channel:   body.Channel,
+		TradeType: body.TradeType,
+		OAuthCode: body.OAuthCode,
+		ReturnURL: body.ReturnURL,
+		ClientIP:  ctx.ClientIP(),
+		RequestID: requestIDVal,
+	})
+	if err != nil {
+		writeError(ctx, err)
+		return
+	}
+	httpx.Success(ctx, result, "payment initiated")
+}
+
+// SyncPay 主动向第三方网关查单并触发统一转正入账（供公共收银台回跳与扫码轮询使用）。
+func (s *OrderServer) SyncPay(ctx *gin.Context) {
+	prod, ok := requireClientProduct(ctx)
+	if !ok {
+		return
+	}
+	var body orderPaySyncRequest
+	if err := ctx.ShouldBindJSON(&body); err != nil {
+		httpx.Failure(ctx, http.StatusBadRequest, "INVALID_REQUEST", "请求参数格式错误")
+		return
+	}
+	requestID, _ := ctx.Get(httpx.RequestIDKey)
+	requestIDVal, _ := requestID.(string)
+	order, err := s.orders.SyncPay(ctx.Request.Context(), prod, model.OrderPaySyncInput{
+		UserID:    optionalClientUserID(ctx),
+		OrderNo:   body.OrderNo,
+		PayToken:  body.PayToken,
+		RequestID: requestIDVal,
+	})
+	if err != nil {
+		writeError(ctx, err)
+		return
+	}
+	httpx.Success(ctx, order, "order payment synced")
+}
+
+// requireClientProduct 提取当前请求上下文中的产品目标对象，缺失时返回 400。
+func requireClientProduct(ctx *gin.Context) (model.ProductTarget, bool) {
+	productCtx, ok := httpmw.GetProductContext(ctx)
+	if !ok {
+		httpx.Failure(ctx, http.StatusBadRequest, "PRODUCT_KEY_REQUIRED", "请求头缺少产品标识 X-Product-Key")
+		return model.ProductTarget{}, false
+	}
+	return model.ProductTarget{
+		ID:        productCtx.ID,
+		Key:       productCtx.Key,
+		QueueMode: productCtx.QueueMode,
+	}, true
+}
+
+// optionalClientUserID 从可选鉴权上下文提取登录用户 ID，未登录（免登 payToken 场景）时返回 0。
+func optionalClientUserID(ctx *gin.Context) int {
+	if principal, ok := httpmw.GetUserPrincipal(ctx); ok && principal.UserID > 0 {
+		return principal.UserID
+	}
+	return 0
 }
 
 // List 分页查询当前登录用户的已支付正式订单列表。

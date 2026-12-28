@@ -199,6 +199,48 @@ func (_c *TempOrderCreate) SetNillableCouponID(v *int) *TempOrderCreate {
 	return _c
 }
 
+// SetPayAccountID sets the "pay_account_id" field.
+func (_c *TempOrderCreate) SetPayAccountID(v int) *TempOrderCreate {
+	_c.mutation.SetPayAccountID(v)
+	return _c
+}
+
+// SetNillablePayAccountID sets the "pay_account_id" field if the given value is not nil.
+func (_c *TempOrderCreate) SetNillablePayAccountID(v *int) *TempOrderCreate {
+	if v != nil {
+		_c.SetPayAccountID(*v)
+	}
+	return _c
+}
+
+// SetLastPayChannel sets the "last_pay_channel" field.
+func (_c *TempOrderCreate) SetLastPayChannel(v int) *TempOrderCreate {
+	_c.mutation.SetLastPayChannel(v)
+	return _c
+}
+
+// SetNillableLastPayChannel sets the "last_pay_channel" field if the given value is not nil.
+func (_c *TempOrderCreate) SetNillableLastPayChannel(v *int) *TempOrderCreate {
+	if v != nil {
+		_c.SetLastPayChannel(*v)
+	}
+	return _c
+}
+
+// SetLastTradeType sets the "last_trade_type" field.
+func (_c *TempOrderCreate) SetLastTradeType(v string) *TempOrderCreate {
+	_c.mutation.SetLastTradeType(v)
+	return _c
+}
+
+// SetNillableLastTradeType sets the "last_trade_type" field if the given value is not nil.
+func (_c *TempOrderCreate) SetNillableLastTradeType(v *string) *TempOrderCreate {
+	if v != nil {
+		_c.SetLastTradeType(*v)
+	}
+	return _c
+}
+
 // SetNotifyURL sets the "notify_url" field.
 func (_c *TempOrderCreate) SetNotifyURL(v string) *TempOrderCreate {
 	_c.mutation.SetNotifyURL(v)
@@ -398,6 +440,18 @@ func (_c *TempOrderCreate) defaults() {
 		v := temporder.DefaultCouponID
 		_c.mutation.SetCouponID(v)
 	}
+	if _, ok := _c.mutation.PayAccountID(); !ok {
+		v := temporder.DefaultPayAccountID
+		_c.mutation.SetPayAccountID(v)
+	}
+	if _, ok := _c.mutation.LastPayChannel(); !ok {
+		v := temporder.DefaultLastPayChannel
+		_c.mutation.SetLastPayChannel(v)
+	}
+	if _, ok := _c.mutation.LastTradeType(); !ok {
+		v := temporder.DefaultLastTradeType
+		_c.mutation.SetLastTradeType(v)
+	}
 	if _, ok := _c.mutation.NotifyURL(); !ok {
 		v := temporder.DefaultNotifyURL
 		_c.mutation.SetNotifyURL(v)
@@ -516,6 +570,20 @@ func (_c *TempOrderCreate) check() error {
 	}
 	if _, ok := _c.mutation.CouponID(); !ok {
 		return &ValidationError{Name: "coupon_id", err: errors.New(`ent: missing required field "TempOrder.coupon_id"`)}
+	}
+	if _, ok := _c.mutation.PayAccountID(); !ok {
+		return &ValidationError{Name: "pay_account_id", err: errors.New(`ent: missing required field "TempOrder.pay_account_id"`)}
+	}
+	if _, ok := _c.mutation.LastPayChannel(); !ok {
+		return &ValidationError{Name: "last_pay_channel", err: errors.New(`ent: missing required field "TempOrder.last_pay_channel"`)}
+	}
+	if _, ok := _c.mutation.LastTradeType(); !ok {
+		return &ValidationError{Name: "last_trade_type", err: errors.New(`ent: missing required field "TempOrder.last_trade_type"`)}
+	}
+	if v, ok := _c.mutation.LastTradeType(); ok {
+		if err := temporder.LastTradeTypeValidator(v); err != nil {
+			return &ValidationError{Name: "last_trade_type", err: fmt.Errorf(`ent: validator failed for field "TempOrder.last_trade_type": %w`, err)}
+		}
 	}
 	if _, ok := _c.mutation.NotifyURL(); !ok {
 		return &ValidationError{Name: "notify_url", err: errors.New(`ent: missing required field "TempOrder.notify_url"`)}
@@ -654,6 +722,18 @@ func (_c *TempOrderCreate) createSpec() (*TempOrder, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.CouponID(); ok {
 		_spec.SetField(temporder.FieldCouponID, field.TypeInt, value)
 		_node.CouponID = value
+	}
+	if value, ok := _c.mutation.PayAccountID(); ok {
+		_spec.SetField(temporder.FieldPayAccountID, field.TypeInt, value)
+		_node.PayAccountID = value
+	}
+	if value, ok := _c.mutation.LastPayChannel(); ok {
+		_spec.SetField(temporder.FieldLastPayChannel, field.TypeInt, value)
+		_node.LastPayChannel = value
+	}
+	if value, ok := _c.mutation.LastTradeType(); ok {
+		_spec.SetField(temporder.FieldLastTradeType, field.TypeString, value)
+		_node.LastTradeType = value
 	}
 	if value, ok := _c.mutation.NotifyURL(); ok {
 		_spec.SetField(temporder.FieldNotifyURL, field.TypeString, value)
@@ -990,6 +1070,54 @@ func (u *TempOrderUpsert) UpdateCouponID() *TempOrderUpsert {
 // AddCouponID adds v to the "coupon_id" field.
 func (u *TempOrderUpsert) AddCouponID(v int) *TempOrderUpsert {
 	u.Add(temporder.FieldCouponID, v)
+	return u
+}
+
+// SetPayAccountID sets the "pay_account_id" field.
+func (u *TempOrderUpsert) SetPayAccountID(v int) *TempOrderUpsert {
+	u.Set(temporder.FieldPayAccountID, v)
+	return u
+}
+
+// UpdatePayAccountID sets the "pay_account_id" field to the value that was provided on create.
+func (u *TempOrderUpsert) UpdatePayAccountID() *TempOrderUpsert {
+	u.SetExcluded(temporder.FieldPayAccountID)
+	return u
+}
+
+// AddPayAccountID adds v to the "pay_account_id" field.
+func (u *TempOrderUpsert) AddPayAccountID(v int) *TempOrderUpsert {
+	u.Add(temporder.FieldPayAccountID, v)
+	return u
+}
+
+// SetLastPayChannel sets the "last_pay_channel" field.
+func (u *TempOrderUpsert) SetLastPayChannel(v int) *TempOrderUpsert {
+	u.Set(temporder.FieldLastPayChannel, v)
+	return u
+}
+
+// UpdateLastPayChannel sets the "last_pay_channel" field to the value that was provided on create.
+func (u *TempOrderUpsert) UpdateLastPayChannel() *TempOrderUpsert {
+	u.SetExcluded(temporder.FieldLastPayChannel)
+	return u
+}
+
+// AddLastPayChannel adds v to the "last_pay_channel" field.
+func (u *TempOrderUpsert) AddLastPayChannel(v int) *TempOrderUpsert {
+	u.Add(temporder.FieldLastPayChannel, v)
+	return u
+}
+
+// SetLastTradeType sets the "last_trade_type" field.
+func (u *TempOrderUpsert) SetLastTradeType(v string) *TempOrderUpsert {
+	u.Set(temporder.FieldLastTradeType, v)
+	return u
+}
+
+// UpdateLastTradeType sets the "last_trade_type" field to the value that was provided on create.
+func (u *TempOrderUpsert) UpdateLastTradeType() *TempOrderUpsert {
+	u.SetExcluded(temporder.FieldLastTradeType)
 	return u
 }
 
@@ -1448,6 +1576,62 @@ func (u *TempOrderUpsertOne) AddCouponID(v int) *TempOrderUpsertOne {
 func (u *TempOrderUpsertOne) UpdateCouponID() *TempOrderUpsertOne {
 	return u.Update(func(s *TempOrderUpsert) {
 		s.UpdateCouponID()
+	})
+}
+
+// SetPayAccountID sets the "pay_account_id" field.
+func (u *TempOrderUpsertOne) SetPayAccountID(v int) *TempOrderUpsertOne {
+	return u.Update(func(s *TempOrderUpsert) {
+		s.SetPayAccountID(v)
+	})
+}
+
+// AddPayAccountID adds v to the "pay_account_id" field.
+func (u *TempOrderUpsertOne) AddPayAccountID(v int) *TempOrderUpsertOne {
+	return u.Update(func(s *TempOrderUpsert) {
+		s.AddPayAccountID(v)
+	})
+}
+
+// UpdatePayAccountID sets the "pay_account_id" field to the value that was provided on create.
+func (u *TempOrderUpsertOne) UpdatePayAccountID() *TempOrderUpsertOne {
+	return u.Update(func(s *TempOrderUpsert) {
+		s.UpdatePayAccountID()
+	})
+}
+
+// SetLastPayChannel sets the "last_pay_channel" field.
+func (u *TempOrderUpsertOne) SetLastPayChannel(v int) *TempOrderUpsertOne {
+	return u.Update(func(s *TempOrderUpsert) {
+		s.SetLastPayChannel(v)
+	})
+}
+
+// AddLastPayChannel adds v to the "last_pay_channel" field.
+func (u *TempOrderUpsertOne) AddLastPayChannel(v int) *TempOrderUpsertOne {
+	return u.Update(func(s *TempOrderUpsert) {
+		s.AddLastPayChannel(v)
+	})
+}
+
+// UpdateLastPayChannel sets the "last_pay_channel" field to the value that was provided on create.
+func (u *TempOrderUpsertOne) UpdateLastPayChannel() *TempOrderUpsertOne {
+	return u.Update(func(s *TempOrderUpsert) {
+		s.UpdateLastPayChannel()
+	})
+}
+
+// SetLastTradeType sets the "last_trade_type" field.
+func (u *TempOrderUpsertOne) SetLastTradeType(v string) *TempOrderUpsertOne {
+	return u.Update(func(s *TempOrderUpsert) {
+		s.SetLastTradeType(v)
+	})
+}
+
+// UpdateLastTradeType sets the "last_trade_type" field to the value that was provided on create.
+func (u *TempOrderUpsertOne) UpdateLastTradeType() *TempOrderUpsertOne {
+	return u.Update(func(s *TempOrderUpsert) {
+		s.UpdateLastTradeType()
 	})
 }
 
@@ -2093,6 +2277,62 @@ func (u *TempOrderUpsertBulk) AddCouponID(v int) *TempOrderUpsertBulk {
 func (u *TempOrderUpsertBulk) UpdateCouponID() *TempOrderUpsertBulk {
 	return u.Update(func(s *TempOrderUpsert) {
 		s.UpdateCouponID()
+	})
+}
+
+// SetPayAccountID sets the "pay_account_id" field.
+func (u *TempOrderUpsertBulk) SetPayAccountID(v int) *TempOrderUpsertBulk {
+	return u.Update(func(s *TempOrderUpsert) {
+		s.SetPayAccountID(v)
+	})
+}
+
+// AddPayAccountID adds v to the "pay_account_id" field.
+func (u *TempOrderUpsertBulk) AddPayAccountID(v int) *TempOrderUpsertBulk {
+	return u.Update(func(s *TempOrderUpsert) {
+		s.AddPayAccountID(v)
+	})
+}
+
+// UpdatePayAccountID sets the "pay_account_id" field to the value that was provided on create.
+func (u *TempOrderUpsertBulk) UpdatePayAccountID() *TempOrderUpsertBulk {
+	return u.Update(func(s *TempOrderUpsert) {
+		s.UpdatePayAccountID()
+	})
+}
+
+// SetLastPayChannel sets the "last_pay_channel" field.
+func (u *TempOrderUpsertBulk) SetLastPayChannel(v int) *TempOrderUpsertBulk {
+	return u.Update(func(s *TempOrderUpsert) {
+		s.SetLastPayChannel(v)
+	})
+}
+
+// AddLastPayChannel adds v to the "last_pay_channel" field.
+func (u *TempOrderUpsertBulk) AddLastPayChannel(v int) *TempOrderUpsertBulk {
+	return u.Update(func(s *TempOrderUpsert) {
+		s.AddLastPayChannel(v)
+	})
+}
+
+// UpdateLastPayChannel sets the "last_pay_channel" field to the value that was provided on create.
+func (u *TempOrderUpsertBulk) UpdateLastPayChannel() *TempOrderUpsertBulk {
+	return u.Update(func(s *TempOrderUpsert) {
+		s.UpdateLastPayChannel()
+	})
+}
+
+// SetLastTradeType sets the "last_trade_type" field.
+func (u *TempOrderUpsertBulk) SetLastTradeType(v string) *TempOrderUpsertBulk {
+	return u.Update(func(s *TempOrderUpsert) {
+		s.SetLastTradeType(v)
+	})
+}
+
+// UpdateLastTradeType sets the "last_trade_type" field to the value that was provided on create.
+func (u *TempOrderUpsertBulk) UpdateLastTradeType() *TempOrderUpsertBulk {
+	return u.Update(func(s *TempOrderUpsert) {
+		s.UpdateLastTradeType()
 	})
 }
 

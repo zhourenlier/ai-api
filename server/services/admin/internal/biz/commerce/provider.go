@@ -18,4 +18,5 @@ var ProviderSet = wire.NewSet(
 	NewCouponUsecase,
 	NewMembershipUsecase,
 	NewOrderUsecase,
+	NewPaymentAccountUsecase,
 )

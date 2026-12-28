@@ -20,6 +20,7 @@ type OrderService interface {
 	ListTempOrders(ctx context.Context, productID int, filter model.AdminTempOrderListFilter, page model.Page) ([]model.AdminTempOrder, int, error)
 	RefundOrder(ctx context.Context, input model.AdminOrderRefundInput) (model.AdminOrderRefund, error)
 	RetryFulfill(ctx context.Context, productID int, productKey, queueMode string, orderID int, requestID string) (model.AdminOrder, error)
+	SyncTempOrderPay(ctx context.Context, productID int, productKey, queueMode string, tempOrderID int, requestID string) (model.AdminOrder, error)
 	ListRefunds(ctx context.Context, productID int, filter model.AdminOrderRefundListFilter, page model.Page) ([]model.AdminOrderRefund, int, error)
 	GetPaymentCallbackSetting(ctx context.Context, productID int) (sharedmodel.PaymentCallbackSetting, error)
 	SavePaymentCallbackSetting(ctx context.Context, productID int, setting sharedmodel.PaymentCallbackSetting, operatorAdminID int) (sharedmodel.PaymentCallbackSetting, error)
@@ -306,6 +307,24 @@ func (s *OrderServer) RetryFulfill(ctx *gin.Context) {
 		return
 	}
 	httpx.Success(ctx, toAdminOrderResponse(updated), "order fulfillment retry queued")
+}
+
+// SyncTempOrderPay 手动向第三方网关查询未支付临时单状态并自动转正入账。
+func (s *OrderServer) SyncTempOrderPay(ctx *gin.Context) {
+	prod, ok := requireProduct(ctx)
+	if !ok {
+		return
+	}
+	tempOrderID := parsePathID(ctx)
+	ctx.Set(auditTargetIDKey, strconv.Itoa(tempOrderID))
+	requestID, _ := ctx.Get(httpx.RequestIDKey)
+	requestIDVal, _ := requestID.(string)
+	ord, err := s.orders.SyncTempOrderPay(ctx.Request.Context(), prod.ID, prod.Key, prod.QueueMode, tempOrderID, requestIDVal)
+	if err != nil {
+		writeError(ctx, err)
+		return
+	}
+	httpx.Success(ctx, toAdminOrderResponse(ord), "temp order payment synced")
 }
 
 // ListRefunds 分页查询订单退款记录列表。

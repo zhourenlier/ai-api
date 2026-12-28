@@ -35,6 +35,7 @@ export type AdminRouteKey =
   | 'admins'
   | 'groups'
   | 'oauthApps'
+  | 'paymentAccounts'
   | 'cryptoDebug'
   | 'operationLogs'
   | 'loginLogs'
@@ -194,6 +195,15 @@ export const ADMIN_ROUTE_MANIFEST: Record<AdminRouteKey, AdminRouteManifestEntry
     path: '/oauth-apps',
     title: '第三方账号池',
     meta: { requiresAuth: true, requiredPermissions: ['system.oauth-app.read'] },
+  },
+  paymentAccounts: {
+    key: 'paymentAccounts',
+    component: () => import('../modules/payment/PaymentAccountsPage.vue'),
+    menu: { group: '系统', icon: Coin },
+    name: 'paymentAccounts',
+    path: '/payment-accounts',
+    title: '支付账号与渠道',
+    meta: { requiresAuth: true, requiredPermissions: ['system.payment-account.read'] },
   },
   cryptoDebug: {
     key: 'cryptoDebug',

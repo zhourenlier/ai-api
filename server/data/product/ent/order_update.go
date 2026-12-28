@@ -358,6 +358,27 @@ func (_u *OrderUpdate) AddPayChannel(v int) *OrderUpdate {
 	return _u
 }
 
+// SetPayAccountID sets the "pay_account_id" field.
+func (_u *OrderUpdate) SetPayAccountID(v int) *OrderUpdate {
+	_u.mutation.ResetPayAccountID()
+	_u.mutation.SetPayAccountID(v)
+	return _u
+}
+
+// SetNillablePayAccountID sets the "pay_account_id" field if the given value is not nil.
+func (_u *OrderUpdate) SetNillablePayAccountID(v *int) *OrderUpdate {
+	if v != nil {
+		_u.SetPayAccountID(*v)
+	}
+	return _u
+}
+
+// AddPayAccountID adds value to the "pay_account_id" field.
+func (_u *OrderUpdate) AddPayAccountID(v int) *OrderUpdate {
+	_u.mutation.AddPayAccountID(v)
+	return _u
+}
+
 // SetChannelTradeNo sets the "channel_trade_no" field.
 func (_u *OrderUpdate) SetChannelTradeNo(v string) *OrderUpdate {
 	_u.mutation.SetChannelTradeNo(v)
@@ -703,6 +724,12 @@ func (_u *OrderUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.AddedPayChannel(); ok {
 		_spec.AddField(order.FieldPayChannel, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.PayAccountID(); ok {
+		_spec.SetField(order.FieldPayAccountID, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedPayAccountID(); ok {
+		_spec.AddField(order.FieldPayAccountID, field.TypeInt, value)
 	}
 	if value, ok := _u.mutation.ChannelTradeNo(); ok {
 		_spec.SetField(order.FieldChannelTradeNo, field.TypeString, value)
@@ -1098,6 +1125,27 @@ func (_u *OrderUpdateOne) AddPayChannel(v int) *OrderUpdateOne {
 	return _u
 }
 
+// SetPayAccountID sets the "pay_account_id" field.
+func (_u *OrderUpdateOne) SetPayAccountID(v int) *OrderUpdateOne {
+	_u.mutation.ResetPayAccountID()
+	_u.mutation.SetPayAccountID(v)
+	return _u
+}
+
+// SetNillablePayAccountID sets the "pay_account_id" field if the given value is not nil.
+func (_u *OrderUpdateOne) SetNillablePayAccountID(v *int) *OrderUpdateOne {
+	if v != nil {
+		_u.SetPayAccountID(*v)
+	}
+	return _u
+}
+
+// AddPayAccountID adds value to the "pay_account_id" field.
+func (_u *OrderUpdateOne) AddPayAccountID(v int) *OrderUpdateOne {
+	_u.mutation.AddPayAccountID(v)
+	return _u
+}
+
 // SetChannelTradeNo sets the "channel_trade_no" field.
 func (_u *OrderUpdateOne) SetChannelTradeNo(v string) *OrderUpdateOne {
 	_u.mutation.SetChannelTradeNo(v)
@@ -1473,6 +1521,12 @@ func (_u *OrderUpdateOne) sqlSave(ctx context.Context) (_node *Order, err error)
 	}
 	if value, ok := _u.mutation.AddedPayChannel(); ok {
 		_spec.AddField(order.FieldPayChannel, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.PayAccountID(); ok {
+		_spec.SetField(order.FieldPayAccountID, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedPayAccountID(); ok {
+		_spec.AddField(order.FieldPayAccountID, field.TypeInt, value)
 	}
 	if value, ok := _u.mutation.ChannelTradeNo(); ok {
 		_spec.SetField(order.FieldChannelTradeNo, field.TypeString, value)

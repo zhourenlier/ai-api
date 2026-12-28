@@ -7,9 +7,9 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"project.com/pkg/httpmw"
 	"project.com/pkg/httpx"
 	"project.com/services/admin/model"
-	"project.com/services/common"
 )
 
 type sourceCreateRequest struct {
@@ -61,7 +61,7 @@ func NewSourceServer(sources SourceService) *SourceServer {
 
 // ListSources 分页查询当前产品的推广渠道列表。
 func (s *SourceServer) ListSources(ctx *gin.Context) {
-	prod, ok := common.GetProductContext(ctx)
+	prod, ok := httpmw.GetProductContext(ctx)
 	if !ok {
 		httpx.Failure(ctx, http.StatusBadRequest, "PRODUCT_KEY_REQUIRED", "请求头缺少产品标识 X-Product-Key")
 		return
@@ -81,7 +81,7 @@ func (s *SourceServer) ListSources(ctx *gin.Context) {
 
 // CreateSource 在当前产品子库中新增推广渠道，成功返回 HTTP 201。
 func (s *SourceServer) CreateSource(ctx *gin.Context) {
-	prod, ok := common.GetProductContext(ctx)
+	prod, ok := httpmw.GetProductContext(ctx)
 	if !ok {
 		httpx.Failure(ctx, http.StatusBadRequest, "PRODUCT_KEY_REQUIRED", "请求头缺少产品标识 X-Product-Key")
 		return
@@ -102,7 +102,7 @@ func (s *SourceServer) CreateSource(ctx *gin.Context) {
 
 // DeleteSource 删除当前产品子库中未被引用且非 default 的误建推广渠道。
 func (s *SourceServer) DeleteSource(ctx *gin.Context) {
-	prod, ok := common.GetProductContext(ctx)
+	prod, ok := httpmw.GetProductContext(ctx)
 	if !ok {
 		httpx.Failure(ctx, http.StatusBadRequest, "PRODUCT_KEY_REQUIRED", "请求头缺少产品标识 X-Product-Key")
 		return
@@ -118,7 +118,7 @@ func (s *SourceServer) DeleteSource(ctx *gin.Context) {
 
 // ListDailyStats 按日期区间、渠道与整数事件类型查询每日推广闭环 PV/UV 汇总。
 func (s *SourceServer) ListDailyStats(ctx *gin.Context) {
-	prod, ok := common.GetProductContext(ctx)
+	prod, ok := httpmw.GetProductContext(ctx)
 	if !ok {
 		httpx.Failure(ctx, http.StatusBadRequest, "PRODUCT_KEY_REQUIRED", "请求头缺少产品标识 X-Product-Key")
 		return
@@ -162,7 +162,7 @@ func (s *SourceServer) ListDailyStats(ctx *gin.Context) {
 
 // ListEventLogs 按设备码、渠道、事件类型、操作系统平台与时间区间游标分页查询单条设备事件明细日志。
 func (s *SourceServer) ListEventLogs(ctx *gin.Context) {
-	prod, ok := common.GetProductContext(ctx)
+	prod, ok := httpmw.GetProductContext(ctx)
 	if !ok {
 		httpx.Failure(ctx, http.StatusBadRequest, "PRODUCT_KEY_REQUIRED", "请求头缺少产品标识 X-Product-Key")
 		return

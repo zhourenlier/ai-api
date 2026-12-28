@@ -134,3 +134,61 @@ func decodePaymentCallbackSetting(raw map[string]any) sharedmodel.PaymentCallbac
 	_ = json.Unmarshal(encoded, &result)
 	return sharedmodel.NormalizePaymentCallbackSetting(result)
 }
+
+// GetPaymentChannels 读取当前产品子库的支付渠道默认收单账号与收银台模板设置，缺失时返回默认配置。
+func (p *SettingProvider) GetPaymentChannels(ctx context.Context) (sharedmodel.PaymentChannelsSetting, error) {
+	item, err := p.client.Setting.Get(ctx, sharedmodel.SettingKeyPaymentChannels)
+	if err != nil {
+		if ent.IsNotFound(err) {
+			return sharedmodel.DefaultPaymentChannelsSetting(), nil
+		}
+		return sharedmodel.PaymentChannelsSetting{}, err
+	}
+	return decodePaymentChannelsSetting(item.Value), nil
+}
+
+// SavePaymentChannels 幂等写入或更新当前产品子库的支付渠道默认配置。
+func (p *SettingProvider) SavePaymentChannels(ctx context.Context, value sharedmodel.PaymentChannelsSetting, updatedBy *int) (sharedmodel.PaymentChannelsSetting, error) {
+	normalized := sharedmodel.NormalizePaymentChannelsSetting(value)
+	payload := map[string]any{
+		"checkout_url_template": normalized.CheckoutURLTemplate,
+		"alipay": map[string]any{
+			"enabled":              normalized.Alipay.Enabled,
+			"default_account_code": normalized.Alipay.DefaultAccountCode,
+			"notify_url_template":  normalized.Alipay.NotifyURLTemplate,
+		},
+		"wechat": map[string]any{
+			"enabled":              normalized.Wechat.Enabled,
+			"default_account_code": normalized.Wechat.DefaultAccountCode,
+			"notify_url_template":  normalized.Wechat.NotifyURLTemplate,
+		},
+	}
+	builder := p.client.Setting.Create().
+		SetID(sharedmodel.SettingKeyPaymentChannels).
+		SetValue(payload)
+	if updatedBy != nil && *updatedBy > 0 {
+		builder.SetUpdatedBy(*updatedBy)
+	}
+	err := builder.
+		OnConflictColumns(setting.FieldID).
+		UpdateNewValues().
+		Exec(ctx)
+	if err != nil {
+		return sharedmodel.PaymentChannelsSetting{}, err
+	}
+	return normalized, nil
+}
+
+// decodePaymentChannelsSetting 从 jsonb map 解析产品支付渠道设置，缺失字段自动填充默认值。
+func decodePaymentChannelsSetting(raw map[string]any) sharedmodel.PaymentChannelsSetting {
+	result := sharedmodel.DefaultPaymentChannelsSetting()
+	if len(raw) == 0 {
+		return result
+	}
+	encoded, err := json.Marshal(raw)
+	if err != nil {
+		return result
+	}
+	_ = json.Unmarshal(encoded, &result)
+	return sharedmodel.NormalizePaymentChannelsSetting(result)
+}

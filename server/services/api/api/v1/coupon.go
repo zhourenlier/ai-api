@@ -7,9 +7,9 @@ import (
 	"strings"
 
 	"github.com/gin-gonic/gin"
+	"project.com/pkg/httpmw"
 	"project.com/pkg/httpx"
 	"project.com/services/api/model"
-	"project.com/services/common"
 )
 
 // CouponService 定义用户端公开领券、口令兑券与我的优惠券查询的窄业务接口。
@@ -36,7 +36,7 @@ func NewCouponServer(coupons CouponService) *CouponServer {
 
 // ListPublic 返回当前产品下对 C 端公开可领取的优惠券列表（无需登录）。
 func (s *CouponServer) ListPublic(ctx *gin.Context) {
-	prod, ok := common.GetProductContext(ctx)
+	prod, ok := httpmw.GetProductContext(ctx)
 	if !ok {
 		httpx.Failure(ctx, http.StatusBadRequest, "PRODUCT_KEY_REQUIRED", "请求头缺少产品标识 X-Product-Key")
 		return
@@ -128,16 +128,16 @@ func (s *CouponServer) ListMyCoupons(ctx *gin.Context) {
 }
 
 // requireClientProductAndUser 统一提取用户端产品上下文与已鉴权用户主体。
-func requireClientProductAndUser(ctx *gin.Context) (model.ProductTarget, common.UserPrincipal, bool) {
-	prod, ok := common.GetProductContext(ctx)
+func requireClientProductAndUser(ctx *gin.Context) (model.ProductTarget, httpmw.UserPrincipal, bool) {
+	prod, ok := httpmw.GetProductContext(ctx)
 	if !ok {
 		httpx.Failure(ctx, http.StatusBadRequest, "PRODUCT_KEY_REQUIRED", "请求头缺少产品标识 X-Product-Key")
-		return model.ProductTarget{}, common.UserPrincipal{}, false
+		return model.ProductTarget{}, httpmw.UserPrincipal{}, false
 	}
-	principal, ok := common.GetUserPrincipal(ctx)
+	principal, ok := httpmw.GetUserPrincipal(ctx)
 	if !ok || principal.UserID <= 0 {
 		httpx.Failure(ctx, http.StatusUnauthorized, "UNAUTHORIZED", "请先登录后再操作")
-		return model.ProductTarget{}, common.UserPrincipal{}, false
+		return model.ProductTarget{}, httpmw.UserPrincipal{}, false
 	}
 	return model.ProductTarget{ID: prod.ID, Key: prod.Key, QueueMode: prod.QueueMode}, principal, true
 }

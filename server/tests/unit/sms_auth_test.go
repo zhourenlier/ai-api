@@ -16,6 +16,7 @@ import (
 	"project.com/conf"
 	sharedmodel "project.com/model"
 	"project.com/pkg/auth"
+	"project.com/pkg/httpmw"
 	"project.com/pkg/messaging"
 	"project.com/pkg/observability"
 	"project.com/pkg/redisx"
@@ -23,7 +24,6 @@ import (
 	"project.com/pkg/sms"
 	apiv1 "project.com/services/api/api/v1"
 	apimodel "project.com/services/api/model"
-	"project.com/services/common"
 	"project.com/services/worker/consumer"
 	"project.com/services/worker/consumer/handlers"
 )
@@ -230,8 +230,8 @@ func TestSMSAndPhoneLoginHTTPRoutes(t *testing.T) {
 			ExpireTimeout: time.Hour,
 		},
 	})
-	productResolver := common.NewProductResolverMiddleware(&stubProductLookup{
-		items: map[string]common.ProductContext{
+	productResolver := httpmw.NewProductResolverMiddleware(&stubProductLookup{
+		items: map[string]httpmw.ProductContext{
 			"test": {ID: 7, Key: "test", DBName: "project_test", Status: sharedmodel.ProductStatusReady},
 		},
 	})
@@ -247,7 +247,7 @@ func TestSMSAndPhoneLoginHTTPRoutes(t *testing.T) {
 	smsSrv := apiv1.NewSmsServer(smsStub)
 
 	router := gin.New()
-	group := router.Group("/api/v1", productResolver.Handler(), common.NewOptionalUserAuthMiddleware(verifier, nil, nil).Handler(), common.NewDeviceResolverMiddleware().Handler())
+	group := router.Group("/api/v1", productResolver.Handler(), httpmw.NewOptionalUserAuthMiddleware(verifier, nil, nil).Handler(), httpmw.NewDeviceResolverMiddleware().Handler())
 	group.POST("/sms/send", smsSrv.Send)
 	group.POST("/users/login/phone", userSrv.LoginByPhone)
 

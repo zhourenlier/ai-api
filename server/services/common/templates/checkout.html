@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="referrer" content="origin" />
+  <title>统一收银台 - {{.OrderNo}}</title>
+  <style>
+    :root { --bg:#f4f6f9; --card:#fff; --text:#1e293b; --muted:#64748b; --primary:#1677ff; --success:#16a34a; --danger:#dc2626; --border:#e2e8f0; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"PingFang SC","Microsoft YaHei",sans-serif; background:var(--bg); color:var(--text); min-height:100vh; display:flex; align-items:center; justify-content:center; padding:16px; }
+    .card { width:100%; max-width:460px; background:var(--card); border-radius:16px; box-shadow:0 10px 30px rgba(15,23,42,.08); padding:24px; }
+    .header { display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border); padding-bottom:14px; margin-bottom:18px; }
+    .title { font-size:18px; font-weight:700; margin:0; }
+    .badge { font-size:12px; padding:3px 10px; border-radius:999px; background:#eff6ff; color:var(--primary); font-weight:600; }
+    .badge.paid { background:#dcfce7; color:var(--success); }
+    .badge.err { background:#fee2e2; color:var(--danger); }
+    .amount { text-align:center; padding:14px 0; }
+    .amount .price { font-size:36px; font-weight:800; letter-spacing:-0.5px; }
+    .amount .sub { font-size:13px; color:var(--muted); margin-top:4px; }
+    .rows { background:#f8fafc; border-radius:12px; padding:12px 14px; margin:14px 0 18px; font-size:13px; }
+    .row { display:flex; justify-content:space-between; gap:12px; padding:5px 0; }
+    .row span:first-child { color:var(--muted); flex-shrink:0; }
+    .row span:last-child { text-align:right; word-break:break-all; font-weight:500; }
+    .btn { width:100%; border:0; border-radius:10px; padding:13px 16px; font-size:15px; font-weight:600; cursor:pointer; transition:opacity .15s; margin-top:10px; }
+    .btn:disabled { opacity:.55; cursor:not-allowed; }
+    .btn-primary { background:var(--primary); color:#fff; }
+    .btn-success { background:var(--success); color:#fff; }
+    .btn-outline { background:#fff; color:var(--text); border:1px solid var(--border); }
+    .tip { font-size:12px; color:var(--muted); text-align:center; margin-top:10px; line-height:1.5; }
+    .error-msg { color:var(--danger); font-size:13px; text-align:center; margin-top:10px; min-height:18px; }
+    .wx-mask { position:fixed; inset:0; background:rgba(0,0,0,.78); color:#fff; display:none; flex-direction:column; align-items:flex-end; padding:24px; z-index:99; }
+    .wx-mask .box { max-width:280px; background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.25); border-radius:12px; padding:16px; margin-top:12px; font-size:14px; line-height:1.6; }
+  </style>
+</head>
+<body>
+  <div class="wx-mask" id="wxMask" onclick="this.style.display='none'">
+    <div style="font-size:28px;">↗</div>
+    <div class="box">微信内置浏览器暂不支持直接唤起支付宝。<br/>请点击右上角 <b>···</b> 选择「在浏览器中打开」完成付款。</div>
+  </div>
+  <main class="card" id="app"
+        data-api-base="{{.APIBaseURL}}"
+        data-product-key="{{.ProductKey}}"
+        data-order-no="{{.OrderNo}}"
+        data-pay-token="{{.PayToken}}"
+        data-returning="{{.Returning}}">
+    <div class="header">
+      <h1 class="title">统一收银台</h1>
+      <span class="badge" id="statusBadge">加载中...</span>
+    </div>
+    <div class="amount">
+      <div class="price" id="payableText">--</div>
+      <div class="sub" id="countdownText">正在获取订单信息...</div>
+    </div>
+    <div class="rows">
+      <div class="row"><span>商品套餐</span><span id="planName">--</span></div>
+      <div class="row"><span>订单编号</span><span>{{.OrderNo}}</span></div>
+      <div class="row"><span>订单原价</span><span id="orderAmount">--</span></div>
+      <div class="row"><span>优惠减免</span><span id="discountAmount">--</span></div>
+      <div class="row" id="tradeNoRow" style="display:none;"><span>渠道单号</span><span id="tradeNoVal">--</span></div>
+    </div>
+    <div id="actionArea"></div>
+    <div id="syncArea" style="display:none;">
+      <div class="tip" id="syncTip">正在核验付款结果，如已完成支付请稍候或手动刷新</div>
+      <button class="btn btn-outline" id="btnManualSync" type="button">我已完成支付，立即核查</button>
+    </div>
+    <div class="error-msg" id="errorMsg"></div>
+    <div class="tip">本页面同时为您的订单支付回执页，请勿向他人泄露本链接</div>
+  </main>
+
+  <script>
+  (function () {
+    const el = document.getElementById('app');
+    const apiBase = el.dataset.apiBase;
+    const productKey = el.dataset.productKey;
+    const orderNo = el.dataset.orderNo;
+    const payToken = el.dataset.payToken;
+    const returning = el.dataset.returning === 'true';
+    const isWeChat = /MicroMessenger/i.test(navigator.userAgent);
+    const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+
+    let pollTimer = null;
+    let pollStartedAt = 0;
+
+    function getDeviceCode() {
+      const k = 'common_checkout_device_code';
+      let v = localStorage.getItem(k);
+      if (!v) {
+        v = 'web_' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+        localStorage.setItem(k, v);
+      }
+      return v;
+    }
+
+    function fmtYuan(cents) {
+      return '¥ ' + (Number(cents || 0) / 100).toFixed(2);
+    }
+
+    function setError(msg) {
+      document.getElementById('errorMsg').textContent = msg || '';
+    }
+
+    async function apiFetch(path, options) {
+      const headers = Object.assign({
+        'Content-Type': 'application/json',
+        'X-Product-Key': productKey,
+        'X-Device-Code': getDeviceCode(),
+        'X-Device-Os': isMobile ? '4' : '3'
+      }, (options && options.headers) || {});
+      const resp = await fetch(apiBase + path, Object.assign({}, options, { headers }));
+      const payload = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        throw new Error(payload.message || ('请求失败 (' + resp.status + ')'));
+      }
+      return payload.data;
+    }
+
+    function renderSummary(data) {
+      document.getElementById('planName').textContent = data.planName || '--';
+      document.getElementById('orderAmount').textContent = fmtYuan(data.orderAmountCents);
+      document.getElementById('discountAmount').textContent = '-' + fmtYuan(data.discountCents);
+      const badge = document.getElementById('statusBadge');
+      const actions = document.getElementById('actionArea');
+      actions.innerHTML = '';
+
+      if (!data.isTemp) {
+        stopPoll();
+        document.getElementById('syncArea').style.display = 'none';
+        badge.textContent = '支付成功';
+        badge.className = 'badge paid';
+        document.getElementById('payableText').textContent = fmtYuan(data.paidCents);
+        document.getElementById('countdownText').textContent = '订单已完成支付，权益正在同步发放';
+        if (data.channelTradeNo) {
+          document.getElementById('tradeNoRow').style.display = 'flex';
+          document.getElementById('tradeNoVal').textContent = data.channelTradeNo;
+        }
+        if (data.returnUrl && /^https?:\/\//i.test(data.returnUrl)) {
+          const btn = document.createElement('button');
+          btn.className = 'btn btn-success';
+          btn.textContent = '返回业务系统';
+          btn.onclick = () => { window.location.href = data.returnUrl; };
+          actions.appendChild(btn);
+        }
+        return;
+      }
+
+      badge.textContent = '待支付';
+      badge.className = 'badge';
+      document.getElementById('payableText').textContent = fmtYuan(data.payableCents);
+      document.getElementById('countdownText').textContent = data.expireAt ? ('订单有效至 ' + new Date(data.expireAt).toLocaleString()) : '请尽快完成支付';
+
+      if (data.canFreePay) {
+        const btn = document.createElement('button');
+        btn.className = 'btn btn-success';
+        btn.textContent = '确认 0 元 / 优惠券免付';
+        btn.onclick = () => initiatePay(1, 'free', btn);
+        actions.appendChild(btn);
+        return;
+      }
+
+      const channels = data.availableChannels || [];
+      if (channels.includes('alipay')) {
+        const btnAlipay = document.createElement('button');
+        btnAlipay.className = 'btn btn-primary';
+        btnAlipay.textContent = isMobile ? '支付宝 H5 支付' : '支付宝支付';
+        btnAlipay.onclick = () => initiatePay(3, isMobile ? 'wap' : 'page', btnAlipay);
+        actions.appendChild(btnAlipay);
+      } else {
+        setError('当前产品暂未开启可用的在线支付渠道');
+      }
+    }
+
+    async function initiatePay(channel, tradeType, btn) {
+      if (channel === 3 && isWeChat) {
+        document.getElementById('wxMask').style.display = 'flex';
+        return;
+      }
+      setError('');
+      if (btn) btn.disabled = true;
+      try {
+        const res = await apiFetch('/api/v1/orders/pay/initiate', {
+          method: 'POST',
+          body: JSON.stringify({ orderNo, payToken, channel, tradeType })
+        });
+        if (res.paid) {
+          await loadSummary();
+          return;
+        }
+        if (res.payUrl) {
+          window.location.href = res.payUrl;
+          return;
+        }
+      } catch (e) {
+        setError(e.message || '拉起支付失败');
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    async function syncOrder() {
+      try {
+        const res = await apiFetch('/api/v1/orders/pay/sync', {
+          method: 'POST',
+          body: JSON.stringify({ orderNo, payToken })
+        });
+        if (res && !res.isTemp) {
+          await loadSummary();
+          return true;
+        }
+      } catch (e) {
+        setError(e.message || '');
+      }
+      return false;
+    }
+
+    function stopPoll() {
+      if (pollTimer) {
+        clearTimeout(pollTimer);
+        pollTimer = null;
+      }
+    }
+
+    function startPoll() {
+      stopPoll();
+      pollStartedAt = Date.now();
+      const tick = async () => {
+        const elapsed = Date.now() - pollStartedAt;
+        if (elapsed > 5 * 60 * 1000) {
+          document.getElementById('syncTip').textContent = '自动检测已暂停，如已付款请点击下方按钮核查';
+          return;
+        }
+        if (document.visibilityState === 'visible') {
+          const done = await syncOrder();
+          if (done) return;
+        }
+        const delay = elapsed < 60000 ? 2500 : 5000;
+        pollTimer = setTimeout(tick, delay);
+      };
+      pollTimer = setTimeout(tick, 2500);
+    }
+
+    async function loadSummary() {
+      setError('');
+      try {
+        const q = '?orderNo=' + encodeURIComponent(orderNo) + '&payToken=' + encodeURIComponent(payToken);
+        const data = await apiFetch('/api/v1/orders/checkout' + q, { method: 'GET' });
+        renderSummary(data);
+        if (returning && data.isTemp) {
+          document.getElementById('countdownText').textContent = '正在核验付款结果...';
+          document.getElementById('syncArea').style.display = 'block';
+          const done = await syncOrder();
+          if (!done) startPoll();
+        }
+      } catch (e) {
+        document.getElementById('statusBadge').textContent = '不可用';
+        document.getElementById('statusBadge').className = 'badge err';
+        document.getElementById('countdownText').textContent = '无法加载订单';
+        setError(e.message || '订单不存在或链接已过期');
+      }
+    }
+
+    document.getElementById('btnManualSync').onclick = () => syncOrder();
+    loadSummary();
+  })();
+  </script>
+</body>
+</html>

@@ -23,6 +23,8 @@ const (
 	FieldUserID = "user_id"
 	// FieldPayChannel holds the string denoting the pay_channel field in the database.
 	FieldPayChannel = "pay_channel"
+	// FieldPayAccountID holds the string denoting the pay_account_id field in the database.
+	FieldPayAccountID = "pay_account_id"
 	// FieldRefundCents holds the string denoting the refund_cents field in the database.
 	FieldRefundCents = "refund_cents"
 	// FieldUserCouponID holds the string denoting the user_coupon_id field in the database.
@@ -55,6 +57,7 @@ var Columns = []string{
 	FieldOrderNo,
 	FieldUserID,
 	FieldPayChannel,
+	FieldPayAccountID,
 	FieldRefundCents,
 	FieldUserCouponID,
 	FieldStatus,
@@ -86,6 +89,8 @@ var (
 	OrderNoValidator func(string) error
 	// UserIDValidator is a validator for the "user_id" field. It is called by the builders before save.
 	UserIDValidator func(int) error
+	// DefaultPayAccountID holds the default value on creation for the "pay_account_id" field.
+	DefaultPayAccountID int
 	// DefaultRefundCents holds the default value on creation for the "refund_cents" field.
 	DefaultRefundCents int64
 	// DefaultUserCouponID holds the default value on creation for the "user_coupon_id" field.
@@ -141,6 +146,11 @@ func ByUserID(opts ...sql.OrderTermOption) OrderOption {
 // ByPayChannel orders the results by the pay_channel field.
 func ByPayChannel(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldPayChannel, opts...).ToFunc()
+}
+
+// ByPayAccountID orders the results by the pay_account_id field.
+func ByPayAccountID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldPayAccountID, opts...).ToFunc()
 }
 
 // ByRefundCents orders the results by the refund_cents field.

@@ -25,6 +25,7 @@ type Servers struct {
 	Coupon            *commerce.CouponServer
 	Membership        *commerce.MembershipServer
 	Order             *commerce.OrderServer
+	PaymentAccount    *commerce.PaymentAccountServer
 }
 
 // ProviderSet 聚合管理端全部 HTTP Handler 构造器供 Wire 注入使用。

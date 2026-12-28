@@ -4,9 +4,9 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
+	"project.com/pkg/httpmw"
 	"project.com/pkg/httpx"
 	"project.com/services/admin/model"
-	"project.com/services/common"
 )
 
 type productAuthSettingRequest struct {
@@ -33,7 +33,7 @@ func NewProductSettingServer(settings ProductSettingService) *ProductSettingServ
 
 // GetAuth 查询当前选中产品子库的注册/登录开关与设备上限配置。
 func (s *ProductSettingServer) GetAuth(ctx *gin.Context) {
-	prod, ok := common.GetProductContext(ctx)
+	prod, ok := httpmw.GetProductContext(ctx)
 	if !ok {
 		httpx.Failure(ctx, http.StatusBadRequest, "PRODUCT_KEY_REQUIRED", "请求头缺少产品标识 X-Product-Key")
 		return
@@ -48,7 +48,7 @@ func (s *ProductSettingServer) GetAuth(ctx *gin.Context) {
 
 // UpdateAuth 修改当前选中产品子库的注册/登录开关与设备上限配置。
 func (s *ProductSettingServer) UpdateAuth(ctx *gin.Context) {
-	prod, ok := common.GetProductContext(ctx)
+	prod, ok := httpmw.GetProductContext(ctx)
 	if !ok {
 		httpx.Failure(ctx, http.StatusBadRequest, "PRODUCT_KEY_REQUIRED", "请求头缺少产品标识 X-Product-Key")
 		return

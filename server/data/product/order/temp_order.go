@@ -103,6 +103,11 @@ func (p *TempOrderProvider) Create(ctx context.Context, input TempOrderCreateInp
 		Save(ctx)
 }
 
+// GetByID 按主键 ID 查询单条未支付临时订单。
+func (p *TempOrderProvider) GetByID(ctx context.Context, id int) (*ent.TempOrder, error) {
+	return p.client.TempOrder.Get(ctx, id)
+}
+
 // GetByOrderNo 按全局唯一订单号查询单条未支付临时订单。
 func (p *TempOrderProvider) GetByOrderNo(ctx context.Context, orderNo string) (*ent.TempOrder, error) {
 	return p.client.TempOrder.Query().
@@ -118,6 +123,18 @@ func (p *TempOrderProvider) GetByOrderNoForUpdate(ctx context.Context, orderNo s
 			predicate.TempOrder(func(s *sql.Selector) { s.ForUpdate() }),
 		).
 		Only(ctx)
+}
+
+// UpdatePayAttempt 记录临时订单最近一次拉起第三方支付时命中的收单账号 ID、渠道与端形态（支撑跨渠道关旧单与验签溯源）。
+func (p *TempOrderProvider) UpdatePayAttempt(ctx context.Context, orderNo string, payAccountID, payChannel int, tradeType string) error {
+	_, err := p.client.TempOrder.Update().
+		Where(temporder.OrderNoEQ(strings.TrimSpace(orderNo))).
+		SetPayAccountID(payAccountID).
+		SetLastPayChannel(payChannel).
+		SetLastTradeType(strings.TrimSpace(tradeType)).
+		SetUpdatedAt(time.Now().UTC()).
+		Save(ctx)
+	return err
 }
 
 // GetByClientAndBizOrderNo 按子系统标识与外部业务单号查重（支撑业务子系统幂等创建收款单）。

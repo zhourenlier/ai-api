@@ -22,6 +22,7 @@ export type AdminOrderMethods = Pick<
   | 'listTempOrders'
   | 'refundOrder'
   | 'retryOrderFulfill'
+  | 'syncTempOrderPay'
   | 'listOrderRefunds'
   | 'getPaymentCallbackSetting'
   | 'updatePaymentCallbackSetting'
@@ -60,6 +61,13 @@ export function createAdminOrderModule(request: AdminRequestFn): AdminOrderMetho
       }),
     retryOrderFulfill: (id, opts) =>
       request<AdminOrder>(`/admin/v1/orders/${id}/retry-fulfill`, {
+        ...opts,
+        method: 'POST',
+        authenticated: true,
+        productScoped: true,
+      }),
+    syncTempOrderPay: (id, opts) =>
+      request<AdminOrder>(`/admin/v1/temp-orders/${id}/sync-pay`, {
         ...opts,
         method: 'POST',
         authenticated: true,

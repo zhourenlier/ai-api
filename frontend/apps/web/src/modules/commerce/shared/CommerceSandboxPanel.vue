@@ -105,6 +105,16 @@ const {
         >
           立即优惠券/0元免付
         </button>
+        <a
+          v-if="activeTempOrder.isTemp && activeTempOrder.checkoutUrl"
+          :href="activeTempOrder.checkoutUrl"
+          target="_blank"
+          rel="noopener"
+          class="btn btn-primary"
+          style="text-decoration: none"
+        >
+          打开统一公共收银台
+        </a>
       </div>
     </div>
 

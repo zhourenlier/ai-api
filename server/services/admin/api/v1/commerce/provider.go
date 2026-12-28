@@ -9,9 +9,9 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/wire"
+	"project.com/pkg/httpmw"
 	"project.com/pkg/httpx"
 	"project.com/services/admin/model"
-	"project.com/services/common"
 )
 
 const auditTargetIDKey = "audit.target_id"
@@ -21,6 +21,7 @@ var ProviderSet = wire.NewSet(
 	NewCouponServer,
 	NewMembershipServer,
 	NewOrderServer,
+	NewPaymentAccountServer,
 )
 
 type pageResponse[T any] struct {
@@ -31,11 +32,11 @@ type pageResponse[T any] struct {
 }
 
 // requireProduct 提取经 ResolveProduct 写入上下文的整数产品标识，缺失时返回 400。
-func requireProduct(ctx *gin.Context) (common.ProductContext, bool) {
-	prod, ok := common.GetProductContext(ctx)
+func requireProduct(ctx *gin.Context) (httpmw.ProductContext, bool) {
+	prod, ok := httpmw.GetProductContext(ctx)
 	if !ok {
 		httpx.Failure(ctx, http.StatusBadRequest, "PRODUCT_KEY_REQUIRED", "请求头缺少产品标识 X-Product-Key")
-		return common.ProductContext{}, false
+		return httpmw.ProductContext{}, false
 	}
 	return prod, true
 }

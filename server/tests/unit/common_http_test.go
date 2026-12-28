@@ -9,15 +9,15 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"project.com/conf"
+	"project.com/pkg/httpmw"
 	"project.com/pkg/httpx"
-	"project.com/services/common"
 )
 
 func TestCommonMiddlewarePropagatesRequestIDAndCORS(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	config := &conf.Configs{Server: conf.Server{Service: "test"}, Other: conf.Other{AllowOrigins: []string{"https://example.test"}}}
 	engine := gin.New()
-	engine.Use(common.NewMiddleware(config, slog.New(slog.NewTextHandler(io.Discard, nil))).Common()...)
+	engine.Use(httpmw.NewMiddleware(config, slog.New(slog.NewTextHandler(io.Discard, nil))).Common()...)
 	engine.GET("/health", func(ctx *gin.Context) { httpx.Success(ctx, gin.H{"ok": true}, "ok") })
 
 	request := httptest.NewRequest(http.MethodGet, "/health", nil)

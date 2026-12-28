@@ -4,7 +4,7 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
-	"project.com/services/common/batch"
+	"project.com/pkg/httpmw/batch"
 )
 
 // NewBatchQueryHandler 创建管理端只读聚合查询处理器，限定 /admin/v1/ 路由、禁止递归与登录态接口并允许子项指定 X-Product-Key。

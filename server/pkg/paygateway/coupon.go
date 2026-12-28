@@ -64,3 +64,18 @@ func (g *CouponFreeGateway) InitiateRefund(_ context.Context, req RefundRequest)
 func (g *CouponFreeGateway) VerifyRefundNotify(_ context.Context, _ NotifyInput) (VerifiedRefundEvent, error) {
 	return VerifiedRefundEvent{}, fmt.Errorf("%w: coupon channel has no external refund notify", ErrChannelNotSupported)
 }
+
+// QueryPay 优惠券/0元免付为站内同步通道，不支持外部查单。
+func (g *CouponFreeGateway) QueryPay(_ context.Context, _ QueryPayRequest) (VerifiedPayEvent, error) {
+	return VerifiedPayEvent{}, fmt.Errorf("%w: coupon channel does not support external query", ErrChannelNotSupported)
+}
+
+// ClosePay 优惠券/0元免付无需关闭外部待付交易，直接返回成功。
+func (g *CouponFreeGateway) ClosePay(_ context.Context, _ ClosePayRequest) error {
+	return nil
+}
+
+// QueryRefund 优惠券/0元免付为站内同步通道，不支持外部退款查单。
+func (g *CouponFreeGateway) QueryRefund(_ context.Context, _ QueryRefundRequest) (VerifiedRefundEvent, error) {
+	return VerifiedRefundEvent{}, fmt.Errorf("%w: coupon channel does not support external refund query", ErrChannelNotSupported)
+}

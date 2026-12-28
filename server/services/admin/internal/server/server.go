@@ -4,19 +4,19 @@ package server
 import (
 	"github.com/gin-gonic/gin"
 	"project.com/conf"
+	"project.com/pkg/httpmw"
 	adminapi "project.com/services/admin/api"
 	v1 "project.com/services/admin/api/v1"
-	"project.com/services/common"
 )
 
 // New 创建管理端 Gin engine，并按顺序挂载公共、审计、认证、产品上下文解析与路由能力。
 func New(
 	config *conf.Configs,
-	health *common.Health,
-	middleware *common.Middleware,
+	health *httpmw.Health,
+	middleware *httpmw.Middleware,
 	servers *v1.Servers,
 	auth *AuthMiddleware,
-	productResolver *common.ProductResolverMiddleware,
+	productResolver *httpmw.ProductResolverMiddleware,
 ) *gin.Engine {
 	engine := gin.New()
 	engine.Use(middleware.Common()...)

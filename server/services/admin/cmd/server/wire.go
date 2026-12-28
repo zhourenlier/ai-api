@@ -13,11 +13,13 @@ import (
 	"project.com/pkg/app"
 	"project.com/pkg/auth"
 	"project.com/pkg/cryptox"
+	"project.com/pkg/httpmw"
 	"project.com/pkg/logging"
 	"project.com/pkg/messaging"
 	"project.com/pkg/oauthx"
 	"project.com/pkg/observability"
 	"project.com/pkg/paygateway"
+	"project.com/pkg/paygateway/alipay"
 	"project.com/pkg/redisx"
 	v1 "project.com/services/admin/api/v1"
 	admincommerce "project.com/services/admin/api/v1/commerce"
@@ -26,7 +28,6 @@ import (
 	"project.com/services/admin/internal/repository"
 	commercerepo "project.com/services/admin/internal/repository/commerce"
 	appserver "project.com/services/admin/internal/server"
-	"project.com/services/common"
 )
 
 // wireApp 使用 Google Wire 装配管理端 HTTP 服务的全部依赖与退出清理链。
@@ -43,17 +44,18 @@ func wireApp() (*app.HTTPApplication, func(), error) {
 		observability.NewMetrics,
 		redisx.ProviderSet,
 		oauthx.ProviderSet,
-		paygateway.DefaultRegistry,
+		providePayGatewayRegistry,
+		providePaySecretCipher,
 		auth.New,
 		provideCryptoCipher,
 		provideProductDBManager,
-		common.NewCachedProductResolver,
+		httpmw.NewCachedProductResolver,
 		provideCacheInvalidator,
-		common.ProviderSet,
+		httpmw.ProviderSet,
 		biz.ProviderSet,
 		commercebiz.ProviderSet,
 		v1.ProviderSet,
-		wire.Bind(new(common.ProductLookup), new(*httpbridge.MasterLookupAdapter)),
+		wire.Bind(new(httpmw.ProductLookup), new(*httpbridge.MasterLookupAdapter)),
 		wire.Bind(new(biz.ProductEventPublisher), new(*messaging.Publisher)),
 		wire.Bind(new(commercebiz.EventPublisher), new(*messaging.Publisher)),
 		wire.Bind(new(v1.AuthService), new(*biz.AuthUsecase)),
@@ -71,6 +73,7 @@ func wireApp() (*app.HTTPApplication, func(), error) {
 		wire.Bind(new(admincommerce.CouponService), new(*commercebiz.CouponUsecase)),
 		wire.Bind(new(admincommerce.MembershipService), new(*commercebiz.MembershipUsecase)),
 		wire.Bind(new(admincommerce.OrderService), new(*commercebiz.OrderUsecase)),
+		wire.Bind(new(admincommerce.PaymentAccountService), new(*commercebiz.PaymentAccountUsecase)),
 		appserver.ProviderSet,
 		app.NewHTTPApplication,
 	))
@@ -97,6 +100,20 @@ func provideCryptoCipher(config *conf.Configs) (*cryptox.Cipher, error) {
 	return cryptox.NewFromPrivateKeyFile(config.Crypto.PrivateKeyFile)
 }
 
+// providePayGatewayRegistry 注册管理端支持的支付与退款通道策略（含优惠券免付与支付宝驱动）。
+func providePayGatewayRegistry() *paygateway.Registry {
+	return paygateway.NewRegistry(paygateway.NewCouponFreeGateway(), alipay.NewGateway())
+}
+
+// providePaySecretCipher 基于全局 OAuth/JWT 主密钥构造支付账号凭证 AES-256-GCM 加解密器。
+func providePaySecretCipher(config *conf.Configs) *paygateway.SecretCipher {
+	secret := config.OAuth.SecretKey
+	if secret == "" {
+		secret = config.JwtAuth.Key
+	}
+	return paygateway.NewSecretCipher(secret)
+}
+
 // provideProductDBManager 创建管理端多产品连接池管理器、挂载 Redis 共享缓存并注册进程退出清理回调。
 func provideProductDBManager(config *conf.Configs, lookup *httpbridge.MasterLookupAdapter, cache *redisx.Cache, metrics *observability.Metrics) (*productdata.ProductDBManager, func()) {
 	manager := productdata.NewProductDBManager(config.Data.Product, lookup, metrics).SetCache(cache)
@@ -105,7 +122,7 @@ func provideProductDBManager(config *conf.Configs, lookup *httpbridge.MasterLook
 
 type adminCacheInvalidator struct {
 	manager  *productdata.ProductDBManager
-	resolver *common.ProductResolverMiddleware
+	resolver *httpmw.ProductResolverMiddleware
 }
 
 // EvictProduct 在产品停用或状态变更时同时驱逐连接池缓存与 X-Product-Key 解析缓存。
@@ -119,6 +136,6 @@ func (a *adminCacheInvalidator) EvictProduct(productID int, productKey string) {
 }
 
 // provideCacheInvalidator 组合连接池驱逐器与元数据缓存失效器供产品用例使用。
-func provideCacheInvalidator(manager *productdata.ProductDBManager, resolver *common.ProductResolverMiddleware) biz.ProductCacheInvalidator {
+func provideCacheInvalidator(manager *productdata.ProductDBManager, resolver *httpmw.ProductResolverMiddleware) biz.ProductCacheInvalidator {
 	return &adminCacheInvalidator{manager: manager, resolver: resolver}
 }

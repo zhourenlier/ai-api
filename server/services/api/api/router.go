@@ -3,9 +3,9 @@ package api
 
 import (
 	"github.com/gin-gonic/gin"
+	"project.com/pkg/httpmw"
 	"project.com/pkg/httpx"
 	v1 "project.com/services/api/api/v1"
-	"project.com/services/common"
 )
 
 // RouteMiddlewares 聚合用户端业务路由所需的保护中间件链（产品解析、维护拦截、可选用户/内部鉴权、设备解析、传输加密、强制鉴权）。
@@ -21,7 +21,7 @@ type RouteMiddlewares struct {
 // RegisterRoutes 注册用户端健康检查及受 ResolveProduct -> CheckProductMaintenance -> OptionalUserAuth -> ResolveDevice 保护的业务路由。
 func RegisterRoutes(
 	router *gin.Engine,
-	health *common.Health,
+	health *httpmw.Health,
 	servers *v1.Servers,
 	middlewares RouteMiddlewares,
 ) {
@@ -57,7 +57,7 @@ func RegisterRoutes(
 	}
 	requireAuth := middlewares.RequireUserAuth
 	if requireAuth == nil {
-		requireAuth = common.RequireUserAuth()
+		requireAuth = httpmw.RequireUserAuth()
 	}
 	if servers.AuthConfig != nil {
 		apiV1.GET("/auth/config", servers.AuthConfig.GetConfig)
@@ -119,6 +119,9 @@ func RegisterRoutes(
 	if servers.Order != nil {
 		apiV1.POST("/orders/preview", requireAuth, servers.Order.Preview)
 		apiV1.POST("/orders", requireAuth, servers.Order.Create)
+		apiV1.GET("/orders/checkout", servers.Order.CheckoutSummary)
+		apiV1.POST("/orders/pay/initiate", servers.Order.InitiatePay)
+		apiV1.POST("/orders/pay/sync", servers.Order.SyncPay)
 		apiV1.POST("/orders/pay/coupon", requireAuth, servers.Order.PayByCoupon)
 		apiV1.GET("/orders", requireAuth, servers.Order.List)
 		apiV1.GET("/orders/detail", requireAuth, servers.Order.Detail)

@@ -5,6 +5,7 @@ const root = process.cwd();
 const services = [
   ['api', 'cmd/server'],
   ['admin', 'cmd/server'],
+  ['common', 'cmd/server'],
   ['worker', 'cmd/worker'],
 ];
 const missing = [];

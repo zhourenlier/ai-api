@@ -37,6 +37,20 @@ func (d *ProductData) SQLDB() *stdsql.DB {
 	return d.sqlDB
 }
 
+// SettleTempOrder 在单个数据库事务内将临时订单原子转正为正式订单，并显式识别同渠道幂等与跨渠道重复付款。
+func (d *ProductData) SettleTempOrder(ctx context.Context, input order.SettleTempOrderInput) (*order.SettleTempOrderResult, error) {
+	var result *order.SettleTempOrderResult
+	err := d.WithTx(ctx, func(tx *ProductData) error {
+		var settleErr error
+		result, settleErr = order.SettleTempOrderTx(ctx, tx.client, tx.sqlDB, input)
+		return settleErr
+	})
+	if err != nil {
+		return nil, err
+	}
+	return result, nil
+}
+
 // Users 返回当前产品子库 users 表级 Provider。
 func (d *ProductData) Users() *UserProvider {
 	return &UserProvider{client: d.client}

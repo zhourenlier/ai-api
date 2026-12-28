@@ -205,6 +205,21 @@ export interface AdminPaymentCallbackSettingUpdateInput {
 }
 export type AdminOrderCallback = components['schemas']['AdminOrderCallback'];
 export type AdminOrderCallbackPage = components['schemas']['AdminOrderCallbackPage'];
+export type AdminPaymentAccount = components['schemas']['AdminPaymentAccount'];
+export type AdminPaymentAccountPage = components['schemas']['AdminPaymentAccountPage'];
+export type AdminPaymentAccountOption = components['schemas']['AdminPaymentAccountOption'];
+export type AdminPaymentAccountSaveInput = components['schemas']['AdminPaymentAccountSaveRequest'];
+export type PaymentChannelsSetting = components['schemas']['PaymentChannelsSetting'];
+export type AdminProductPaymentChannelsView =
+  components['schemas']['AdminProductPaymentChannelsView'];
+
+export interface ListPaymentAccountsQuery {
+  page?: number;
+  pageSize?: number;
+  provider?: number;
+  status?: number;
+  keyword?: string;
+}
 
 export interface ListCouponsQuery {
   page?: number;
@@ -486,6 +501,7 @@ export interface AdminClient {
     options?: RequestOptions,
   ): Promise<AdminOrderRefund>;
   retryOrderFulfill(id: number, options?: RequestOptions): Promise<AdminOrder>;
+  syncTempOrderPay(id: number, options?: RequestOptions): Promise<AdminOrder>;
   listOrderRefunds(
     query?: ListOrderRefundsQuery,
     options?: RequestOptions,
@@ -500,4 +516,27 @@ export interface AdminClient {
     options?: RequestOptions,
   ): Promise<AdminOrderCallbackPage>;
   retryOrderCallback(id: number, options?: RequestOptions): Promise<AdminOrderCallback>;
+  listPaymentAccounts(
+    query?: ListPaymentAccountsQuery,
+    options?: RequestOptions,
+  ): Promise<AdminPaymentAccountPage>;
+  listPaymentAccountOptions(
+    provider?: number,
+    options?: RequestOptions,
+  ): Promise<{ items: AdminPaymentAccountOption[] }>;
+  createPaymentAccount(
+    input: AdminPaymentAccountSaveInput,
+    options?: RequestOptions,
+  ): Promise<AdminPaymentAccount>;
+  updatePaymentAccount(
+    id: number,
+    input: AdminPaymentAccountSaveInput,
+    options?: RequestOptions,
+  ): Promise<AdminPaymentAccount>;
+  deletePaymentAccount(id: number, options?: RequestOptions): Promise<{ deleted: boolean }>;
+  getProductPaymentChannels(options?: RequestOptions): Promise<AdminProductPaymentChannelsView>;
+  updateProductPaymentChannels(
+    input: PaymentChannelsSetting,
+    options?: RequestOptions,
+  ): Promise<AdminProductPaymentChannelsView>;
 }

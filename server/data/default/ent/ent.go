@@ -21,6 +21,7 @@ import (
 	"project.com/data/default/ent/oauthapp"
 	"project.com/data/default/ent/oauthsubject"
 	"project.com/data/default/ent/outboxevent"
+	"project.com/data/default/ent/paymentaccount"
 	"project.com/data/default/ent/permission"
 	"project.com/data/default/ent/processedmessage"
 	"project.com/data/default/ent/product"
@@ -94,6 +95,7 @@ func checkColumn(t, c string) error {
 			oauthapp.Table:          oauthapp.ValidColumn,
 			oauthsubject.Table:      oauthsubject.ValidColumn,
 			outboxevent.Table:       outboxevent.ValidColumn,
+			paymentaccount.Table:    paymentaccount.ValidColumn,
 			permission.Table:        permission.ValidColumn,
 			processedmessage.Table:  processedmessage.ValidColumn,
 			product.Table:           product.ValidColumn,

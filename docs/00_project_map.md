@@ -24,10 +24,11 @@
 
 ## 2. 运行形态与核心技术架构
 
-- **3 个常驻后端进程**：
-  - `admin`（默认 `:8001`）：平台管理后台 API（RBAC、管理员/组、审计日志、产品管理、维护通知、产品用户管理、推广渠道与统计查询）。
-  - `api`（默认 `:8000`）：C 端业务 API（用户注册/登录/个人资料、推广渠道闭环事件异步上报、批量只读查询）。
-  - `worker`：公用多队列消费引擎（`-queue=platform|product|sms|all` 或逗号组合）+ Outbox 补发（`Relay`）+ 公共串行定时清理（`PurgeScheduler`）。
+- **4 个常驻后端进程**：
+  - `admin`（默认 `:8001`）：平台管理后台 API（RBAC、管理员/组、审计日志、产品管理、维护通知、全局支付账号池、产品用户管理、推广渠道与统计查询）。
+  - `api`（默认 `:8000`）：C 端业务 API（用户注册/登录/个人资料、套餐优惠券订单、统一收银台查单与全渠道支付拉起、推广渠道闭环事件异步上报、批量只读查询）。
+  - `common`（默认 `:8002`）：跨产品公共支付页（Go `embed.FS` 轻量模板 `GET /pay/:product_key/:order_no`）与第三方异步 Webhook 网关（`POST /webhooks/:provider/notify/:account_code`、`refund-notify` 及预留 OAuth 回跳桥）。
+  - `worker`：公用多队列消费引擎（`-queue=platform|product|sms|all` 或逗号组合）+ Outbox 补发（`Relay`）+ 公共串行定时清理（`PurgeScheduler`）+ 订单履约/回调/三方退款对账自愈（`orderReconciler`）。
 - **5 个运维与调试 CLI**：
   - `server/cmd/migrate`：受控显式迁移主库（`--scope=master`）与产品子库（`--scope=products` / `all`）。
   - `server/cmd/seed`：幂等同步 RBAC 权限目录、根超级管理员及开发环境默认 `test` 产品（支持 `--root-only`）。
@@ -51,7 +52,7 @@ cmd → internal/server → api/router → api/v1 → internal/biz → internal/
 ```
 
 - `server/model`：仅允许依赖 Go 标准库，所有层均可导入。
-- `server/pkg`、`server/services/common`：禁止依赖 `data/*`、Ent 或任何业务服务。
+- `server/pkg`（含 `server/pkg/httpmw`）：禁止依赖 `data/*`、Ent 或任何业务服务。
 - `server/services/worker/{consumer,relay,purge}`：禁止直接依赖 `data/*` 或 Ent，所有持久化通过 `internal/worker/adapter_*.go` 经窄接口注入。
 - `frontend/apps/admin` 与 `frontend/apps/web`：完全物理隔离，严禁跨应用导入或手写 `fetch`/`axios`，只能调用各自私有的 `@project/api-client`。
 
@@ -65,7 +66,8 @@ cmd → internal/server → api/router → api/v1 → internal/biz → internal/
 | --- | --- | --- |
 | `server/model/admin.go` | `admins` | `AdminStatus*`（`0=停用, 1=启用, 2=已删除`）及校验/中英文映射 |
 | `server/model/user.go` & `user_rules.go` & `user_log.go` & `user_session.go` & `product_setting.go` & `sms.go` & `email.go` & `oauth.go` | `users` / `settings` / `user_sessions` / `user_operation_logs` / `user_oauth_bindings` / `oauth_*` | `UserStatus*`、`UserRegisterWay*`（含手机号/邮箱/微信/QQ/抖音/快手/小程序/公众号H5）、`UserOp*`（含绑定邮箱与绑定/解绑第三方）、`SessionRevokeReason*`、`AuthSetting`、`SmsScene*`、`EmailScene*`、`OAuthProvider*`/`OAuthAppType*`/`OAuthAppConfig` |
-| `server/model/product.go` | `products` | `ProductStatus*`（`0=停用, 1=待建库, 2=建库中, 3=已就绪, 4=失败`）、`ProductQueueMode*`、`ProductSchemaVersion = "20261225000003"` |
+| `server/model/product.go` | `products` | `ProductStatus*`（`0=停用, 1=待建库, 2=建库中, 3=已就绪, 4=失败`）、`ProductQueueMode*`、`ProductSchemaVersion = "20261228000001"` |
+| `server/model/payment_account.go` | `payment_accounts` | `PaymentAccountStatus*`、`PaymentSignMode*`、`PaymentAccountConfig`（支付宝双模式与微信一商户多 AppID）、`PayTradeType*` |
 | `server/model/plan.go` & `coupon.go` & `membership.go` & `order.go` | `plans` / `coupons` / `user_memberships` / `orders` 等 | `PlanType*`、`allow_custom_price`、优惠券范围与折扣计算、会员永久/定期双态与 `1~4` 数字版本重算引擎、订单/退款/回调枚举与 16KB `params` 合并护栏 |
 | `server/model/maintenance_notice.go` | `maintenance_notices` | `MaintenanceStatus*`（`0=关闭, 1=维护中`）及校验/映射 |
 | `server/model/outbox_event.go` | `outbox_events` | `OutboxStatus*`（`1=待补发, 2=已发送, 3=死信`）、`OutboxSource*` |
@@ -115,6 +117,8 @@ cmd → internal/server → api/router → api/v1 → internal/biz → internal/
 | `server/pkg/captcha/` | 基于开源 `go-captcha/v2/slide` + `go-captcha-assets` 封装的滑动拼图生成器与像素容差核验器 |
 | `server/pkg/oauthx/` | 统一第三方登录 SDK 适配引擎与 AES-256-GCM 密钥加解密（微信 PC 扫码/公众号 H5/微信小程序、QQ 含 `100048` 降级、抖音官方 SDK、快手） |
 | `server/pkg/webhook/` | 带 5 秒超时、HMAC-SHA256 签名与防假 200 响应验真的外部异步 HTTP 回调发信器 |
+| `server/pkg/httpmw/` | 跨 HTTP 服务（`admin`、`api`、`common`）共享的中间件库（`ResolveProduct`、`CheckProductMaintenance`、`OptionalUserAuth`、`CryptoTransport`、`ResolveDevice`、`Health`、`batch/`） |
+| `server/pkg/paygateway/` & `alipay/` | 统一多渠道支付/退款策略接口（下单/验签/查单/关单/退款/退款查单）、AES-256-GCM 凭证加解密、免登 `PayToken` 编解码与支付宝双签名模式 4 端驱动 |
 
 ### 3.5 服务公共中间件（`server/services/common/`）
 

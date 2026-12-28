@@ -15,12 +15,14 @@ import (
 	"project.com/pkg/auth"
 	"project.com/pkg/captcha"
 	"project.com/pkg/cryptox"
+	"project.com/pkg/httpmw"
 	"project.com/pkg/internalauth"
 	"project.com/pkg/logging"
 	"project.com/pkg/messaging"
 	"project.com/pkg/oauthx"
 	"project.com/pkg/observability"
 	"project.com/pkg/paygateway"
+	"project.com/pkg/paygateway/alipay"
 	"project.com/pkg/redisx"
 	"project.com/pkg/storage"
 	v1 "project.com/services/api/api/v1"
@@ -28,7 +30,6 @@ import (
 	commercebiz "project.com/services/api/internal/biz/commerce"
 	"project.com/services/api/internal/repository"
 	appserver "project.com/services/api/internal/server"
-	"project.com/services/common"
 )
 
 // wireApp 使用 Google Wire 装配用户端 HTTP 服务的全部依赖与退出清理链。
@@ -43,7 +44,9 @@ func wireApp() (*app.HTTPApplication, func(), error) {
 		observability.NewMetrics,
 		redisx.ProviderSet,
 		oauthx.ProviderSet,
-		paygateway.DefaultRegistry,
+		providePayGatewayRegistry,
+		providePaySecretCipher,
+		providePayTokenCodec,
 		storage.ProviderSet,
 		captcha.ProviderSet,
 		auth.New,
@@ -51,16 +54,16 @@ func wireApp() (*app.HTTPApplication, func(), error) {
 		provideCryptoCipher,
 		provideCryptoTransport,
 		provideProductDBManager,
-		common.NewCachedProductResolver,
-		common.NewCachedProductMaintenance,
+		httpmw.NewCachedProductResolver,
+		httpmw.NewCachedProductMaintenance,
 		provideOptionalUserAuth,
-		common.NewDeviceResolverMiddleware,
-		common.ProviderSet,
+		httpmw.NewDeviceResolverMiddleware,
+		httpmw.ProviderSet,
 		biz.ProviderSet,
 		commercebiz.ProviderSet,
 		v1.ProviderSet,
-		wire.Bind(new(common.ProductLookup), new(*httpbridge.MasterLookupAdapter)),
-		wire.Bind(new(common.MaintenanceLookup), new(*httpbridge.MasterLookupAdapter)),
+		wire.Bind(new(httpmw.ProductLookup), new(*httpbridge.MasterLookupAdapter)),
+		wire.Bind(new(httpmw.MaintenanceLookup), new(*httpbridge.MasterLookupAdapter)),
 		wire.Bind(new(biz.UserTokenIssuer), new(*auth.Verifier)),
 		wire.Bind(new(biz.UserEventPublisher), new(*messaging.Publisher)),
 		wire.Bind(new(biz.SMSEventPublisher), new(*messaging.Publisher)),
@@ -131,8 +134,8 @@ func provideCryptoCipher(config *conf.Configs) (*cryptox.Cipher, error) {
 }
 
 // provideCryptoTransport 创建用户端全局请求解密与响应 data 加密中间件。
-func provideCryptoTransport(config *conf.Configs, cipher *cryptox.Cipher) *common.CryptoTransportMiddleware {
-	return common.NewCryptoTransportMiddleware(config.Crypto.NormalizedMode(), cipher)
+func provideCryptoTransport(config *conf.Configs, cipher *cryptox.Cipher) *httpmw.CryptoTransportMiddleware {
+	return httpmw.NewCryptoTransportMiddleware(config.Crypto.NormalizedMode(), cipher)
 }
 
 // provideProductDBManager 创建用户端多产品连接池管理器、挂载 Redis 共享缓存并注册进程退出清理回调。
@@ -145,11 +148,34 @@ func provideProductDBManager(config *conf.Configs, lookup *httpbridge.MasterLook
 func provideOptionalUserAuth(
 	verifier *auth.Verifier,
 	internalVerifier *internalauth.Verifier,
-	loader common.UserAuthStateLoader,
+	loader httpmw.UserAuthStateLoader,
 	logger *slog.Logger,
 	metrics *observability.Metrics,
-) *common.OptionalUserAuthMiddleware {
-	return common.NewOptionalUserAuthMiddleware(verifier, logger, metrics).
+) *httpmw.OptionalUserAuthMiddleware {
+	return httpmw.NewOptionalUserAuthMiddleware(verifier, logger, metrics).
 		SetStateLoader(loader).
 		SetInternalVerifier(internalVerifier)
+}
+
+// providePayGatewayRegistry 注册用户端支持的支付通道策略（含优惠券免付与支付宝驱动）。
+func providePayGatewayRegistry() *paygateway.Registry {
+	return paygateway.NewRegistry(paygateway.NewCouponFreeGateway(), alipay.NewGateway())
+}
+
+// providePaySecretCipher 基于全局 OAuth/JWT 主密钥构造支付账号凭证 AES-256-GCM 加解密器。
+func providePaySecretCipher(config *conf.Configs) *paygateway.SecretCipher {
+	secret := config.OAuth.SecretKey
+	if secret == "" {
+		secret = config.JwtAuth.Key
+	}
+	return paygateway.NewSecretCipher(secret)
+}
+
+// providePayTokenCodec 基于全局 JWT 主密钥构造公共收银台免登录订单令牌编解码器。
+func providePayTokenCodec(config *conf.Configs) *paygateway.PayTokenCodec {
+	secret := config.OAuth.SecretKey
+	if secret == "" {
+		secret = config.JwtAuth.Key
+	}
+	return paygateway.NewPayTokenCodec(secret)
 }

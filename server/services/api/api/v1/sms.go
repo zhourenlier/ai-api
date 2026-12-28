@@ -4,9 +4,9 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
+	"project.com/pkg/httpmw"
 	"project.com/pkg/httpx"
 	"project.com/services/api/model"
-	"project.com/services/common"
 )
 
 type smsSendRequest struct {
@@ -33,7 +33,7 @@ func NewSmsServer(sms SmsService) *SmsServer {
 
 // Send 受理统一短信验证码发送请求（必传手机号与场景类型；bind 场景需携带登录态），异步推入独立 sms 队列。
 func (s *SmsServer) Send(ctx *gin.Context) {
-	prod, ok := common.GetProductContext(ctx)
+	prod, ok := httpmw.GetProductContext(ctx)
 	if !ok {
 		httpx.Failure(ctx, http.StatusBadRequest, "PRODUCT_KEY_REQUIRED", "请求头缺少产品标识 X-Product-Key")
 		return
@@ -45,7 +45,7 @@ func (s *SmsServer) Send(ctx *gin.Context) {
 	}
 	var userID int
 	var skipCaptcha bool
-	if principal, authed := common.GetUserPrincipal(ctx); authed {
+	if principal, authed := httpmw.GetUserPrincipal(ctx); authed {
 		if principal.UserID > 0 {
 			userID = principal.UserID
 		}
@@ -58,7 +58,7 @@ func (s *SmsServer) Send(ctx *gin.Context) {
 		Scene:          body.Scene,
 		IdempotencyKey: body.IdempotencyKey,
 		CaptchaTicket:  body.CaptchaTicket,
-		DeviceCode:     common.GetDeviceCode(ctx),
+		DeviceCode:     httpmw.GetDeviceCode(ctx),
 		SkipCaptcha:    skipCaptcha,
 		UserID:         userID,
 	}, requestIDValue)

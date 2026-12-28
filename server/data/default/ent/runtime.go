@@ -14,6 +14,7 @@ import (
 	"project.com/data/default/ent/oauthapp"
 	"project.com/data/default/ent/oauthsubject"
 	"project.com/data/default/ent/outboxevent"
+	"project.com/data/default/ent/paymentaccount"
 	"project.com/data/default/ent/permission"
 	"project.com/data/default/ent/processedmessage"
 	"project.com/data/default/ent/product"
@@ -371,6 +372,84 @@ func init() {
 	outboxeventDescCreatedAt := outboxeventFields[12].Descriptor()
 	// outboxevent.DefaultCreatedAt holds the default value on creation for the created_at field.
 	outboxevent.DefaultCreatedAt = outboxeventDescCreatedAt.Default.(func() time.Time)
+	paymentaccountFields := schema.PaymentAccount{}.Fields()
+	_ = paymentaccountFields
+	// paymentaccountDescCode is the schema descriptor for code field.
+	paymentaccountDescCode := paymentaccountFields[1].Descriptor()
+	// paymentaccount.CodeValidator is a validator for the "code" field. It is called by the builders before save.
+	paymentaccount.CodeValidator = func() func(string) error {
+		validators := paymentaccountDescCode.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(code string) error {
+			for _, fn := range fns {
+				if err := fn(code); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// paymentaccountDescName is the schema descriptor for name field.
+	paymentaccountDescName := paymentaccountFields[2].Descriptor()
+	// paymentaccount.NameValidator is a validator for the "name" field. It is called by the builders before save.
+	paymentaccount.NameValidator = func() func(string) error {
+		validators := paymentaccountDescName.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(name string) error {
+			for _, fn := range fns {
+				if err := fn(name); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// paymentaccountDescMchID is the schema descriptor for mch_id field.
+	paymentaccountDescMchID := paymentaccountFields[3].Descriptor()
+	// paymentaccount.DefaultMchID holds the default value on creation for the mch_id field.
+	paymentaccount.DefaultMchID = paymentaccountDescMchID.Default.(string)
+	// paymentaccount.MchIDValidator is a validator for the "mch_id" field. It is called by the builders before save.
+	paymentaccount.MchIDValidator = paymentaccountDescMchID.Validators[0].(func(string) error)
+	// paymentaccountDescAppID is the schema descriptor for app_id field.
+	paymentaccountDescAppID := paymentaccountFields[4].Descriptor()
+	// paymentaccount.DefaultAppID holds the default value on creation for the app_id field.
+	paymentaccount.DefaultAppID = paymentaccountDescAppID.Default.(string)
+	// paymentaccount.AppIDValidator is a validator for the "app_id" field. It is called by the builders before save.
+	paymentaccount.AppIDValidator = paymentaccountDescAppID.Validators[0].(func(string) error)
+	// paymentaccountDescSignMode is the schema descriptor for sign_mode field.
+	paymentaccountDescSignMode := paymentaccountFields[5].Descriptor()
+	// paymentaccount.DefaultSignMode holds the default value on creation for the sign_mode field.
+	paymentaccount.DefaultSignMode = paymentaccountDescSignMode.Default.(int)
+	// paymentaccountDescIsSandbox is the schema descriptor for is_sandbox field.
+	paymentaccountDescIsSandbox := paymentaccountFields[6].Descriptor()
+	// paymentaccount.DefaultIsSandbox holds the default value on creation for the is_sandbox field.
+	paymentaccount.DefaultIsSandbox = paymentaccountDescIsSandbox.Default.(bool)
+	// paymentaccountDescStatus is the schema descriptor for status field.
+	paymentaccountDescStatus := paymentaccountFields[8].Descriptor()
+	// paymentaccount.DefaultStatus holds the default value on creation for the status field.
+	paymentaccount.DefaultStatus = paymentaccountDescStatus.Default.(int)
+	// paymentaccountDescRemark is the schema descriptor for remark field.
+	paymentaccountDescRemark := paymentaccountFields[9].Descriptor()
+	// paymentaccount.DefaultRemark holds the default value on creation for the remark field.
+	paymentaccount.DefaultRemark = paymentaccountDescRemark.Default.(string)
+	// paymentaccount.RemarkValidator is a validator for the "remark" field. It is called by the builders before save.
+	paymentaccount.RemarkValidator = paymentaccountDescRemark.Validators[0].(func(string) error)
+	// paymentaccountDescCreatedAt is the schema descriptor for created_at field.
+	paymentaccountDescCreatedAt := paymentaccountFields[10].Descriptor()
+	// paymentaccount.DefaultCreatedAt holds the default value on creation for the created_at field.
+	paymentaccount.DefaultCreatedAt = paymentaccountDescCreatedAt.Default.(func() time.Time)
+	// paymentaccountDescUpdatedAt is the schema descriptor for updated_at field.
+	paymentaccountDescUpdatedAt := paymentaccountFields[11].Descriptor()
+	// paymentaccount.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	paymentaccount.DefaultUpdatedAt = paymentaccountDescUpdatedAt.Default.(func() time.Time)
+	// paymentaccount.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	paymentaccount.UpdateDefaultUpdatedAt = paymentaccountDescUpdatedAt.UpdateDefault.(func() time.Time)
 	permissionFields := schema.Permission{}.Fields()
 	_ = permissionFields
 	// permissionDescCode is the schema descriptor for code field.

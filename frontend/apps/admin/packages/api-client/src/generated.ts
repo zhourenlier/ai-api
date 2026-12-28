@@ -662,6 +662,82 @@ export interface paths {
     patch: operations['updateAdminOAuthApp'];
     trace?: never;
   };
+  '/admin/v1/payment-accounts': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** 分页查询平台级全局支付账号池（脱敏展示） */
+    get: operations['listAdminPaymentAccounts'];
+    put?: never;
+    /** 新增平台级全局支付账号（AES-GCM 加密存储私钥与证书） */
+    post: operations['createAdminPaymentAccount'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/v1/payment-accounts/options': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** 获取启用中的支付账号轻量选项列表（供产品与套餐配置下拉选择） */
+    get: operations['listAdminPaymentAccountOptions'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/v1/payment-accounts/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** 删除平台级全局支付账号 */
+    delete: operations['deleteAdminPaymentAccount'];
+    options?: never;
+    head?: never;
+    /** 更新平台级全局支付账号（密钥留空保留原密文并级联失效缓存） */
+    patch: operations['updateAdminPaymentAccount'];
+    trace?: never;
+  };
+  '/admin/v1/product-settings/payment-channels': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    /** 查询当前所选产品的支付渠道默认收单账号与收银台/回调地址预览 */
+    get: operations['getAdminProductPaymentChannels'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** 保存当前所选产品的支付渠道默认收单账号与模板配置 */
+    patch: operations['updateAdminProductPaymentChannels'];
+    trace?: never;
+  };
   '/admin/v1/product-settings/oauth': {
     parameters: {
       query?: never;
@@ -1616,6 +1692,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/admin/v1/temp-orders/{id}/sync-pay': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** 管理端手动向三方支付网关查单并同步转正未支付临时单 */
+    post: operations['syncAdminTempOrderPay'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/admin/v1/orders/{id}/refund': {
     parameters: {
       query?: never;
@@ -1850,6 +1943,57 @@ export interface paths {
     put?: never;
     /** 创建单套餐未支付临时订单（支持 sysKey 子系统在 allowCustomPrice=true 时自定义价格） */
     post: operations['createClientOrder'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/orders/checkout': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** 获取公共收银台展示所需的脱敏订单摘要（支持登录态或免登录 payToken） */
+    get: operations['getClientOrderCheckoutSummary'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/orders/pay/initiate': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** 统一全渠道支付拉起入口（支持 0 元/券免付与支付宝 page/wap/app/qr，预留微信） */
+    post: operations['initiateClientOrderPay'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/orders/pay/sync': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** 主动向第三方支付网关查单并同步入账（供收银台回跳与扫码轮询使用） */
+    post: operations['syncClientOrderPay'];
     delete?: never;
     options?: never;
     head?: never;
@@ -3611,6 +3755,157 @@ export interface components {
     AdminTempOrderListEnvelope: components['schemas']['BaseEnvelope'] & {
       data: components['schemas']['AdminTempOrderPage'];
     };
+    PaymentAccountWechatAppIDs: {
+      mp?: string;
+      miniapp?: string;
+      app?: string;
+      web?: string;
+    };
+    AdminPaymentAccount: {
+      id: number;
+      provider: number;
+      code: string;
+      name: string;
+      mchId?: string;
+      appId?: string;
+      signMode: number;
+      isSandbox: boolean;
+      status: number;
+      remark?: string;
+      hasPrivateKey?: boolean;
+      hasAlipayPublicKey?: boolean;
+      hasAppCert?: boolean;
+      hasAlipayPublicCert?: boolean;
+      hasAlipayRootCert?: boolean;
+      hasWechatApiV3Key?: boolean;
+      wechatSerialNo?: string;
+      wechatAppIds?: components['schemas']['PaymentAccountWechatAppIDs'];
+      notifyUrlOverride?: string;
+      renderedNotifyUrl?: string;
+      /** Format: date-time */
+      createdAt?: string;
+      /** Format: date-time */
+      updatedAt?: string;
+    };
+    AdminPaymentAccountSaveRequest: {
+      provider: number;
+      code: string;
+      name: string;
+      mchId?: string;
+      appId?: string;
+      signMode: number;
+      isSandbox?: boolean;
+      status: number;
+      remark?: string;
+      privateKey?: string;
+      alipayPublicKey?: string;
+      appCert?: string;
+      alipayPublicCert?: string;
+      alipayRootCert?: string;
+      wechatApiV3Key?: string;
+      wechatSerialNo?: string;
+      wechatAppIds?: components['schemas']['PaymentAccountWechatAppIDs'];
+      notifyUrlOverride?: string;
+    };
+    AdminPaymentAccountEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['AdminPaymentAccount'];
+    };
+    AdminPaymentAccountPage: components['schemas']['PageMeta'] & {
+      items: components['schemas']['AdminPaymentAccount'][];
+    };
+    AdminPaymentAccountListEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['AdminPaymentAccountPage'];
+    };
+    AdminPaymentAccountOption: {
+      id: number;
+      provider: number;
+      code: string;
+      name: string;
+      appId?: string;
+      mchId?: string;
+      isSandbox?: boolean;
+    };
+    AdminPaymentAccountOptionsEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: {
+        items: components['schemas']['AdminPaymentAccountOption'][];
+      };
+    };
+    PaymentChannelEntrySetting: {
+      enabled?: boolean;
+      default_account_code?: string;
+      notify_url_template?: string;
+    };
+    PaymentChannelsSetting: {
+      checkout_url_template?: string;
+      alipay?: components['schemas']['PaymentChannelEntrySetting'];
+      wechat?: components['schemas']['PaymentChannelEntrySetting'];
+    };
+    AdminProductPaymentChannelsView: {
+      setting: components['schemas']['PaymentChannelsSetting'];
+      renderedCheckoutUrl?: string;
+      renderedAlipayNotifyUrl?: string;
+      renderedWechatNotifyUrl?: string;
+    };
+    AdminProductPaymentChannelsEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['AdminProductPaymentChannelsView'];
+    };
+    OrderCheckoutSummary: {
+      orderNo: string;
+      isTemp: boolean;
+      planName: string;
+      currency: string;
+      /** Format: int64 */
+      orderAmountCents?: number;
+      /** Format: int64 */
+      discountCents?: number;
+      /** Format: int64 */
+      payableCents: number;
+      /** Format: int64 */
+      paidCents?: number;
+      payChannel?: number;
+      payStatus?: number;
+      channelTradeNo?: string;
+      canFreePay?: boolean;
+      availableChannels?: string[];
+      returnUrl?: string;
+      /** Format: date-time */
+      expireAt?: string;
+      /** Format: date-time */
+      paidAt?: string;
+      /** Format: date-time */
+      createdAt?: string;
+    };
+    OrderCheckoutSummaryEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['OrderCheckoutSummary'];
+    };
+    OrderPayInitiateRequest: {
+      orderNo: string;
+      payToken?: string;
+      channel: number;
+      tradeType?: string;
+      oauthCode?: string;
+      returnUrl?: string;
+    };
+    OrderPayInitiateResult: {
+      paid: boolean;
+      channel: number;
+      tradeType: string;
+      payUrl?: string;
+      qrCode?: string;
+      orderStr?: string;
+      jsapiParams?: {
+        [key: string]: unknown;
+      };
+      /** Format: date-time */
+      expireAt?: string;
+    };
+    OrderPayInitiateEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['OrderPayInitiateResult'];
+    };
+    OrderPaySyncRequest: {
+      orderNo: string;
+      payToken?: string;
+    };
   };
   responses: {
     /** @description 服务正常 */
@@ -5137,6 +5432,195 @@ export interface operations {
       403: components['responses']['Forbidden'];
       404: components['responses']['NotFound'];
       409: components['responses']['Conflict'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  listAdminPaymentAccounts: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description ok */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AdminPaymentAccountListEnvelope'];
+        };
+      };
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  createAdminPaymentAccount: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AdminPaymentAccountSaveRequest'];
+      };
+    };
+    responses: {
+      /** @description created */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AdminPaymentAccountEnvelope'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      409: components['responses']['Conflict'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  listAdminPaymentAccountOptions: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description ok */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AdminPaymentAccountOptionsEnvelope'];
+        };
+      };
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  deleteAdminPaymentAccount: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description ok */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['BaseEnvelope'];
+        };
+      };
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  updateAdminPaymentAccount: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AdminPaymentAccountSaveRequest'];
+      };
+    };
+    responses: {
+      /** @description ok */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AdminPaymentAccountEnvelope'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  getAdminProductPaymentChannels: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description ok */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AdminProductPaymentChannelsEnvelope'];
+        };
+      };
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  updateAdminProductPaymentChannels: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PaymentChannelsSetting'];
+      };
+    };
+    responses: {
+      /** @description ok */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AdminProductPaymentChannelsEnvelope'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
       500: components['responses']['InternalError'];
     };
   };
@@ -7057,6 +7541,37 @@ export interface operations {
       500: components['responses']['InternalError'];
     };
   };
+  syncAdminTempOrderPay: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path: {
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description ok */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AdminOrderEnvelope'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+      500: components['responses']['InternalError'];
+    };
+  };
   refundAdminOrder: {
     parameters: {
       query?: never;
@@ -7495,6 +8010,99 @@ export interface operations {
       401: components['responses']['Unauthorized'];
       403: components['responses']['Forbidden'];
       409: components['responses']['Conflict'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  getClientOrderCheckoutSummary: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description ok */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OrderCheckoutSummaryEnvelope'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  initiateClientOrderPay: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['OrderPayInitiateRequest'];
+      };
+    };
+    responses: {
+      /** @description ok */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OrderPayInitiateEnvelope'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  syncClientOrderPay: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['OrderPaySyncRequest'];
+      };
+    };
+    responses: {
+      /** @description ok */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ClientOrderEnvelope'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
       500: components['responses']['InternalError'];
       503: components['responses']['ServiceUnavailable'];
     };

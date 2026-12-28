@@ -7,9 +7,9 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"project.com/conf"
+	"project.com/pkg/httpmw"
 	adminapi "project.com/services/admin/api"
 	v1 "project.com/services/admin/api/v1"
-	"project.com/services/common"
 )
 
 func TestAdminRoutesPreserveHealthAndProtectionBoundary(t *testing.T) {
@@ -25,7 +25,7 @@ func TestAdminRoutesPreserveHealthAndProtectionBoundary(t *testing.T) {
 		MaintenanceNotice: &v1.MaintenanceNoticeServer{},
 		ProductUser:       &v1.ProductUserServer{},
 	}
-	adminapi.RegisterRoutes(router, common.NewHealth(&conf.Configs{Server: conf.Server{Service: "admin"}}), servers, adminapi.RouteMiddlewares{
+	adminapi.RegisterRoutes(router, httpmw.NewHealth(&conf.Configs{Server: conf.Server{Service: "admin"}}), servers, adminapi.RouteMiddlewares{
 		Authenticate: func(ctx *gin.Context) {
 			ctx.Status(http.StatusUnauthorized)
 			ctx.Abort()
@@ -66,7 +66,7 @@ func TestAdminWriteAuditWrapsPermissionRejection(t *testing.T) {
 		ProductUser:       &v1.ProductUserServer{},
 	}
 	audited := false
-	adminapi.RegisterRoutes(router, common.NewHealth(&conf.Configs{Server: conf.Server{Service: "admin"}}), servers, adminapi.RouteMiddlewares{
+	adminapi.RegisterRoutes(router, httpmw.NewHealth(&conf.Configs{Server: conf.Server{Service: "admin"}}), servers, adminapi.RouteMiddlewares{
 		Authenticate: func(ctx *gin.Context) {
 			ctx.Next()
 		},

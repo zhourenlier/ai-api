@@ -10,43 +10,43 @@ import (
 
 	"github.com/gin-gonic/gin"
 	sharedmodel "project.com/model"
+	"project.com/pkg/httpmw"
 	"project.com/pkg/messaging"
-	"project.com/services/common"
 	"project.com/services/worker/consumer"
 	workerhandlers "project.com/services/worker/consumer/handlers"
 )
 
 type stubProductLookup struct {
-	items map[string]common.ProductContext
+	items map[string]httpmw.ProductContext
 }
 
-func (s *stubProductLookup) LookupProductByKey(_ context.Context, key string) (common.ProductContext, error) {
+func (s *stubProductLookup) LookupProductByKey(_ context.Context, key string) (httpmw.ProductContext, error) {
 	item, ok := s.items[key]
 	if !ok {
-		return common.ProductContext{}, common.ErrProductNotFound
+		return httpmw.ProductContext{}, httpmw.ErrProductNotFound
 	}
 	return item, nil
 }
 
 type stubMaintenanceLookup struct {
-	active map[int]*common.MaintenanceInfo
+	active map[int]*httpmw.MaintenanceInfo
 }
 
-func (s *stubMaintenanceLookup) LookupActiveMaintenance(_ context.Context, productID int) (*common.MaintenanceInfo, error) {
+func (s *stubMaintenanceLookup) LookupActiveMaintenance(_ context.Context, productID int) (*httpmw.MaintenanceInfo, error) {
 	return s.active[productID], nil
 }
 
 func TestProductAndMaintenanceMiddlewares(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	endAt := time.Now().Add(10 * time.Minute)
-	resolver := common.NewProductResolverMiddleware(&stubProductLookup{
-		items: map[string]common.ProductContext{
+	resolver := httpmw.NewProductResolverMiddleware(&stubProductLookup{
+		items: map[string]httpmw.ProductContext{
 			"app_a": {ID: 1, Key: "app_a", DBName: "prod_app_a", Status: sharedmodel.ProductStatusReady},
 			"app_b": {ID: 2, Key: "app_b", DBName: "prod_app_b", Status: sharedmodel.ProductStatusReady},
 		},
 	})
-	maintenance := common.NewProductMaintenanceMiddleware(&stubMaintenanceLookup{
-		active: map[int]*common.MaintenanceInfo{
+	maintenance := httpmw.NewProductMaintenanceMiddleware(&stubMaintenanceLookup{
+		active: map[int]*httpmw.MaintenanceInfo{
 			1: {Title: "升级维护", Content: "预计 10 分钟恢复", EndAt: &endAt},
 		},
 	})
@@ -75,8 +75,8 @@ func TestProductAndMaintenanceMiddlewares(t *testing.T) {
 
 func TestProductResolverLocalCacheBoundedLRU(t *testing.T) {
 	gin.SetMode(gin.TestMode)
-	resolver := common.NewProductResolverMiddleware(&stubProductLookup{
-		items: map[string]common.ProductContext{
+	resolver := httpmw.NewProductResolverMiddleware(&stubProductLookup{
+		items: map[string]httpmw.ProductContext{
 			"app_a": {ID: 1, Key: "app_a", DBName: "prod_app_a", Status: sharedmodel.ProductStatusReady},
 		},
 	}).SetMaxLocalCache(3)

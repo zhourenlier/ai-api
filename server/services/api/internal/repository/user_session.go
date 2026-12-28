@@ -7,10 +7,10 @@ import (
 
 	productdata "project.com/data/product"
 	productent "project.com/data/product/ent"
+	"project.com/pkg/httpmw"
 	"project.com/pkg/redisx"
 	rediskeys "project.com/pkg/redisx/keys"
 	"project.com/services/api/model"
-	"project.com/services/common"
 )
 
 // UserSessionRepository 定义用户端登录建会话、双 Token 刷新轮换与退出登录的仓储接口。
@@ -31,7 +31,7 @@ func NewUserSessionRepository(manager *productdata.ProductDBManager, cache *redi
 }
 
 // NewUserAuthStateLoader 创建供鉴权中间件使用的只读在线会话状态加载器（带 10 分钟 Redis 缓存与降级回源）。
-func NewUserAuthStateLoader(manager *productdata.ProductDBManager, cache *redisx.Cache) common.UserAuthStateLoader {
+func NewUserAuthStateLoader(manager *productdata.ProductDBManager, cache *redisx.Cache) httpmw.UserAuthStateLoader {
 	return &userSessionRepository{manager: manager, cache: cache}
 }
 
@@ -92,20 +92,20 @@ func (r *userSessionRepository) RevokeSession(ctx context.Context, productID, us
 }
 
 // LoadAuthState 优先从 Redis 读取用户的账号状态与在线会话集合，缓存未命中或 Redis 异常时回源产品子库。
-func (r *userSessionRepository) LoadAuthState(ctx context.Context, productID, userID int) (common.UserAuthState, bool, error) {
+func (r *userSessionRepository) LoadAuthState(ctx context.Context, productID, userID int) (httpmw.UserAuthState, bool, error) {
 	return redisx.GetOrLoad(ctx, r.cache, rediskeys.ProductUserAuthState(productID, userID), redisx.CacheOptions{
 		TTL:     10 * time.Minute,
 		NullTTL: 10 * time.Second,
-	}, func(loadCtx context.Context) (common.UserAuthState, bool, error) {
+	}, func(loadCtx context.Context) (httpmw.UserAuthState, bool, error) {
 		return r.loadAuthStateFromDB(loadCtx, productID, userID)
 	})
 }
 
 // ReloadAuthState 绕过缓存直接从产品子库查询最新账号与在线会话状态，并覆盖回写 Redis 缓存以消除并发回填竞态。
-func (r *userSessionRepository) ReloadAuthState(ctx context.Context, productID, userID int) (common.UserAuthState, bool, error) {
+func (r *userSessionRepository) ReloadAuthState(ctx context.Context, productID, userID int) (httpmw.UserAuthState, bool, error) {
 	state, found, err := r.loadAuthStateFromDB(ctx, productID, userID)
 	if err != nil {
-		return common.UserAuthState{}, false, err
+		return httpmw.UserAuthState{}, false, err
 	}
 	if r.cache != nil {
 		key := rediskeys.ProductUserAuthState(productID, userID)
@@ -119,30 +119,30 @@ func (r *userSessionRepository) ReloadAuthState(ctx context.Context, productID, 
 }
 
 // loadAuthStateFromDB 从目标产品子库读取用户启用状态与当前所有有效会话集合。
-func (r *userSessionRepository) loadAuthStateFromDB(ctx context.Context, productID, userID int) (common.UserAuthState, bool, error) {
+func (r *userSessionRepository) loadAuthStateFromDB(ctx context.Context, productID, userID int) (httpmw.UserAuthState, bool, error) {
 	db, err := r.manager.Get(ctx, productID)
 	if err != nil {
-		return common.UserAuthState{}, false, err
+		return httpmw.UserAuthState{}, false, err
 	}
 	u, err := db.Users().GetByID(ctx, userID)
 	if err != nil {
 		if productent.IsNotFound(err) {
-			return common.UserAuthState{}, false, nil
+			return httpmw.UserAuthState{}, false, nil
 		}
-		return common.UserAuthState{}, false, err
+		return httpmw.UserAuthState{}, false, err
 	}
 	sessions, err := db.UserSessions().ListActiveByUser(ctx, userID, time.Now())
 	if err != nil {
-		return common.UserAuthState{}, false, err
+		return httpmw.UserAuthState{}, false, err
 	}
-	active := make(map[string]common.UserSessionAuthState, len(sessions))
+	active := make(map[string]httpmw.UserSessionAuthState, len(sessions))
 	for _, s := range sessions {
-		active[s.ID] = common.UserSessionAuthState{
+		active[s.ID] = httpmw.UserSessionAuthState{
 			Gen:            s.TokenGen,
 			PrevValidUntil: s.PrevValidUntil,
 		}
 	}
-	return common.UserAuthState{
+	return httpmw.UserAuthState{
 		Status:   u.Status,
 		Sessions: active,
 	}, true, nil

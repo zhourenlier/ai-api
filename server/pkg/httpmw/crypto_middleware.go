@@ -1,4 +1,4 @@
-package common
+package httpmw
 
 import (
 	"bytes"
@@ -96,10 +96,17 @@ func (m *CryptoTransportMiddleware) Handler() gin.HandlerFunc {
 	}
 }
 
-// shouldBypassRequiredEncryption 判断当前请求是否已通过 sysKey 验签且子系统配置允许免加密。
+// shouldBypassRequiredEncryption 判断当前请求是否允许豁免强制传输加密（已验签免加密 sysKey 或公共收银台免登接口）。
 func shouldBypassRequiredEncryption(ctx *gin.Context) bool {
-	principal, ok := GetUserPrincipal(ctx)
-	return ok && principal.Internal && principal.SkipCrypto
+	if principal, ok := GetUserPrincipal(ctx); ok && principal.Internal && principal.SkipCrypto {
+		return true
+	}
+	switch ctx.FullPath() {
+	case "/api/v1/orders/checkout", "/api/v1/orders/pay/initiate", "/api/v1/orders/pay/sync":
+		return true
+	default:
+		return false
+	}
 }
 
 // decryptIncomingRequest 根据请求方法与请求头/请求体解包临时 AES 密钥，并将解密后的明文写回 Request.Body。

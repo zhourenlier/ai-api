@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"project.com/conf"
 	sharedmodel "project.com/model"
 	"project.com/pkg/messaging"
 	"project.com/pkg/paygateway"
@@ -27,28 +28,37 @@ type OrderEventPublisher interface {
 	Publish(ctx context.Context, event messaging.Event, queueMode, productKey string) error
 }
 
-// OrderUsecase 承载单套餐试算、创建临时订单（含防连点幂等与子系统改价/SSRF 防护）、统一优惠券/0元免付及查单业务逻辑。
+// OrderUsecase 承载单套餐试算、创建临时订单（含防连点幂等与子系统改价/SSRF 防护）、统一收银台支付与主动查单业务逻辑。
 type OrderUsecase struct {
+	config    *conf.Configs
 	orders    repository.OrderRepository
 	gateways  *paygateway.Registry
+	cipher    *paygateway.SecretCipher
+	tokens    *paygateway.PayTokenCodec
 	publisher OrderEventPublisher
 	cache     *redisx.Cache
 	locker    *redisx.Locker
 	logger    *slog.Logger
 }
 
-// NewOrderUsecase 创建用户端订单与免付业务用例。
+// NewOrderUsecase 创建用户端订单与统一支付业务用例。
 func NewOrderUsecase(
+	config *conf.Configs,
 	orders repository.OrderRepository,
 	gateways *paygateway.Registry,
+	cipher *paygateway.SecretCipher,
+	tokens *paygateway.PayTokenCodec,
 	publisher OrderEventPublisher,
 	cache *redisx.Cache,
 	locker *redisx.Locker,
 	logger *slog.Logger,
 ) *OrderUsecase {
 	return &OrderUsecase{
+		config:    config,
 		orders:    orders,
 		gateways:  gateways,
+		cipher:    cipher,
+		tokens:    tokens,
 		publisher: publisher,
 		cache:     cache,
 		locker:    locker,
@@ -93,6 +103,7 @@ func (u *OrderUsecase) Create(ctx context.Context, target model.ProductTarget, i
 		var existingOrderNo string
 		if raw, getErr := u.cache.GetBytes(ctx, idemKey); getErr == nil && json.Unmarshal(raw, &existingOrderNo) == nil && existingOrderNo != "" {
 			if existing, orderErr := u.orders.GetMyOrderByNo(ctx, target.ID, input.UserID, existingOrderNo); orderErr == nil {
+				u.attachCheckoutLink(ctx, target, &existing)
 				return existing, nil
 			}
 		}
@@ -103,6 +114,7 @@ func (u *OrderUsecase) Create(ctx context.Context, target model.ProductTarget, i
 	if err != nil {
 		return model.ClientOrderView{}, err
 	}
+	u.attachCheckoutLink(ctx, target, &created)
 	if input.ClientRequestID != "" && u.cache != nil {
 		idemKey := rediskeys.OrderCreateIdempotency(target.ID, input.UserID, input.ClientRequestID)
 		_ = u.cache.SetJSON(ctx, idemKey, created.OrderNo, orderIdempotencyTTL)

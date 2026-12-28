@@ -22,12 +22,57 @@ type ConfirmOrderRefundInput struct {
 	Now             time.Time
 }
 
+// FinalizeOrderRefundInput 封装渠道同步确认退款成功后的状态推进参数。
+type FinalizeOrderRefundInput struct {
+	ProductID       int
+	OrderID         int
+	RefundNo        string
+	ChannelRefundNo string
+	RefundCents     int64
+	RawPayload      map[string]any
+	Now             time.Time
+}
+
+// AbortOrderRefundInput 封装三方网关拒绝退款后的状态回滚参数。
+type AbortOrderRefundInput struct {
+	ProductID  int
+	OrderID    int
+	RefundNo   string
+	FailReason string
+	Now        time.Time
+}
+
+// AdminTempOrderPayMeta 描述后台手动同步临时单支付状态所需的最小定位信息。
+type AdminTempOrderPayMeta struct {
+	ID             int
+	OrderNo        string
+	UserID         int
+	PayAccountID   int
+	LastPayChannel int
+	AlipayMchCode  string
+}
+
+// AdminSettleTempOrderInput 描述后台手动查单确认已付款后的统一转正入参。
+type AdminSettleTempOrderInput struct {
+	OrderNo        string
+	PayChannel     int
+	PayAccountID   int
+	ChannelTradeNo string
+	PaidCents      int64
+	PaidAt         time.Time
+	PayNotifyRaw   map[string]any
+}
+
 // OrderRepository 定义管理端订单查询、统一退款确认、全局支付/退款回调设置及回调通知监控重推的仓储接口。
 type OrderRepository interface {
 	ListOrders(ctx context.Context, productID int, filter model.AdminOrderListFilter, page model.Page) ([]model.AdminOrder, int, error)
 	GetOrderDetail(ctx context.Context, productID, orderID int) (model.AdminOrder, error)
 	ListTempOrders(ctx context.Context, productID int, filter model.AdminTempOrderListFilter, page model.Page) ([]model.AdminTempOrder, int, error)
+	GetTempOrderPayMetaByID(ctx context.Context, productID, tempOrderID int) (AdminTempOrderPayMeta, error)
+	SettleTempOrder(ctx context.Context, productID int, input AdminSettleTempOrderInput) (model.AdminOrder, bool, error)
 	ConfirmOrderRefund(ctx context.Context, input ConfirmOrderRefundInput) (model.AdminOrderRefund, error)
+	FinalizeOrderRefund(ctx context.Context, input FinalizeOrderRefundInput) error
+	AbortOrderRefund(ctx context.Context, input AbortOrderRefundInput) error
 	ListRefunds(ctx context.Context, productID int, filter model.AdminOrderRefundListFilter, page model.Page) ([]model.AdminOrderRefund, int, error)
 	GetPaymentCallbackSetting(ctx context.Context, productID int) (sharedmodel.PaymentCallbackSetting, error)
 	SavePaymentCallbackSetting(ctx context.Context, productID int, setting sharedmodel.PaymentCallbackSetting, operatorAdminID int) (sharedmodel.PaymentCallbackSetting, error)
@@ -127,7 +172,7 @@ func (r *orderRepository) ListTempOrders(ctx context.Context, productID int, fil
 	return items, total, nil
 }
 
-// ConfirmOrderRefund 在单一短事务内锁定正式单、拦截未履约完成与重复退款、写入 order_refunds 并更新订单为已退款。
+// ConfirmOrderRefund 在第一阶段短事务内锁定正式单、拦截未履约或重退、将订单置为退款中（pay_status=2）并写入处理中退款单。
 func (r *orderRepository) ConfirmOrderRefund(ctx context.Context, input ConfirmOrderRefundInput) (model.AdminOrderRefund, error) {
 	db, err := openAdminProductDB(ctx, r.manager, input.ProductID)
 	if err != nil {
@@ -145,12 +190,12 @@ func (r *orderRepository) ConfirmOrderRefund(ctx context.Context, input ConfirmO
 		if row.FulfillStatus == sharedmodel.OrderFulfillStatusPending {
 			return model.NewError(model.ErrorConflict, "ORDER_FULFILLMENT_IN_PROGRESS", "该订单权益正在异步发放中，请稍后几秒再发起退款")
 		}
-		affected, updErr := tx.Orders().MarkRefunded(ctx, row.ID, row.PaidCents, input.Now)
+		affected, updErr := tx.Orders().MarkRefunding(ctx, row.ID, input.Now)
 		if updErr != nil {
 			return mapAdminOrderError(updErr)
 		}
 		if affected == 0 {
-			return model.NewError(model.ErrorConflict, "ORDER_ALREADY_REFUNDED", "该订单已退款")
+			return model.NewError(model.ErrorConflict, "ORDER_ALREADY_REFUNDED", "该订单已退款或正在退款中")
 		}
 		created, createErr := tx.OrderRefunds().Create(ctx, orderdata.OrderRefundCreateInput{
 			RefundNo:        input.RefundNo,
@@ -158,6 +203,7 @@ func (r *orderRepository) ConfirmOrderRefund(ctx context.Context, input ConfirmO
 			OrderNo:         row.OrderNo,
 			UserID:          row.UserID,
 			PayChannel:      row.PayChannel,
+			PayAccountID:    row.PayAccountID,
 			RefundCents:     row.PaidCents,
 			UserCouponID:    row.UserCouponID,
 			Reason:          input.Reason,
@@ -171,6 +217,83 @@ func (r *orderRepository) ConfirmOrderRefund(ctx context.Context, input ConfirmO
 		return nil
 	})
 	return out, err
+}
+
+// GetTempOrderPayMetaByID 按主键 ID 加载未支付临时单的收单账号与渠道定位信息。
+func (r *orderRepository) GetTempOrderPayMetaByID(ctx context.Context, productID, tempOrderID int) (AdminTempOrderPayMeta, error) {
+	db, err := openAdminProductDB(ctx, r.manager, productID)
+	if err != nil {
+		return AdminTempOrderPayMeta{}, err
+	}
+	row, err := db.TempOrders().GetByID(ctx, tempOrderID)
+	if err != nil {
+		return AdminTempOrderPayMeta{}, mapAdminOrderError(err)
+	}
+	return AdminTempOrderPayMeta{
+		ID:             row.ID,
+		OrderNo:        row.OrderNo,
+		UserID:         row.UserID,
+		PayAccountID:   row.PayAccountID,
+		LastPayChannel: row.LastPayChannel,
+		AlipayMchCode:  row.PlanSnapshot.PaymentConfig.AlipayMchID,
+	}, nil
+}
+
+// SettleTempOrder 调用共享转正事务将后台查单确认已付款的临时单迁入正式表。
+func (r *orderRepository) SettleTempOrder(ctx context.Context, productID int, input AdminSettleTempOrderInput) (model.AdminOrder, bool, error) {
+	db, err := openAdminProductDB(ctx, r.manager, productID)
+	if err != nil {
+		return model.AdminOrder{}, false, err
+	}
+	res, err := db.SettleTempOrder(ctx, orderdata.SettleTempOrderInput{
+		OrderNo:        input.OrderNo,
+		PayChannel:     input.PayChannel,
+		PayAccountID:   input.PayAccountID,
+		ChannelTradeNo: input.ChannelTradeNo,
+		PaidCents:      input.PaidCents,
+		PaidAt:         input.PaidAt,
+		PayNotifyRaw:   input.PayNotifyRaw,
+	})
+	if err != nil {
+		return model.AdminOrder{}, false, mapAdminOrderError(err)
+	}
+	extra, _ := db.OrderExtras().GetByOrderID(ctx, res.Order.ID)
+	ord := toAdminOrderModel(res.Order, extra)
+	return ord, res.AlreadyPaid, nil
+}
+
+// FinalizeOrderRefund 在渠道同步确认退款成功后，推进订单至已退款（pay_status=3）并回填渠道退款流水号。
+func (r *orderRepository) FinalizeOrderRefund(ctx context.Context, input FinalizeOrderRefundInput) error {
+	db, err := openAdminProductDB(ctx, r.manager, input.ProductID)
+	if err != nil {
+		return err
+	}
+	return db.WithTx(ctx, func(tx *productdata.ProductData) error {
+		if _, err := tx.Orders().MarkRefunded(ctx, input.OrderID, input.RefundCents, input.Now); err != nil {
+			return mapAdminOrderError(err)
+		}
+		if err := tx.OrderRefunds().UpdateChannelResult(ctx, input.RefundNo, input.ChannelRefundNo, input.RawPayload, input.Now); err != nil {
+			return mapAdminOrderError(err)
+		}
+		return nil
+	})
+}
+
+// AbortOrderRefund 当三方网关明确拒绝退款时，原子回滚订单为已支付（1）并标记退款单失败（3）以允许重试。
+func (r *orderRepository) AbortOrderRefund(ctx context.Context, input AbortOrderRefundInput) error {
+	db, err := openAdminProductDB(ctx, r.manager, input.ProductID)
+	if err != nil {
+		return err
+	}
+	return db.WithTx(ctx, func(tx *productdata.ProductData) error {
+		if _, err := tx.Orders().RollbackRefundingToPaid(ctx, input.OrderID, input.Now); err != nil {
+			return mapAdminOrderError(err)
+		}
+		if _, err := tx.OrderRefunds().MarkFailed(ctx, input.RefundNo, input.FailReason, input.Now); err != nil {
+			return mapAdminOrderError(err)
+		}
+		return nil
+	})
 }
 
 // ListRefunds 分页查询订单退款记录列表。
@@ -277,6 +400,7 @@ func toAdminOrderModel(row *productent.Order, extra *productent.OrderExtra) mode
 		UserCouponID:     row.UserCouponID,
 		CouponID:         row.CouponID,
 		PayChannel:       row.PayChannel,
+		PayAccountID:     row.PayAccountID,
 		ChannelTradeNo:   row.ChannelTradeNo,
 		PayStatus:        row.PayStatus,
 		FulfillStatus:    row.FulfillStatus,

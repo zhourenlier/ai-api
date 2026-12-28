@@ -1,11 +1,13 @@
-// Package common 承载跨 HTTP 服务复用的追踪、访问日志、CORS、产品解析与单产品维护拦截中间件。
-package common
+// Package httpmw 承载跨 HTTP 服务复用的追踪、访问日志、CORS、产品解析与单产品维护拦截中间件。
+package httpmw
 
 import (
 	"crypto/rand"
 	"encoding/hex"
 	"log/slog"
 	"net/http"
+	"net/url"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -25,9 +27,18 @@ func NewMiddleware(config *conf.Configs, logger *slog.Logger) *Middleware {
 	if logger == nil {
 		logger = slog.Default()
 	}
-	allowedOrigins := make(map[string]struct{}, len(config.Other.AllowOrigins))
+	allowedOrigins := make(map[string]struct{}, len(config.Other.AllowOrigins)+2)
 	for _, origin := range config.Other.AllowOrigins {
-		allowedOrigins[origin] = struct{}{}
+		if trimmed := strings.TrimSpace(origin); trimmed != "" {
+			allowedOrigins[trimmed] = struct{}{}
+		}
+	}
+	for _, key := range []string{"common_url", "web_url"} {
+		if raw := strings.TrimSpace(config.URLVars[key]); raw != "" {
+			if parsed, err := url.Parse(raw); err == nil && parsed.Scheme != "" && parsed.Host != "" {
+				allowedOrigins[parsed.Scheme+"://"+parsed.Host] = struct{}{}
+			}
+		}
 	}
 	return &Middleware{allowedOrigins: allowedOrigins, logger: logger, service: config.Server.Service}
 }

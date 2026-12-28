@@ -857,6 +857,115 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '500': { $ref: '#/components/responses/InternalError' }
+  /admin/v1/payment-accounts:
+    get:
+      tags: [PaymentAccounts]
+      operationId: listAdminPaymentAccounts
+      summary: 分页查询平台级全局支付账号池（脱敏展示）
+      x-permission: system.payment-account.read
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/AdminPaymentAccountListEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    post:
+      tags: [PaymentAccounts]
+      operationId: createAdminPaymentAccount
+      summary: 新增平台级全局支付账号（AES-GCM 加密存储私钥与证书）
+      x-permission: system.payment-account.create
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminPaymentAccountSaveRequest' }
+      responses:
+        '201': { description: created, content: { application/json: { schema: { $ref: '#/components/schemas/AdminPaymentAccountEnvelope' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /admin/v1/payment-accounts/options:
+    get:
+      tags: [PaymentAccounts]
+      operationId: listAdminPaymentAccountOptions
+      summary: 获取启用中的支付账号轻量选项列表（供产品与套餐配置下拉选择）
+      x-permission: product.setting.read
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/AdminPaymentAccountOptionsEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /admin/v1/payment-accounts/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer }
+    patch:
+      tags: [PaymentAccounts]
+      operationId: updateAdminPaymentAccount
+      summary: 更新平台级全局支付账号（密钥留空保留原密文并级联失效缓存）
+      x-permission: system.payment-account.update
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminPaymentAccountSaveRequest' }
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/AdminPaymentAccountEnvelope' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    delete:
+      tags: [PaymentAccounts]
+      operationId: deleteAdminPaymentAccount
+      summary: 删除平台级全局支付账号
+      x-permission: system.payment-account.delete
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/BaseEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /admin/v1/product-settings/payment-channels:
+    parameters:
+      - { $ref: '#/components/parameters/ProductKeyHeader' }
+    get:
+      tags: [ProductSettings]
+      operationId: getAdminProductPaymentChannels
+      summary: 查询当前所选产品的支付渠道默认收单账号与收银台/回调地址预览
+      x-permission: product.setting.read
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/AdminProductPaymentChannelsEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    patch:
+      tags: [ProductSettings]
+      operationId: updateAdminProductPaymentChannels
+      summary: 保存当前所选产品的支付渠道默认收单账号与模板配置
+      x-permission: product.setting.update
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PaymentChannelsSetting' }
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/AdminProductPaymentChannelsEnvelope' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
   /admin/v1/product-settings/oauth:
     parameters:
       - { $ref: '#/components/parameters/ProductKeyHeader' }
@@ -2207,6 +2316,27 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '500': { $ref: '#/components/responses/InternalError' }
+  /admin/v1/temp-orders/{id}/sync-pay:
+    post:
+      tags: [AdminOrders]
+      operationId: syncAdminTempOrderPay
+      summary: 管理端手动向三方支付网关查单并同步转正未支付临时单
+      x-permission: product.order.refund
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/AdminOrderEnvelope' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
   /admin/v1/orders/{id}/refund:
     post:
       tags: [Orders]
@@ -2439,6 +2569,62 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /api/v1/orders/checkout:
+    get:
+      tags: [ClientOrders]
+      operationId: getClientOrderCheckoutSummary
+      summary: 获取公共收银台展示所需的脱敏订单摘要（支持登录态或免登录 payToken）
+      security: []
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/OrderCheckoutSummaryEnvelope' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /api/v1/orders/pay/initiate:
+    post:
+      tags: [ClientOrders]
+      operationId: initiateClientOrderPay
+      summary: 统一全渠道支付拉起入口（支持 0 元/券免付与支付宝 page/wap/app/qr，预留微信）
+      security: []
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OrderPayInitiateRequest' }
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/OrderPayInitiateEnvelope' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /api/v1/orders/pay/sync:
+    post:
+      tags: [ClientOrders]
+      operationId: syncClientOrderPay
+      summary: 主动向第三方支付网关查单并同步入账（供收银台回跳与扫码轮询使用）
+      security: []
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OrderPaySyncRequest' }
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/ClientOrderEnvelope' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/InternalError' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
   /api/v1/orders/pay/coupon:
@@ -4688,3 +4874,184 @@ components:
         - type: object
           required: [data]
           properties: { data: { $ref: '#/components/schemas/AdminTempOrderPage' } }
+    PaymentAccountWechatAppIDs:
+      type: object
+      properties:
+        mp: { type: string }
+        miniapp: { type: string }
+        app: { type: string }
+        web: { type: string }
+    AdminPaymentAccount:
+      type: object
+      required: [id, provider, code, name, signMode, isSandbox, status]
+      properties:
+        id: { type: integer }
+        provider: { type: integer }
+        code: { type: string }
+        name: { type: string }
+        mchId: { type: string }
+        appId: { type: string }
+        signMode: { type: integer }
+        isSandbox: { type: boolean }
+        status: { type: integer }
+        remark: { type: string }
+        hasPrivateKey: { type: boolean }
+        hasAlipayPublicKey: { type: boolean }
+        hasAppCert: { type: boolean }
+        hasAlipayPublicCert: { type: boolean }
+        hasAlipayRootCert: { type: boolean }
+        hasWechatApiV3Key: { type: boolean }
+        wechatSerialNo: { type: string }
+        wechatAppIds: { $ref: '#/components/schemas/PaymentAccountWechatAppIDs' }
+        notifyUrlOverride: { type: string }
+        renderedNotifyUrl: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    AdminPaymentAccountSaveRequest:
+      type: object
+      required: [provider, code, name, signMode, status]
+      properties:
+        provider: { type: integer }
+        code: { type: string }
+        name: { type: string }
+        mchId: { type: string }
+        appId: { type: string }
+        signMode: { type: integer }
+        isSandbox: { type: boolean }
+        status: { type: integer }
+        remark: { type: string }
+        privateKey: { type: string }
+        alipayPublicKey: { type: string }
+        appCert: { type: string }
+        alipayPublicCert: { type: string }
+        alipayRootCert: { type: string }
+        wechatApiV3Key: { type: string }
+        wechatSerialNo: { type: string }
+        wechatAppIds: { $ref: '#/components/schemas/PaymentAccountWechatAppIDs' }
+        notifyUrlOverride: { type: string }
+    AdminPaymentAccountEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/AdminPaymentAccount' } }
+    AdminPaymentAccountPage:
+      allOf:
+        - { $ref: '#/components/schemas/PageMeta' }
+        - type: object
+          required: [items]
+          properties: { items: { type: array, items: { $ref: '#/components/schemas/AdminPaymentAccount' } } }
+    AdminPaymentAccountListEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/AdminPaymentAccountPage' } }
+    AdminPaymentAccountOption:
+      type: object
+      required: [id, provider, code, name]
+      properties:
+        id: { type: integer }
+        provider: { type: integer }
+        code: { type: string }
+        name: { type: string }
+        appId: { type: string }
+        mchId: { type: string }
+        isSandbox: { type: boolean }
+    AdminPaymentAccountOptionsEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties:
+            data:
+              type: object
+              required: [items]
+              properties: { items: { type: array, items: { $ref: '#/components/schemas/AdminPaymentAccountOption' } } }
+    PaymentChannelEntrySetting:
+      type: object
+      properties:
+        enabled: { type: boolean }
+        default_account_code: { type: string }
+        notify_url_template: { type: string }
+    PaymentChannelsSetting:
+      type: object
+      properties:
+        checkout_url_template: { type: string }
+        alipay: { $ref: '#/components/schemas/PaymentChannelEntrySetting' }
+        wechat: { $ref: '#/components/schemas/PaymentChannelEntrySetting' }
+    AdminProductPaymentChannelsView:
+      type: object
+      required: [setting]
+      properties:
+        setting: { $ref: '#/components/schemas/PaymentChannelsSetting' }
+        renderedCheckoutUrl: { type: string }
+        renderedAlipayNotifyUrl: { type: string }
+        renderedWechatNotifyUrl: { type: string }
+    AdminProductPaymentChannelsEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/AdminProductPaymentChannelsView' } }
+    OrderCheckoutSummary:
+      type: object
+      required: [orderNo, isTemp, planName, currency, payableCents]
+      properties:
+        orderNo: { type: string }
+        isTemp: { type: boolean }
+        planName: { type: string }
+        currency: { type: string }
+        orderAmountCents: { type: integer, format: int64 }
+        discountCents: { type: integer, format: int64 }
+        payableCents: { type: integer, format: int64 }
+        paidCents: { type: integer, format: int64 }
+        payChannel: { type: integer }
+        payStatus: { type: integer }
+        channelTradeNo: { type: string }
+        canFreePay: { type: boolean }
+        availableChannels: { type: array, items: { type: string } }
+        returnUrl: { type: string }
+        expireAt: { type: string, format: date-time }
+        paidAt: { type: string, format: date-time }
+        createdAt: { type: string, format: date-time }
+    OrderCheckoutSummaryEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/OrderCheckoutSummary' } }
+    OrderPayInitiateRequest:
+      type: object
+      required: [orderNo, channel]
+      properties:
+        orderNo: { type: string }
+        payToken: { type: string }
+        channel: { type: integer }
+        tradeType: { type: string }
+        oauthCode: { type: string }
+        returnUrl: { type: string }
+    OrderPayInitiateResult:
+      type: object
+      required: [paid, channel, tradeType]
+      properties:
+        paid: { type: boolean }
+        channel: { type: integer }
+        tradeType: { type: string }
+        payUrl: { type: string }
+        qrCode: { type: string }
+        orderStr: { type: string }
+        jsapiParams: { type: object, additionalProperties: true }
+        expireAt: { type: string, format: date-time }
+    OrderPayInitiateEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/OrderPayInitiateResult' } }
+    OrderPaySyncRequest:
+      type: object
+      required: [orderNo]
+      properties:
+        orderNo: { type: string }
+        payToken: { type: string }

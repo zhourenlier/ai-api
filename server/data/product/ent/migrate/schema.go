@@ -146,6 +146,7 @@ var (
 		{Name: "user_coupon_id", Type: field.TypeInt, Default: 0},
 		{Name: "coupon_id", Type: field.TypeInt, Default: 0},
 		{Name: "pay_channel", Type: field.TypeInt, SchemaType: map[string]string{"postgres": "smallint"}},
+		{Name: "pay_account_id", Type: field.TypeInt, Default: 0},
 		{Name: "channel_trade_no", Type: field.TypeString, Size: 128, Default: ""},
 		{Name: "pay_status", Type: field.TypeInt, Default: 1, SchemaType: map[string]string{"postgres": "smallint"}},
 		{Name: "fulfill_status", Type: field.TypeInt, Default: 1, SchemaType: map[string]string{"postgres": "smallint"}},
@@ -167,17 +168,17 @@ var (
 			{
 				Name:    "order_user_id_paid_at",
 				Unique:  false,
-				Columns: []*schema.Column{OrdersColumns[4], OrdersColumns[25]},
+				Columns: []*schema.Column{OrdersColumns[4], OrdersColumns[26]},
 			},
 			{
 				Name:    "order_plan_id_paid_at",
 				Unique:  false,
-				Columns: []*schema.Column{OrdersColumns[5], OrdersColumns[25]},
+				Columns: []*schema.Column{OrdersColumns[5], OrdersColumns[26]},
 			},
 			{
 				Name:    "order_pay_status_fulfill_status_paid_at",
 				Unique:  false,
-				Columns: []*schema.Column{OrdersColumns[20], OrdersColumns[21], OrdersColumns[25]},
+				Columns: []*schema.Column{OrdersColumns[21], OrdersColumns[22], OrdersColumns[26]},
 			},
 		},
 	}
@@ -264,6 +265,7 @@ var (
 		{Name: "order_no", Type: field.TypeString, Size: 40},
 		{Name: "user_id", Type: field.TypeInt},
 		{Name: "pay_channel", Type: field.TypeInt, SchemaType: map[string]string{"postgres": "smallint"}},
+		{Name: "pay_account_id", Type: field.TypeInt, Default: 0},
 		{Name: "refund_cents", Type: field.TypeInt64, Default: 0},
 		{Name: "user_coupon_id", Type: field.TypeInt, Default: 0},
 		{Name: "status", Type: field.TypeInt, Default: 1, SchemaType: map[string]string{"postgres": "smallint"}},
@@ -289,7 +291,7 @@ var (
 			{
 				Name:    "orderrefund_user_id_created_at",
 				Unique:  false,
-				Columns: []*schema.Column{OrderRefundsColumns[4], OrderRefundsColumns[14]},
+				Columns: []*schema.Column{OrderRefundsColumns[4], OrderRefundsColumns[15]},
 			},
 		},
 	}
@@ -468,6 +470,9 @@ var (
 		{Name: "payable_cents", Type: field.TypeInt64, Default: 0},
 		{Name: "user_coupon_id", Type: field.TypeInt, Default: 0},
 		{Name: "coupon_id", Type: field.TypeInt, Default: 0},
+		{Name: "pay_account_id", Type: field.TypeInt, Default: 0},
+		{Name: "last_pay_channel", Type: field.TypeInt, Default: 0, SchemaType: map[string]string{"postgres": "smallint"}},
+		{Name: "last_trade_type", Type: field.TypeString, Size: 24, Default: ""},
 		{Name: "notify_url", Type: field.TypeString, Size: 500, Default: ""},
 		{Name: "params", Type: field.TypeJSON, Nullable: true, SchemaType: map[string]string{"postgres": "jsonb"}},
 		{Name: "source_id", Type: field.TypeInt, Default: 0},
@@ -488,12 +493,12 @@ var (
 			{
 				Name:    "temporder_user_id_created_at",
 				Unique:  false,
-				Columns: []*schema.Column{TempOrdersColumns[4], TempOrdersColumns[25]},
+				Columns: []*schema.Column{TempOrdersColumns[4], TempOrdersColumns[28]},
 			},
 			{
 				Name:    "temporder_expire_at",
 				Unique:  false,
-				Columns: []*schema.Column{TempOrdersColumns[24]},
+				Columns: []*schema.Column{TempOrdersColumns[27]},
 			},
 		},
 	}

@@ -10,6 +10,11 @@ admin:
     host: 127.0.0.1
     port: 8001
     mode: debug
+common:
+  http:
+    host: 127.0.0.1
+    port: 8002
+    mode: debug
 data:
   # 统一数据库前缀：主库为 <db_prefix>master（如 project_master），子产品库为 <db_prefix><product_key>（如 project_test）
   db_prefix: project_

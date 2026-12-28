@@ -39,6 +39,11 @@ type Admin struct {
 	Http Http `yaml:"http" mapstructure:"http"`
 }
 
+// Common 描述公共网关与支付页 HTTP 服务的监听配置。
+type Common struct {
+	Http Http `yaml:"http" mapstructure:"http"`
+}
+
 // Other 描述跨域白名单等扩展配置项。
 type Other struct {
 	AllowOrigins []string `yaml:"allow_origins" mapstructure:"allow_origins"`
@@ -256,6 +261,7 @@ func (a Analytics) Location() *time.Location {
 type Configs struct {
 	Server       Server            `yaml:"server" mapstructure:"server"`
 	Admin        Admin             `yaml:"admin" mapstructure:"admin"`
+	Common       Common            `yaml:"common" mapstructure:"common"`
 	Data         Data              `yaml:"data" mapstructure:"data"`
 	RabbitMQ     RabbitMQ          `yaml:"rabbitmq" mapstructure:"rabbitmq"`
 	Outbox       Outbox            `yaml:"outbox" mapstructure:"outbox"`
@@ -311,26 +317,8 @@ func NewConfig() *Configs {
 	return config
 }
 
-// applyDefaults 为未显式填写的服务、队列、产品库及 Outbox 配置补充安全默认值。
-func applyDefaults(config *Configs) {
-	if config.Server.Http.Host == "" {
-		config.Server.Http.Host = "0.0.0.0"
-	}
-	if config.Worker.MaxAttempts <= 0 {
-		config.Worker.MaxAttempts = 3
-	}
-	if config.UserToken.AccessTTL <= 0 {
-		config.UserToken.AccessTTL = 2 * time.Hour
-	}
-	if config.UserToken.RefreshTTL <= 0 {
-		config.UserToken.RefreshTTL = 30 * 24 * time.Hour
-	}
-	if config.UserToken.RefreshGrace <= 0 {
-		config.UserToken.RefreshGrace = 10 * time.Minute
-	}
-	if config.Worker.Housekeeping.Tasks.UserSessions.RetentionDays <= 0 {
-		config.Worker.Housekeeping.Tasks.UserSessions.RetentionDays = 180
-	}
+// applyRabbitMQDefaults 为 RabbitMQ 交换机前缀及各工作队列补充默认消费与重试参数。
+func applyRabbitMQDefaults(config *Configs) {
 	if config.RabbitMQ.Prefix == "" {
 		config.RabbitMQ.Prefix = "project"
 	}
@@ -382,6 +370,38 @@ func applyDefaults(config *Configs) {
 	if config.RabbitMQ.Queues.Email.MaxAttempts <= 0 {
 		config.RabbitMQ.Queues.Email.MaxAttempts = 3
 	}
+}
+
+// applyDefaults 为未显式填写的服务、队列、产品库及 Outbox 配置补充安全默认值。
+func applyDefaults(config *Configs) {
+	if config.Server.Http.Host == "" {
+		config.Server.Http.Host = "0.0.0.0"
+	}
+	if config.Common.Http.Host == "" {
+		config.Common.Http.Host = "127.0.0.1"
+	}
+	if config.Common.Http.Port == 0 {
+		config.Common.Http.Port = 8002
+	}
+	if config.Common.Http.Mode == "" {
+		config.Common.Http.Mode = config.Server.Http.Mode
+	}
+	if config.Worker.MaxAttempts <= 0 {
+		config.Worker.MaxAttempts = 3
+	}
+	if config.UserToken.AccessTTL <= 0 {
+		config.UserToken.AccessTTL = 2 * time.Hour
+	}
+	if config.UserToken.RefreshTTL <= 0 {
+		config.UserToken.RefreshTTL = 30 * 24 * time.Hour
+	}
+	if config.UserToken.RefreshGrace <= 0 {
+		config.UserToken.RefreshGrace = 10 * time.Minute
+	}
+	if config.Worker.Housekeeping.Tasks.UserSessions.RetentionDays <= 0 {
+		config.Worker.Housekeeping.Tasks.UserSessions.RetentionDays = 180
+	}
+	applyRabbitMQDefaults(config)
 	if config.Outbox.PollInterval <= 0 {
 		config.Outbox.PollInterval = 2 * time.Second
 	}
