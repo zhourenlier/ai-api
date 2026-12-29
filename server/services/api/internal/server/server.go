@@ -9,7 +9,7 @@ import (
 	v1 "project.com/services/api/api/v1"
 )
 
-// New 创建用户端 Gin engine，并按 ResolveProduct -> CheckProductMaintenance -> OptionalUserAuth -> ResolveDevice -> CryptoTransport 顺序挂载业务路由保护链。
+// New 创建用户端 Gin engine，并装配产品解析、维护拦截、内部/可选/强制鉴权、设备解析与传输加密中间件链。
 func New(
 	config *conf.Configs,
 	health *httpmw.Health,
@@ -31,6 +31,7 @@ func New(
 		middlewares.CheckMaintenance = maintenance.Handler()
 	}
 	if optionalAuth != nil {
+		middlewares.InternalOnlyAuth = optionalAuth.InternalOnlyHandler()
 		middlewares.OptionalUserAuth = optionalAuth.Handler()
 	}
 	if deviceResolver != nil {

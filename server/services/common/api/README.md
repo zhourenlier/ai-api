@@ -2,4 +2,8 @@
 
 ## 职责
 
-注册公共网关服务的全部路由：健康检查、轻量公共支付页 `GET /pay/:product_key/:order_no`、第三方支付/退款异步通知 `/webhooks/:provider/*` 及预留网页授权回跳桥 `/oauth/:provider/callback`。
+按无状态公共网关的外部信任边界组织全部路由：
+
+- `registerHealthRoutes`：无鉴权服务健康探活（`GET /health`、`GET /common/v1/health`）。
+- `registerPublicPageRoutes`：基于 URL 票据或 HMAC `state` 自验的跨产品公共页面与回跳桥（`GET /pay/:product_key/:order_no`、`GET /oauth/:provider/callback`）。
+- `registerWebhookRoutes`：基于第三方支付平台签名验真的异步支付与退款回调路由（`POST /webhooks/:provider/notify*`、`refund-notify*`）。

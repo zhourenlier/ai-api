@@ -2,6 +2,21 @@
 
 本文件是项目唯一的核心业务更新日志。新增条目必须按日期倒序放在最前方，并使用规定标题和完整字段。
 
+## [2026-12-29] 后端路由架构 — 三服务路由按授权信任边界分层重构与契约门禁升级
+
+- 需求/业务域编号：ROUTE-AUTH-BOUNDARY-001（详见 `server/docs/architecture.md` 与 `server/services/{api,admin,common}/api/README.md`）。
+- 变更范围：
+  1. 公共鉴权中间件增强：`server/pkg/httpmw/user_auth.go` 为 `OptionalUserAuthMiddleware` 新增零 IO 的 `InternalOnlyHandler()`，面向公开路由完全忽略客户端残留/过期 `Bearer` Token（不查 Redis、不污染 `ClientTokenInvalid` 指标），同时保留内部 `sysKey` 禁止路由 `403` 拦截审计与 `SkipCrypto` 豁免能力。
+  2. 三服务路由高内聚拆分：
+     - `services/api/api/router.go` 拆分为 `registerSystemPublicRoutes`、`registerPublicRoutes`（14 条无需用户授权）、`registerOptionalAuthRoutes`（7 条可选授权）、`registerRequiredAuthRoutes`（21 条必须授权，组级统一前置 `RequireUserAuth` 且位于 `CryptoTransport` 之前，删除 21 处行内重复 `requireAuth`）；
+     - `services/admin/api/router.go` 按零信任边界拆分为 `registerPublicRoutes`、`registerPlatformAuthRoutes`、`registerProductScopedAuthRoutes`，引入 `RouteMiddlewares.auditAuth` 消除 40+ 处写路由权限码双写，并统一全模块 `nil` 防护；
+     - `services/common/api/router.go` 按外部信任边界拆分为 `registerHealthRoutes`、`registerPublicPageRoutes`、`registerWebhookRoutes`。
+  3. 契约门禁与边界测试：升级 `server/tests/validation/check-contract.go` 按注册函数语义自动核验 OpenAPI `security` 与 `x-permission`（兼容 `auditAuth` 提取）；新增 `server/tests/contract/api_routes_test.go` 覆盖 `api` 公开/可选/必登三态鉴权边界与 `common` 路由注册完整性测试。
+- API/数据/权限/消息影响：零对外路径、状态码、OpenAPI 契约与前端 SDK 破坏性变更，无数据库与 MQ 改动。
+- 验证：本机未安装 `task` CLI，已逐项等效执行全套文档与后端门禁（`check-docs`/`check-changelog`/`check-wire`/`check-flow-logging`/`check-performance`/`check-go-format`/`go vet`/`check-ent-schema`/`check-postgres-architecture`/`check-provider-boundaries`/`check-business-comments`/`check-code-limits`/`check-import-boundaries`/`check-contract`/`check-secrets`）、`go -C server test -race -count=1 ./tests/unit/... ./tests/contract/...`、`go -C server test ./...` 及双端 `api:check` 全部通过；未执行前端全量 lint/build（本次无前端代码改动）。
+- 流程日志与性能影响：消除用户端公开接口携带过期 `Bearer` Token 时的无效 JWT 验签与指标噪声；必登接口在 10MB 传输加密包体解密前提前 `401` 拦截，降低未授权请求 CPU 开销。
+- 风险和回滚：所有对外路由路径、HTTP 方法、响应信封与 OpenAPI `security` 保持 100% 兼容，风险极低；若需回滚，直接还原 `pkg/httpmw/user_auth.go`、三服务 `api/router.go`（及 `api/internal/server/server.go`）与 `check-contract.go` 即可，无数据库或队列状态迁移依赖。
+
 ## [2026-12-28] 支付与公共网关 — 持久化 pay_seq、商户号/商户订单号快照、重复付款复制建单与退款/网关架构收敛
 
 - 需求/业务域编号：PAYMENT-WECHAT-V3-002（详见 `docs/features/wechat-payment.md` 与 `server/docs/domains/commerce/README.md`）。

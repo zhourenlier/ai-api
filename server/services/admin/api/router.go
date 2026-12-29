@@ -1,4 +1,4 @@
-// Package api 负责按 OpenAPI 契约组织管理端路由分组与中间件挂载顺序。
+// Package api 负责按 OpenAPI 契约与零信任权限边界组织管理端路由分组及中间件挂载顺序。
 package api
 
 import (
@@ -16,17 +16,57 @@ type RouteMiddlewares struct {
 	ResolveProduct gin.HandlerFunc
 }
 
-// RegisterRoutes 按 OpenAPI 注册管理端路由，严格分离认证、产品上下文解析与权限授权中间件。
+// authorizeOrNoop 返回单路由权限校验构造函数；当未注入 Authorize（如局部单测）时安全回退为空放行中间件。
+func (m RouteMiddlewares) authorizeOrNoop() func(string) gin.HandlerFunc {
+	if m.Authorize != nil {
+		return m.Authorize
+	}
+	return func(string) gin.HandlerFunc {
+		return func(ctx *gin.Context) { ctx.Next() }
+	}
+}
+
+// auditAuth 按 Audit -> Authorize -> Handler 固定顺序组合写操作路由链，保证权限码唯一声明且审计包裹权限拒绝。
+func (m RouteMiddlewares) auditAuth(permission, action, targetType string, handler gin.HandlerFunc) []gin.HandlerFunc {
+	chain := make([]gin.HandlerFunc, 0, 3)
+	if m.Audit != nil {
+		chain = append(chain, m.Audit(permission, action, targetType))
+	}
+	if m.Authorize != nil {
+		chain = append(chain, m.Authorize(permission))
+	}
+	chain = append(chain, handler)
+	return chain
+}
+
+// RegisterRoutes 按免登公开、必登平台主库域与必登产品子库域三层边界注册管理端全部路由。
 func RegisterRoutes(
 	router *gin.Engine,
 	health *httpmw.Health,
 	servers *v1.Servers,
 	middlewares RouteMiddlewares,
 ) {
-	authenticate := middlewares.Authenticate
-	authorize := middlewares.Authorize
-	audit := middlewares.Audit
-	resolveProduct := middlewares.ResolveProduct
+	base := router.Group("/admin/v1")
+	registerPublicRoutes(router, base, health, servers)
+	if servers == nil {
+		return
+	}
+
+	authenticated := base.Group("")
+	if middlewares.Authenticate != nil {
+		authenticated.Use(middlewares.Authenticate)
+	}
+	registerPlatformAuthRoutes(authenticated, router, servers, middlewares)
+
+	productScoped := authenticated.Group("")
+	if middlewares.ResolveProduct != nil {
+		productScoped.Use(middlewares.ResolveProduct)
+	}
+	registerProductScopedAuthRoutes(productScoped, servers, middlewares)
+}
+
+// registerPublicRoutes 注册管理端无需登录授权的公开路由（健康检查与管理员登录）。
+func registerPublicRoutes(router *gin.Engine, base *gin.RouterGroup, health *httpmw.Health, servers *v1.Servers) {
 	healthHandler := func(ctx *gin.Context) {
 		httpx.Success(ctx, struct {
 			Service string `json:"service"`
@@ -35,148 +75,159 @@ func RegisterRoutes(
 	router.GET("/health", healthHandler)
 	router.GET("/admin/v1/health", healthHandler)
 
-	base := router.Group("/admin/v1")
-	base.POST("/auth/login", servers.Auth.Login)
-
-	authenticated := base.Group("")
-	authenticated.Use(authenticate)
-	authenticated.POST("/auth/logout", servers.Auth.Logout)
-	authenticated.GET("/auth/me", servers.Auth.Me)
-	authenticated.POST("/batch/query", v1.NewBatchQueryHandler(router))
-	authenticated.GET("/permissions", authorize("system.permission.read"), servers.Permission.List)
-	authenticated.GET("/admins", authorize("system.admin.read"), servers.Admin.List)
-	authenticated.POST("/admins", audit("system.admin.create", "admin.create", "admin"), authorize("system.admin.create"), servers.Admin.Create)
-	authenticated.GET("/admins/:id", authorize("system.admin.read"), servers.Admin.Get)
-	authenticated.PATCH("/admins/:id", audit("system.admin.update", "admin.update", "admin"), authorize("system.admin.update"), servers.Admin.Update)
-	authenticated.DELETE("/admins/:id", audit("system.admin.delete", "admin.delete", "admin"), authorize("system.admin.delete"), servers.Admin.Delete)
-	authenticated.POST("/admins/:id/reset-password", audit("system.admin.update", "admin.reset-password", "admin"), authorize("system.admin.update"), servers.Admin.ResetPassword)
-	authenticated.GET("/admin-groups", authorize("system.admin-group.read"), servers.AdminGroup.List)
-	authenticated.POST("/admin-groups", audit("system.admin-group.create", "admin-group.create", "admin_group"), authorize("system.admin-group.create"), servers.AdminGroup.Create)
-	authenticated.PATCH("/admin-groups/:id", audit("system.admin-group.update", "admin-group.update", "admin_group"), authorize("system.admin-group.update"), servers.AdminGroup.Update)
-	authenticated.DELETE("/admin-groups/:id", audit("system.admin-group.delete", "admin-group.delete", "admin_group"), authorize("system.admin-group.delete"), servers.AdminGroup.Delete)
-	authenticated.GET("/operation-logs", authorize("system.audit-log.read"), servers.AuditLog.ListOperations)
-	authenticated.GET("/operation-logs/:id", authorize("system.audit-log.read"), servers.AuditLog.GetOperation)
-	authenticated.GET("/login-logs", authorize("system.audit-log.read"), servers.AuditLog.ListLogins)
-	if servers.Crypto != nil {
-		authenticated.POST("/crypto/encrypt", audit("system.crypto.debug", "crypto.encrypt", "crypto"), authorize("system.crypto.debug"), servers.Crypto.Encrypt)
-		authenticated.POST("/crypto/decrypt", audit("system.crypto.debug", "crypto.decrypt", "crypto"), authorize("system.crypto.debug"), servers.Crypto.Decrypt)
+	if servers != nil && servers.Auth != nil {
+		base.POST("/auth/login", servers.Auth.Login)
 	}
+}
 
-	// 平台级主库接口：产品管理与单产品维护通知（不受产品子库状态或维护模式拦截）
-	authenticated.GET("/products", authorize("system.product.read"), servers.Product.List)
-	authenticated.POST("/products", audit("system.product.create", "product.create", "product"), authorize("system.product.create"), servers.Product.Create)
-	authenticated.GET("/products/options", servers.Product.Options)
-	authenticated.GET("/products/:id", authorize("system.product.read"), servers.Product.Get)
-	authenticated.PATCH("/products/:id", audit("system.product.update", "product.update", "product"), authorize("system.product.update"), servers.Product.Update)
-	authenticated.POST("/products/:id/provision", audit("system.product.provision", "product.provision", "product"), authorize("system.product.provision"), servers.Product.Provision)
-
-	authenticated.GET("/maintenance-notices", authorize("system.maintenance.read"), servers.MaintenanceNotice.List)
-	authenticated.POST("/maintenance-notices", audit("system.maintenance.create", "maintenance-notice.create", "maintenance_notice"), authorize("system.maintenance.create"), servers.MaintenanceNotice.Create)
-	authenticated.PATCH("/maintenance-notices/:id", audit("system.maintenance.update", "maintenance-notice.update", "maintenance_notice"), authorize("system.maintenance.update"), servers.MaintenanceNotice.Update)
-	authenticated.DELETE("/maintenance-notices/:id", audit("system.maintenance.delete", "maintenance-notice.delete", "maintenance_notice"), authorize("system.maintenance.delete"), servers.MaintenanceNotice.Delete)
-
+// registerPlatformAuthRoutes 注册必须登录认证的平台级主库管理路由（不受产品子库状态或维护模式拦截）。
+func registerPlatformAuthRoutes(
+	authenticated *gin.RouterGroup,
+	router *gin.Engine,
+	servers *v1.Servers,
+	middlewares RouteMiddlewares,
+) {
+	authorize := middlewares.authorizeOrNoop()
+	if servers.Auth != nil {
+		authenticated.POST("/auth/logout", servers.Auth.Logout)
+		authenticated.GET("/auth/me", servers.Auth.Me)
+	}
+	authenticated.POST("/batch/query", v1.NewBatchQueryHandler(router))
+	if servers.Permission != nil {
+		authenticated.GET("/permissions", authorize("system.permission.read"), servers.Permission.List)
+	}
+	if servers.Admin != nil {
+		authenticated.GET("/admins", authorize("system.admin.read"), servers.Admin.List)
+		authenticated.POST("/admins", middlewares.auditAuth("system.admin.create", "admin.create", "admin", servers.Admin.Create)...)
+		authenticated.GET("/admins/:id", authorize("system.admin.read"), servers.Admin.Get)
+		authenticated.PATCH("/admins/:id", middlewares.auditAuth("system.admin.update", "admin.update", "admin", servers.Admin.Update)...)
+		authenticated.DELETE("/admins/:id", middlewares.auditAuth("system.admin.delete", "admin.delete", "admin", servers.Admin.Delete)...)
+		authenticated.POST("/admins/:id/reset-password", middlewares.auditAuth("system.admin.update", "admin.reset-password", "admin", servers.Admin.ResetPassword)...)
+	}
+	if servers.AdminGroup != nil {
+		authenticated.GET("/admin-groups", authorize("system.admin-group.read"), servers.AdminGroup.List)
+		authenticated.POST("/admin-groups", middlewares.auditAuth("system.admin-group.create", "admin-group.create", "admin_group", servers.AdminGroup.Create)...)
+		authenticated.PATCH("/admin-groups/:id", middlewares.auditAuth("system.admin-group.update", "admin-group.update", "admin_group", servers.AdminGroup.Update)...)
+		authenticated.DELETE("/admin-groups/:id", middlewares.auditAuth("system.admin-group.delete", "admin-group.delete", "admin_group", servers.AdminGroup.Delete)...)
+	}
+	if servers.AuditLog != nil {
+		authenticated.GET("/operation-logs", authorize("system.audit-log.read"), servers.AuditLog.ListOperations)
+		authenticated.GET("/operation-logs/:id", authorize("system.audit-log.read"), servers.AuditLog.GetOperation)
+		authenticated.GET("/login-logs", authorize("system.audit-log.read"), servers.AuditLog.ListLogins)
+	}
+	if servers.Crypto != nil {
+		authenticated.POST("/crypto/encrypt", middlewares.auditAuth("system.crypto.debug", "crypto.encrypt", "crypto", servers.Crypto.Encrypt)...)
+		authenticated.POST("/crypto/decrypt", middlewares.auditAuth("system.crypto.debug", "crypto.decrypt", "crypto", servers.Crypto.Decrypt)...)
+	}
+	if servers.Product != nil {
+		authenticated.GET("/products", authorize("system.product.read"), servers.Product.List)
+		authenticated.POST("/products", middlewares.auditAuth("system.product.create", "product.create", "product", servers.Product.Create)...)
+		authenticated.GET("/products/options", servers.Product.Options)
+		authenticated.GET("/products/:id", authorize("system.product.read"), servers.Product.Get)
+		authenticated.PATCH("/products/:id", middlewares.auditAuth("system.product.update", "product.update", "product", servers.Product.Update)...)
+		authenticated.POST("/products/:id/provision", middlewares.auditAuth("system.product.provision", "product.provision", "product", servers.Product.Provision)...)
+	}
+	if servers.MaintenanceNotice != nil {
+		authenticated.GET("/maintenance-notices", authorize("system.maintenance.read"), servers.MaintenanceNotice.List)
+		authenticated.POST("/maintenance-notices", middlewares.auditAuth("system.maintenance.create", "maintenance-notice.create", "maintenance_notice", servers.MaintenanceNotice.Create)...)
+		authenticated.PATCH("/maintenance-notices/:id", middlewares.auditAuth("system.maintenance.update", "maintenance-notice.update", "maintenance_notice", servers.MaintenanceNotice.Update)...)
+		authenticated.DELETE("/maintenance-notices/:id", middlewares.auditAuth("system.maintenance.delete", "maintenance-notice.delete", "maintenance_notice", servers.MaintenanceNotice.Delete)...)
+	}
 	if servers.OAuthApp != nil {
 		authenticated.GET("/oauth-subjects", authorize("system.oauth-app.read"), servers.OAuthApp.ListSubjects)
-		authenticated.POST("/oauth-subjects", audit("system.oauth-app.create", "oauth-subject.create", "oauth_subject"), authorize("system.oauth-app.create"), servers.OAuthApp.CreateSubject)
-		authenticated.PATCH("/oauth-subjects/:id", audit("system.oauth-app.update", "oauth-subject.update", "oauth_subject"), authorize("system.oauth-app.update"), servers.OAuthApp.UpdateSubject)
-		authenticated.DELETE("/oauth-subjects/:id", audit("system.oauth-app.delete", "oauth-subject.delete", "oauth_subject"), authorize("system.oauth-app.delete"), servers.OAuthApp.DeleteSubject)
+		authenticated.POST("/oauth-subjects", middlewares.auditAuth("system.oauth-app.create", "oauth-subject.create", "oauth_subject", servers.OAuthApp.CreateSubject)...)
+		authenticated.PATCH("/oauth-subjects/:id", middlewares.auditAuth("system.oauth-app.update", "oauth-subject.update", "oauth_subject", servers.OAuthApp.UpdateSubject)...)
+		authenticated.DELETE("/oauth-subjects/:id", middlewares.auditAuth("system.oauth-app.delete", "oauth-subject.delete", "oauth_subject", servers.OAuthApp.DeleteSubject)...)
 
 		authenticated.GET("/oauth-apps", authorize("system.oauth-app.read"), servers.OAuthApp.ListApps)
-		authenticated.POST("/oauth-apps", audit("system.oauth-app.create", "oauth-app.create", "oauth_app"), authorize("system.oauth-app.create"), servers.OAuthApp.CreateApp)
+		authenticated.POST("/oauth-apps", middlewares.auditAuth("system.oauth-app.create", "oauth-app.create", "oauth_app", servers.OAuthApp.CreateApp)...)
 		authenticated.GET("/oauth-apps/options", authorize("product.setting.read"), servers.OAuthApp.ListOptions)
-		authenticated.PATCH("/oauth-apps/:id", audit("system.oauth-app.update", "oauth-app.update", "oauth_app"), authorize("system.oauth-app.update"), servers.OAuthApp.UpdateApp)
-		authenticated.DELETE("/oauth-apps/:id", audit("system.oauth-app.delete", "oauth-app.delete", "oauth_app"), authorize("system.oauth-app.delete"), servers.OAuthApp.DeleteApp)
+		authenticated.PATCH("/oauth-apps/:id", middlewares.auditAuth("system.oauth-app.update", "oauth-app.update", "oauth_app", servers.OAuthApp.UpdateApp)...)
+		authenticated.DELETE("/oauth-apps/:id", middlewares.auditAuth("system.oauth-app.delete", "oauth-app.delete", "oauth_app", servers.OAuthApp.DeleteApp)...)
 	}
 	if servers.PaymentAccount != nil {
 		authenticated.GET("/payment-accounts", authorize("system.payment-account.read"), servers.PaymentAccount.ListAccounts)
-		authenticated.POST("/payment-accounts", audit("system.payment-account.create", "payment-account.create", "payment_account"), authorize("system.payment-account.create"), servers.PaymentAccount.CreateAccount)
+		authenticated.POST("/payment-accounts", middlewares.auditAuth("system.payment-account.create", "payment-account.create", "payment_account", servers.PaymentAccount.CreateAccount)...)
 		authenticated.GET("/payment-accounts/options", authorize("product.setting.read"), servers.PaymentAccount.ListOptions)
-		authenticated.PATCH("/payment-accounts/:id", audit("system.payment-account.update", "payment-account.update", "payment_account"), authorize("system.payment-account.update"), servers.PaymentAccount.UpdateAccount)
-		authenticated.DELETE("/payment-accounts/:id", audit("system.payment-account.delete", "payment-account.delete", "payment_account"), authorize("system.payment-account.delete"), servers.PaymentAccount.DeleteAccount)
+		authenticated.PATCH("/payment-accounts/:id", middlewares.auditAuth("system.payment-account.update", "payment-account.update", "payment_account", servers.PaymentAccount.UpdateAccount)...)
+		authenticated.DELETE("/payment-accounts/:id", middlewares.auditAuth("system.payment-account.delete", "payment-account.delete", "payment_account", servers.PaymentAccount.DeleteAccount)...)
 	}
-
-	// 产品域子库接口：严格按 Authenticate -> ResolveProduct -> Authorize 顺序挂载
-	productScoped := authenticated.Group("")
-	if resolveProduct != nil {
-		productScoped.Use(resolveProduct)
-	}
-	registerProductScopedRoutes(productScoped, servers, middlewares)
 }
 
-// registerProductScopedRoutes 注册挂载于产品上下文（X-Product-Key）下的全部产品子库业务路由。
-func registerProductScopedRoutes(productScoped *gin.RouterGroup, servers *v1.Servers, middlewares RouteMiddlewares) {
-	authorize := middlewares.Authorize
-	audit := middlewares.Audit
-	productScoped.GET("/product-users", authorize("product.user.read"), servers.ProductUser.List)
-	productScoped.POST("/product-users", audit("product.user.create", "product-user.create", "product_user"), authorize("product.user.create"), servers.ProductUser.Create)
-	productScoped.GET("/product-users/:id", authorize("product.user.read"), servers.ProductUser.Get)
-	productScoped.PATCH("/product-users/:id", audit("product.user.update", "product-user.update", "product_user"), authorize("product.user.update"), servers.ProductUser.Update)
-	productScoped.POST("/product-users/:id/reset-password", audit("product.user.reset-password", "product-user.reset-password", "product_user"), authorize("product.user.reset-password"), servers.ProductUser.ResetPassword)
-	productScoped.POST("/product-users/:id/cancel", audit("product.user.cancel", "product-user.cancel", "product_user"), authorize("product.user.cancel"), servers.ProductUser.Cancel)
-	productScoped.GET("/product-users/:id/operation-logs", authorize("product.user-log.read"), servers.ProductUser.ListOperationLogs)
-	productScoped.GET("/product-users/:id/sessions", authorize("product.user-log.read"), servers.ProductUser.ListSessions)
-	productScoped.POST("/product-users/:id/sessions/revoke", audit("product.user.kick", "product-user.sessions-revoke", "product_user"), authorize("product.user.kick"), servers.ProductUser.RevokeSessions)
+// registerProductScopedAuthRoutes 注册挂载于产品上下文（X-Product-Key）下的全部产品子库必登业务路由。
+func registerProductScopedAuthRoutes(productScoped *gin.RouterGroup, servers *v1.Servers, middlewares RouteMiddlewares) {
+	authorize := middlewares.authorizeOrNoop()
+	if servers.ProductUser != nil {
+		productScoped.GET("/product-users", authorize("product.user.read"), servers.ProductUser.List)
+		productScoped.POST("/product-users", middlewares.auditAuth("product.user.create", "product-user.create", "product_user", servers.ProductUser.Create)...)
+		productScoped.GET("/product-users/:id", authorize("product.user.read"), servers.ProductUser.Get)
+		productScoped.PATCH("/product-users/:id", middlewares.auditAuth("product.user.update", "product-user.update", "product_user", servers.ProductUser.Update)...)
+		productScoped.POST("/product-users/:id/reset-password", middlewares.auditAuth("product.user.reset-password", "product-user.reset-password", "product_user", servers.ProductUser.ResetPassword)...)
+		productScoped.POST("/product-users/:id/cancel", middlewares.auditAuth("product.user.cancel", "product-user.cancel", "product_user", servers.ProductUser.Cancel)...)
+		productScoped.GET("/product-users/:id/operation-logs", authorize("product.user-log.read"), servers.ProductUser.ListOperationLogs)
+		productScoped.GET("/product-users/:id/sessions", authorize("product.user-log.read"), servers.ProductUser.ListSessions)
+		productScoped.POST("/product-users/:id/sessions/revoke", middlewares.auditAuth("product.user.kick", "product-user.sessions-revoke", "product_user", servers.ProductUser.RevokeSessions)...)
+	}
 	if servers.ProductSetting != nil {
 		productScoped.GET("/product-settings/auth", authorize("product.setting.read"), servers.ProductSetting.GetAuth)
-		productScoped.PATCH("/product-settings/auth", audit("product.setting.update", "product-setting.update", "product_setting"), authorize("product.setting.update"), servers.ProductSetting.UpdateAuth)
+		productScoped.PATCH("/product-settings/auth", middlewares.auditAuth("product.setting.update", "product-setting.update", "product_setting", servers.ProductSetting.UpdateAuth)...)
 	}
 	if servers.OAuthApp != nil {
 		productScoped.GET("/product-settings/oauth", authorize("product.setting.read"), servers.OAuthApp.GetProductSetting)
-		productScoped.PATCH("/product-settings/oauth", audit("product.setting.update", "product-oauth-setting.update", "product_oauth_setting"), authorize("product.setting.update"), servers.OAuthApp.UpdateProductSetting)
+		productScoped.PATCH("/product-settings/oauth", middlewares.auditAuth("product.setting.update", "product-oauth-setting.update", "product_oauth_setting", servers.OAuthApp.UpdateProductSetting)...)
 	}
 	if servers.PaymentAccount != nil {
 		productScoped.GET("/product-settings/payment-channels", authorize("product.setting.read"), servers.PaymentAccount.GetProductChannels)
-		productScoped.PATCH("/product-settings/payment-channels", audit("product.setting.update", "product-payment-channels.update", "product_setting"), authorize("product.setting.update"), servers.PaymentAccount.UpdateProductChannels)
+		productScoped.PATCH("/product-settings/payment-channels", middlewares.auditAuth("product.setting.update", "product-payment-channels.update", "product_setting", servers.PaymentAccount.UpdateProductChannels)...)
 	}
-
 	if servers.Source != nil {
 		productScoped.GET("/sources", authorize("product.source.read"), servers.Source.ListSources)
-		productScoped.POST("/sources", audit("product.source.create", "source.create", "source"), authorize("product.source.create"), servers.Source.CreateSource)
-		productScoped.DELETE("/sources/:id", audit("product.source.delete", "source.delete", "source"), authorize("product.source.delete"), servers.Source.DeleteSource)
+		productScoped.POST("/sources", middlewares.auditAuth("product.source.create", "source.create", "source", servers.Source.CreateSource)...)
+		productScoped.DELETE("/sources/:id", middlewares.auditAuth("product.source.delete", "source.delete", "source", servers.Source.DeleteSource)...)
 		productScoped.GET("/source-stats/daily", authorize("product.analytics.read"), servers.Source.ListDailyStats)
 		productScoped.GET("/source-events", authorize("product.analytics.read"), servers.Source.ListEventLogs)
 	}
 	if servers.Plan != nil {
 		productScoped.GET("/membership-plans", authorize("product.plan.membership.read"), servers.Plan.ListMembership)
-		productScoped.POST("/membership-plans", audit("product.plan.membership.create", "membership-plan.create", "plan"), authorize("product.plan.membership.create"), servers.Plan.CreateMembership)
+		productScoped.POST("/membership-plans", middlewares.auditAuth("product.plan.membership.create", "membership-plan.create", "plan", servers.Plan.CreateMembership)...)
 		productScoped.GET("/membership-plans/:id", authorize("product.plan.membership.read"), servers.Plan.GetMembership)
-		productScoped.PATCH("/membership-plans/:id", audit("product.plan.membership.update", "membership-plan.update", "plan"), authorize("product.plan.membership.update"), servers.Plan.UpdateMembership)
-		productScoped.DELETE("/membership-plans/:id", audit("product.plan.membership.delete", "membership-plan.delete", "plan"), authorize("product.plan.membership.delete"), servers.Plan.DeleteMembership)
+		productScoped.PATCH("/membership-plans/:id", middlewares.auditAuth("product.plan.membership.update", "membership-plan.update", "plan", servers.Plan.UpdateMembership)...)
+		productScoped.DELETE("/membership-plans/:id", middlewares.auditAuth("product.plan.membership.delete", "membership-plan.delete", "plan", servers.Plan.DeleteMembership)...)
 
 		productScoped.GET("/points-plans", authorize("product.plan.points.read"), servers.Plan.ListPoints)
-		productScoped.POST("/points-plans", audit("product.plan.points.create", "points-plan.create", "plan"), authorize("product.plan.points.create"), servers.Plan.CreatePoints)
+		productScoped.POST("/points-plans", middlewares.auditAuth("product.plan.points.create", "points-plan.create", "plan", servers.Plan.CreatePoints)...)
 		productScoped.GET("/points-plans/:id", authorize("product.plan.points.read"), servers.Plan.GetPoints)
-		productScoped.PATCH("/points-plans/:id", audit("product.plan.points.update", "points-plan.update", "plan"), authorize("product.plan.points.update"), servers.Plan.UpdatePoints)
-		productScoped.DELETE("/points-plans/:id", audit("product.plan.points.delete", "points-plan.delete", "plan"), authorize("product.plan.points.delete"), servers.Plan.DeletePoints)
+		productScoped.PATCH("/points-plans/:id", middlewares.auditAuth("product.plan.points.update", "points-plan.update", "plan", servers.Plan.UpdatePoints)...)
+		productScoped.DELETE("/points-plans/:id", middlewares.auditAuth("product.plan.points.delete", "points-plan.delete", "plan", servers.Plan.DeletePoints)...)
 	}
 	if servers.Coupon != nil {
 		productScoped.GET("/coupons", authorize("product.coupon.read"), servers.Coupon.List)
-		productScoped.POST("/coupons", audit("product.coupon.create", "coupon.create", "coupon"), authorize("product.coupon.create"), servers.Coupon.Create)
+		productScoped.POST("/coupons", middlewares.auditAuth("product.coupon.create", "coupon.create", "coupon", servers.Coupon.Create)...)
 		productScoped.GET("/coupons/:id", authorize("product.coupon.read"), servers.Coupon.Get)
-		productScoped.PATCH("/coupons/:id", audit("product.coupon.update", "coupon.update", "coupon"), authorize("product.coupon.update"), servers.Coupon.Update)
-		productScoped.DELETE("/coupons/:id", audit("product.coupon.delete", "coupon.delete", "coupon"), authorize("product.coupon.delete"), servers.Coupon.Delete)
-		productScoped.POST("/coupons/:id/grant", audit("product.coupon.grant", "coupon.grant", "coupon"), authorize("product.coupon.grant"), servers.Coupon.Grant)
+		productScoped.PATCH("/coupons/:id", middlewares.auditAuth("product.coupon.update", "coupon.update", "coupon", servers.Coupon.Update)...)
+		productScoped.DELETE("/coupons/:id", middlewares.auditAuth("product.coupon.delete", "coupon.delete", "coupon", servers.Coupon.Delete)...)
+		productScoped.POST("/coupons/:id/grant", middlewares.auditAuth("product.coupon.grant", "coupon.grant", "coupon", servers.Coupon.Grant)...)
 		productScoped.GET("/user-coupons", authorize("product.coupon.read"), servers.Coupon.ListUserCoupons)
-		productScoped.POST("/user-coupons/:id/revoke", audit("product.coupon.update", "user-coupon.revoke", "user_coupon"), authorize("product.coupon.update"), servers.Coupon.RevokeUserCoupon)
+		productScoped.POST("/user-coupons/:id/revoke", middlewares.auditAuth("product.coupon.update", "user-coupon.revoke", "user_coupon", servers.Coupon.RevokeUserCoupon)...)
 		productScoped.GET("/coupon-usages", authorize("product.coupon.read"), servers.Coupon.ListUsages)
 	}
 	if servers.Membership != nil {
 		productScoped.GET("/product-users/:id/membership", authorize("product.membership.read"), servers.Membership.GetUserMembership)
 		productScoped.GET("/membership-grants", authorize("product.membership.read"), servers.Membership.ListGrants)
-		productScoped.POST("/membership-grants", audit("product.membership.grant", "membership-grant.create", "membership_grant"), authorize("product.membership.grant"), servers.Membership.GrantByAdmin)
-		productScoped.POST("/membership-grants/:id/revoke", audit("product.membership.revoke", "membership-grant.revoke", "membership_grant"), authorize("product.membership.revoke"), servers.Membership.RevokeGrant)
+		productScoped.POST("/membership-grants", middlewares.auditAuth("product.membership.grant", "membership-grant.create", "membership_grant", servers.Membership.GrantByAdmin)...)
+		productScoped.POST("/membership-grants/:id/revoke", middlewares.auditAuth("product.membership.revoke", "membership-grant.revoke", "membership_grant", servers.Membership.RevokeGrant)...)
 	}
 	if servers.Order != nil {
 		productScoped.GET("/orders", authorize("product.order.read"), servers.Order.ListOrders)
 		productScoped.GET("/orders/:id", authorize("product.order.read"), servers.Order.GetOrder)
 		productScoped.GET("/temp-orders", authorize("product.order.read"), servers.Order.ListTempOrders)
-		productScoped.POST("/temp-orders/:id/sync-pay", audit("product.order.refund", "temp-order.sync-pay", "order"), authorize("product.order.refund"), servers.Order.SyncTempOrderPay)
-		productScoped.POST("/orders/:id/refund", audit("product.order.refund", "order.refund", "order"), authorize("product.order.refund"), servers.Order.RefundOrder)
-		productScoped.POST("/orders/:id/retry-fulfill", audit("product.order.refund", "order.retry-fulfill", "order"), authorize("product.order.refund"), servers.Order.RetryFulfill)
+		productScoped.POST("/temp-orders/:id/sync-pay", middlewares.auditAuth("product.order.refund", "temp-order.sync-pay", "order", servers.Order.SyncTempOrderPay)...)
+		productScoped.POST("/orders/:id/refund", middlewares.auditAuth("product.order.refund", "order.refund", "order", servers.Order.RefundOrder)...)
+		productScoped.POST("/orders/:id/retry-fulfill", middlewares.auditAuth("product.order.refund", "order.retry-fulfill", "order", servers.Order.RetryFulfill)...)
 		productScoped.GET("/order-refunds", authorize("product.order.read"), servers.Order.ListRefunds)
 		productScoped.GET("/product-settings/payment-callback", authorize("product.order.callback"), servers.Order.GetPaymentCallbackSetting)
-		productScoped.PATCH("/product-settings/payment-callback", audit("product.order.callback", "payment-callback-setting.update", "product_setting"), authorize("product.order.callback"), servers.Order.UpdatePaymentCallbackSetting)
+		productScoped.PATCH("/product-settings/payment-callback", middlewares.auditAuth("product.order.callback", "payment-callback-setting.update", "product_setting", servers.Order.UpdatePaymentCallbackSetting)...)
 		productScoped.GET("/order-callbacks", authorize("product.order.callback"), servers.Order.ListCallbacks)
-		productScoped.POST("/order-callbacks/:id/retry", audit("product.order.callback", "order-callback.retry", "order_callback"), authorize("product.order.callback"), servers.Order.RetryCallback)
+		productScoped.POST("/order-callbacks/:id/retry", middlewares.auditAuth("product.order.callback", "order-callback.retry", "order_callback", servers.Order.RetryCallback)...)
 	}
 }

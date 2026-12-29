@@ -87,6 +87,26 @@ func (m *OptionalUserAuthMiddleware) SetInternalVerifier(verifier *internalauth.
 	return m
 }
 
+// InternalOnlyHandler 返回仅处理内部 sysKey 鉴权的轻量 Gin 中间件：完全忽略无头或客户端 Bearer 请求，仅校验显式 sysKey 令牌。
+func (m *OptionalUserAuthMiddleware) InternalOnlyHandler() gin.HandlerFunc {
+	return func(ctx *gin.Context) {
+		authHeader := ctx.GetHeader("Authorization")
+		if cached, ok := httpx.VerifiedPrincipal(ctx.Request.Context(), authHeader); ok {
+			if principal, valid := cached.(UserPrincipal); valid && principal.Internal {
+				ctx.Set(UserPrincipalContextKey, principal)
+				ctx.Next()
+				return
+			}
+		}
+		scheme, token, hasAuth := extractAuthToken(authHeader)
+		if !hasAuth || scheme != authSchemeSysKey {
+			ctx.Next()
+			return
+		}
+		m.handleInternalAuth(ctx, token)
+	}
+}
+
 // Handler 返回标准 Gin 中间件：未携带 Token 放行；聚合子请求复用外层已验主体；sysKey 走内部鉴权；Bearer 走在线态校验。
 func (m *OptionalUserAuthMiddleware) Handler() gin.HandlerFunc {
 	return func(ctx *gin.Context) {

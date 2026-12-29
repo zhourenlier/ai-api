@@ -81,55 +81,109 @@ func parseRoutes(path string) ([]route, error) {
 	if err != nil {
 		return nil, err
 	}
+	servicePrefix := resolveServicePrefix(path)
 	routes := []route{}
-	ast.Inspect(file, func(node ast.Node) bool {
-		call, ok := node.(*ast.CallExpr)
-		if !ok {
-			return true
+	for _, decl := range file.Decls {
+		fn, ok := decl.(*ast.FuncDecl)
+		if !ok || fn.Body == nil {
+			continue
 		}
-		selector, ok := call.Fun.(*ast.SelectorExpr)
-		if !ok || len(call.Args) == 0 {
-			return true
-		}
-		receiver, ok := selector.X.(*ast.Ident)
-		if !ok || !contains([]string{"GET", "POST", "PATCH", "DELETE"}, selector.Sel.Name) {
-			return true
-		}
-		literal, ok := call.Args[0].(*ast.BasicLit)
-		if !ok || literal.Kind != token.STRING {
-			return true
-		}
-		pathValue, _ := strconv.Unquote(literal.Value)
-		protected := receiver.Name == "authenticated" || receiver.Name == "productScoped"
-		if receiver.Name == "base" || protected {
-			pathValue = "/admin/v1" + pathValue
-		} else if receiver.Name == "apiV1" {
-			pathValue = "/api/v1" + pathValue
-		}
-		pathValue = strings.ReplaceAll(pathValue, ":id", "{id}")
-		permission := ""
-		for _, argument := range call.Args[1:] {
-			if ident, ok := argument.(*ast.Ident); ok && ident.Name == "requireAuth" {
-				protected = true
-				continue
-			}
-			middleware, ok := argument.(*ast.CallExpr)
+		fnName := fn.Name.Name
+		fnProtected := isProtectedRouteFunc(fnName)
+		ast.Inspect(fn.Body, func(node ast.Node) bool {
+			call, ok := node.(*ast.CallExpr)
 			if !ok {
-				continue
+				return true
 			}
-			name, ok := middleware.Fun.(*ast.Ident)
-			if !ok || name.Name != "authorize" || len(middleware.Args) != 1 {
-				continue
+			selector, ok := call.Fun.(*ast.SelectorExpr)
+			if !ok || len(call.Args) == 0 {
+				return true
 			}
-			value, ok := middleware.Args[0].(*ast.BasicLit)
-			if ok {
-				permission, _ = strconv.Unquote(value.Value)
+			receiver, ok := selector.X.(*ast.Ident)
+			if !ok || !contains([]string{"GET", "POST", "PATCH", "DELETE"}, selector.Sel.Name) {
+				return true
 			}
+			literal, ok := call.Args[0].(*ast.BasicLit)
+			if !ok || literal.Kind != token.STRING {
+				return true
+			}
+			pathValue, _ := strconv.Unquote(literal.Value)
+			if receiver.Name != "router" && servicePrefix != "" && !strings.HasPrefix(pathValue, servicePrefix) {
+				pathValue = servicePrefix + pathValue
+			}
+			pathValue = strings.ReplaceAll(pathValue, ":id", "{id}")
+			protected := fnProtected || receiver.Name == "authenticated" || receiver.Name == "productScoped"
+			permission := ""
+			hasInlineAuth := false
+			for _, argument := range call.Args[1:] {
+				if ident, ok := argument.(*ast.Ident); ok && ident.Name == "requireAuth" {
+					protected = true
+					hasInlineAuth = true
+					continue
+				}
+				if perm := extractPermissionFromExpr(argument); perm != "" {
+					permission = perm
+					hasInlineAuth = true
+				}
+			}
+			if !fnProtected && hasInlineAuth {
+				err = fmt.Errorf("%s: 禁止在非必登函数 %s 中混挂鉴权/权限中间件 (%s %s)，请移入必登路由注册函数", path, fnName, selector.Sel.Name, pathValue)
+				return false
+			}
+			routes = append(routes, route{Method: strings.ToLower(selector.Sel.Name), Path: pathValue, Permission: permission, Protected: protected})
+			return true
+		})
+		if err != nil {
+			return nil, err
 		}
-		routes = append(routes, route{Method: strings.ToLower(selector.Sel.Name), Path: pathValue, Permission: permission, Protected: protected})
-		return true
-	})
+	}
 	return routes, nil
+}
+
+func resolveServicePrefix(path string) string {
+	normalized := strings.ReplaceAll(path, "\\", "/")
+	switch {
+	case strings.Contains(normalized, "services/admin/"):
+		return "/admin/v1"
+	case strings.Contains(normalized, "services/api/"):
+		return "/api/v1"
+	default:
+		return ""
+	}
+}
+
+func isProtectedRouteFunc(name string) bool {
+	switch name {
+	case "registerRequiredAuthRoutes", "registerPlatformAuthRoutes", "registerProductScopedAuthRoutes":
+		return true
+	default:
+		return false
+	}
+}
+
+func extractPermissionFromExpr(expr ast.Expr) string {
+	call, ok := expr.(*ast.CallExpr)
+	if !ok || len(call.Args) == 0 {
+		return ""
+	}
+	switch fn := call.Fun.(type) {
+	case *ast.Ident:
+		if fn.Name != "authorize" && fn.Name != "auditAuth" {
+			return ""
+		}
+	case *ast.SelectorExpr:
+		if fn.Sel.Name != "authorize" && fn.Sel.Name != "Authorize" && fn.Sel.Name != "auditAuth" {
+			return ""
+		}
+	default:
+		return ""
+	}
+	value, ok := call.Args[0].(*ast.BasicLit)
+	if !ok || value.Kind != token.STRING {
+		return ""
+	}
+	perm, _ := strconv.Unquote(value.Value)
+	return perm
 }
 
 func compare(routes []route, contract document) []string {

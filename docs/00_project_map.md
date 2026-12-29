@@ -117,28 +117,29 @@ cmd → internal/server → api/router → api/v1 → internal/biz → internal/
 | `server/pkg/captcha/` | 基于开源 `go-captcha/v2/slide` + `go-captcha-assets` 封装的滑动拼图生成器与像素容差核验器 |
 | `server/pkg/oauthx/` | 统一第三方登录 SDK 适配引擎与 AES-256-GCM 密钥加解密（微信 PC 扫码/公众号 H5/微信小程序、QQ 含 `100048` 降级、抖音官方 SDK、快手） |
 | `server/pkg/webhook/` | 带 5 秒超时、HMAC-SHA256 签名与防假 200 响应验真的外部异步 HTTP 回调发信器 |
-| `server/pkg/httpmw/` | 跨 HTTP 服务（`admin`、`api`、`common`）共享的中间件库（`ResolveProduct`、`CheckProductMaintenance`、`OptionalUserAuth`、`CryptoTransport`、`ResolveDevice`、`Health`、`batch/`） |
+| `server/pkg/httpmw/` | 跨 HTTP 服务（`admin`、`api`、`common`）共享的中间件库（`ResolveProduct`、`CheckProductMaintenance`、`OptionalUserAuth` 含零 IO `InternalOnlyHandler`、`RequireUserAuth`、`CryptoTransport`、`ResolveDevice`、`Health`、`batch/`） |
 | `server/pkg/paygateway/` & `alipay/` & `wechat/` | 统一多渠道支付/退款策略接口（下单/验签/查单/关单/退款/退款查单）、AES-256-GCM 凭证加解密、免登 `PayToken` 与 OAuth `state` 编解码、支付宝双签名 4 端驱动与微信 APIv3 公钥/证书双模式 5 端驱动 |
 
-### 3.5 服务公共中间件（`server/services/common/`）
+### 3.5 跨服务 HTTP 公共中间件明细（`server/pkg/httpmw/`）
 
 | 文件 | 核心职责 |
 | --- | --- |
-| `product_context.go` | `ResolveProduct`：校验 `X-Product-Key` → 整数 `productId`（本地有界缓存 + Redis） |
+| `product_context.go` | `ResolveProduct`：校验 `X-Product-Key` → 整数 `productId`（优先 Redis 共享缓存，降级本地有界缓存） |
 | `maintenance.go` | `CheckProductMaintenance`：单产品维护开启时返回 `503 SERVICE_MAINTENANCE` 且不连产品库 |
-| `user_auth.go` & `internal_auth.go` | `OptionalUserAuth`（Bearer 在线态校验 + `sysKey` 内部令牌校验与禁止路由拦截）与 `RequireUserAuth`（强制登录） |
-| `crypto_middleware.go` | `CryptoTransport`：按全局配置透明解密客户端请求并加密响应 `data`（置于鉴权之后防伪造 `sysKey` 绕过） |
+| `user_auth.go` & `internal_auth.go` | `InternalOnlyHandler`（公开路由零 IO 忽略 Bearer、仅验 `sysKey` 黑名单与免加密）、`OptionalUserAuth`（Bearer 在线态 + `sysKey` 校验）与 `RequireUserAuth`（强制登录） |
+| `crypto_middleware.go` | `CryptoTransport`：按全局配置透明解密客户端请求并加密响应 `data`（必登组置于 `RequireUserAuth` 之后防未授权大包体解密消耗） |
 | `device_context.go` | `ResolveDevice`：强制校验 `X-Device-Code`（有效 Token 覆盖之）并无阻塞解析 `X-Device-Os` |
 | `middleware.go` & `health.go` | RequestID、访问日志、CORS、Recover 与健康检查 |
 | `batch/` | 管理端与用户端通用的 `/batch/query` 并发子请求执行器（防递归、锁 `X-Product-Key`、复用已验权 Principal） |
 
-### 3.6 三个常驻业务服务（`server/services/`）
+### 3.6 四个常驻业务服务（`server/services/`）
 
 | 服务 | 核心入口与目录 | 核心职责 |
 | --- | --- | --- |
-| **Admin** | `services/admin/cmd/server/{main.go,wire.go}`<br>`services/admin/api/{router.go,v1/*.go}`<br>`services/admin/internal/{biz,repository,server}/`<br>`services/admin/model/*.go` | 后台鉴权与 RBAC、管理员/组、操作与登录日志、产品管理与重触发建库、维护通知、产品用户管理、推广渠道 CRUD、日汇总与游标分页明细查询 |
-| **API** | `services/api/cmd/server/{main.go,wire.go}`<br>`services/api/api/{router.go,v1/*.go}`<br>`services/api/internal/{biz,repository,server}/`<br>`services/api/model/{error,product,user,session,event,sms,captcha}.go` | 用户端注册（`POST /api/v1/users`）、账号密码与手机号验证码登录（`/users/login`、`/users/login/phone`）、滑动拼图人机验证（`/captcha/slide`、`/captcha/slide/verify`）、统一幂等短信发送（`/sms/send`）、双 Token 刷新与退出、个人资料/改密/注销（`/users/me`）、渠道事件上报（`POST /api/v1/events/report`） |
-| **Worker** | `services/worker/cmd/worker/{main.go,wire.go}`<br>`services/worker/consumer/`（通用引擎）<br>`services/worker/consumer/handlers/`（单事件单文件）<br>`services/worker/relay/relay.go`（Outbox 补发）<br>`services/worker/purge/`（串行清理调度器）<br>`services/worker/internal/worker/`（装配与 5 个单领域适配器） | 消费 `product.provision_requested`、`product.user.registered`、`product.source.event_reported`（DB 行锁 PV/UV）、`sms.message.send_requested`（独立 `sms` 队列）；Relay 扫描补发 Outbox；PurgeScheduler 串行清理 Outbox/3 个月统计明细与汇总/审计日志（支持 `-run-once=housekeeping[:task]`） |
+| **Admin** | `services/admin/cmd/server/{main.go,wire.go}`<br>`services/admin/api/{router.go,v1/*.go}`<br>`services/admin/internal/{biz,repository,server}/`<br>`services/admin/model/*.go` | 路由按 `Public / PlatformAuth / ProductScopedAuth` 三层组织（写操作统一经 `auditAuth` 绑定唯一权限码）；承载后台 RBAC、管理员/组、审计日志、产品与维护通知、全局 OAuth/支付账号池、产品用户/设置、渠道统计及套餐/优惠券/会员/订单管理 |
+| **API** | `services/api/cmd/server/{main.go,wire.go}`<br>`services/api/api/{router.go,v1/*.go}`<br>`services/api/internal/{biz,repository,server}/`<br>`services/api/model/*.go` | 路由按 `SystemPublic / Public / OptionalAuth / RequiredAuth` 四层授权边界组织；承载用户注册/多方式登录/双 Token、滑块与短信/邮件队列验证码、个人资料与第三方绑定、套餐/领券/会员查询、统一收银台全渠道支付与渠道事件上报 |
+| **Common** | `services/common/cmd/server/{main.go,wire.go}`<br>`services/common/api/{router.go,v1/*.go}`<br>`services/common/internal/{biz,repository,server}/`<br>`services/common/templates/` | 路由按 `Health / PublicPage / Webhook` 三类无会话外部信任边界组织；承载跨产品轻量公共支付页（`GET /pay/:product_key/:order_no`）、OAuth 静默回跳桥（`GET /oauth/:provider/callback`）与第三方支付/退款异步签名回调网关 |
+| **Worker** | `services/worker/cmd/worker/{main.go,wire.go}`<br>`services/worker/consumer/`（通用引擎）<br>`services/worker/consumer/handlers/`（单事件单文件）<br>`services/worker/relay/relay.go`（Outbox 补发）<br>`services/worker/purge/`（串行清理调度器）<br>`services/worker/internal/worker/`（装配与单领域适配器） | 消费建库、用户注册、渠道事件 PV/UV、独立短信/邮件发送及订单支付/退款/外部回调队列；Relay 指数退避补发主库 Outbox；PurgeScheduler 串行定时清理与分区维护；`orderReconciler` 定时对账自愈 |
 
 ### 3.7 契约、测试与门禁（`server/third_party/` & `server/tests/`）
 

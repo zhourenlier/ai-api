@@ -18,10 +18,16 @@ HTTP 服务依赖只能由 `cmd → internal/server → api/router → api/v1 �
 3. `ResolveProduct`：仅读取请求头 `X-Product-Key`，校验产品存在且 `status == ready`，并将含整数 `ID` 的 `ProductContext` 写入上下文（服务内部、消息体、Outbox、连接池缓存一律使用整数 `productId`）。
 4. `CheckProductMaintenance`：仅挂载在 `services/api` 业务路由组且紧跟 `ResolveProduct` 之后（连接产品子库之前），按 `product_id` 优先查询 Redis 共享缓存（维护中 30 秒、非维护空值 5 秒，写后主动失效；未配 Redis 时回退本地 3 秒内存缓存）；若该产品开启了维护通知则直接返回 `503 SERVICE_MAINTENANCE`。
 
-挂载顺序：
-- Admin 平台接口（含产品管理、维护通知管理）：`Authenticate → Authorize`（直接操作主库，不受维护模式拦截）。
-- Admin 产品域接口（如产品用户）：`Authenticate → ResolveProduct → Authorize`。
-- API 用户端接口：`/health`、`/api/v1/health` 免拦截免传 Header；其余 `/api/v1/*` 统一挂载 `ResolveProduct → CheckProductMaintenance`。
+挂载顺序与路由分组规范：
+- Admin 公开路由（`registerPublicRoutes`）：`/health`、`/admin/v1/health`、`POST /admin/v1/auth/login`。
+- Admin 平台主库必登路由（`registerPlatformAuthRoutes`）：`Authenticate → [Audit] → [Authorize]`（直接操作主库，不受维护模式拦截，写操作经 `auditAuth` 统一声明唯一权限码）。
+- Admin 产品子库必登路由（`registerProductScopedAuthRoutes`）：`Authenticate → ResolveProduct → [Audit] → Authorize`。
+- API 用户端路由：
+  - 系统免产品公开（`registerSystemPublicRoutes`）：`/health`、`/api/v1/health`、`/api/v1/crypto/public-key`（免传 `X-Product-Key`）。
+  - 产品无需授权（`registerPublicRoutes`）：`ResolveProduct → CheckProductMaintenance → InternalOnlyAuth → ResolveDevice → CryptoTransport`（完全忽略客户端残留 `Bearer` Token，仅校验显式 `sysKey` 黑名单与免加密标记）。
+  - 产品可选授权（`registerOptionalAuthRoutes`）：`ResolveProduct → CheckProductMaintenance → OptionalUserAuth → ResolveDevice → CryptoTransport`。
+  - 产品必须授权（`registerRequiredAuthRoutes`）：`ResolveProduct → CheckProductMaintenance → OptionalUserAuth → RequireUserAuth → ResolveDevice → CryptoTransport`（组级统一拦截未授权请求，先于传输层大包体解密）。
+- Common 公共网关路由：按无状态外部信任边界拆分为 `registerHealthRoutes`（探活）、`registerPublicPageRoutes`（URL 票据收银台与 HMAC `state` OAuth 回跳桥）、`registerWebhookRoutes`（第三方支付/退款签名回调）。
 
 ## 运行进程
 
