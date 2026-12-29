@@ -41,6 +41,9 @@ func (TempOrder) Fields() []ent.Field {
 			dialect.Postgres: "smallint",
 		}),
 		field.String("last_trade_type").Default("").MaxLen(24),
+		field.Int("pay_seq").Default(0).SchemaType(map[string]string{
+			dialect.Postgres: "smallint",
+		}),
 		field.String("notify_url").Default("").MaxLen(500),
 		field.JSON("params", map[string]any{}).Optional().SchemaType(map[string]string{
 			dialect.Postgres: "jsonb",

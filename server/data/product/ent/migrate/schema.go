@@ -147,7 +147,10 @@ var (
 		{Name: "coupon_id", Type: field.TypeInt, Default: 0},
 		{Name: "pay_channel", Type: field.TypeInt, SchemaType: map[string]string{"postgres": "smallint"}},
 		{Name: "pay_account_id", Type: field.TypeInt, Default: 0},
+		{Name: "pay_mch_id", Type: field.TypeString, Size: 64, Default: ""},
 		{Name: "channel_trade_no", Type: field.TypeString, Size: 128, Default: ""},
+		{Name: "channel_out_trade_no", Type: field.TypeString, Size: 64, Default: ""},
+		{Name: "duplicate_of_order_no", Type: field.TypeString, Size: 40, Default: ""},
 		{Name: "pay_status", Type: field.TypeInt, Default: 1, SchemaType: map[string]string{"postgres": "smallint"}},
 		{Name: "fulfill_status", Type: field.TypeInt, Default: 1, SchemaType: map[string]string{"postgres": "smallint"}},
 		{Name: "notify_url", Type: field.TypeString, Size: 500, Default: ""},
@@ -168,17 +171,17 @@ var (
 			{
 				Name:    "order_user_id_paid_at",
 				Unique:  false,
-				Columns: []*schema.Column{OrdersColumns[4], OrdersColumns[26]},
+				Columns: []*schema.Column{OrdersColumns[4], OrdersColumns[29]},
 			},
 			{
 				Name:    "order_plan_id_paid_at",
 				Unique:  false,
-				Columns: []*schema.Column{OrdersColumns[5], OrdersColumns[26]},
+				Columns: []*schema.Column{OrdersColumns[5], OrdersColumns[29]},
 			},
 			{
 				Name:    "order_pay_status_fulfill_status_paid_at",
 				Unique:  false,
-				Columns: []*schema.Column{OrdersColumns[21], OrdersColumns[22], OrdersColumns[26]},
+				Columns: []*schema.Column{OrdersColumns[24], OrdersColumns[25], OrdersColumns[29]},
 			},
 		},
 	}
@@ -473,6 +476,7 @@ var (
 		{Name: "pay_account_id", Type: field.TypeInt, Default: 0},
 		{Name: "last_pay_channel", Type: field.TypeInt, Default: 0, SchemaType: map[string]string{"postgres": "smallint"}},
 		{Name: "last_trade_type", Type: field.TypeString, Size: 24, Default: ""},
+		{Name: "pay_seq", Type: field.TypeInt, Default: 0, SchemaType: map[string]string{"postgres": "smallint"}},
 		{Name: "notify_url", Type: field.TypeString, Size: 500, Default: ""},
 		{Name: "params", Type: field.TypeJSON, Nullable: true, SchemaType: map[string]string{"postgres": "jsonb"}},
 		{Name: "source_id", Type: field.TypeInt, Default: 0},
@@ -493,12 +497,12 @@ var (
 			{
 				Name:    "temporder_user_id_created_at",
 				Unique:  false,
-				Columns: []*schema.Column{TempOrdersColumns[4], TempOrdersColumns[28]},
+				Columns: []*schema.Column{TempOrdersColumns[4], TempOrdersColumns[29]},
 			},
 			{
 				Name:    "temporder_expire_at",
 				Unique:  false,
-				Columns: []*schema.Column{TempOrdersColumns[27]},
+				Columns: []*schema.Column{TempOrdersColumns[28]},
 			},
 		},
 	}

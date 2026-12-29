@@ -2,6 +2,7 @@ package worker
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"time"
 
@@ -17,6 +18,7 @@ const (
 	orderFulfillGraceWindow    = 2 * time.Minute
 	orderCallbackPendingGrace  = 1 * time.Minute
 	orderRefundPollGrace       = 1 * time.Minute
+	orderRefundPollMaxAge      = 7 * 24 * time.Hour
 	orderReconcileBatchPerProd = 50
 )
 
@@ -172,7 +174,7 @@ func (r *orderReconciler) reconcileDueCallbacks(
 	}
 }
 
-// reconcileProcessingRefunds 轮询三方渠道处理中（status=1）的退款单，经统一 Gateway.QueryRefund 确认成功后自动完结并投递退款事件。
+// reconcileProcessingRefunds 轮询 7 天窗口内三方渠道处理中（status=1）的退款单：确认成功则幂等完结并投递事件，确认失败则原子回滚允许重退。
 func (r *orderReconciler) reconcileProcessingRefunds(
 	ctx context.Context,
 	productID int,
@@ -183,7 +185,7 @@ func (r *orderReconciler) reconcileProcessingRefunds(
 	if r.gateways == nil || r.paymentAccounts == nil || r.cipher == nil {
 		return
 	}
-	rows, err := db.OrderRefunds().ListProcessingBefore(ctx, now.Add(-orderRefundPollGrace), orderReconcileBatchPerProd)
+	rows, err := db.OrderRefunds().ListProcessingBetween(ctx, now.Add(-orderRefundPollMaxAge), now.Add(-orderRefundPollGrace), orderReconcileBatchPerProd)
 	if err != nil || len(rows) == 0 {
 		return
 	}
@@ -218,14 +220,33 @@ func (r *orderReconciler) reconcileProcessingRefunds(
 			OrderNo:     rf.OrderNo,
 			Credentials: creds,
 		})
+		if errors.Is(qErr, paygateway.ErrRefundFailed) || ev.Failed {
+			if rbErr := db.WithTx(ctx, func(tx *productdata.ProductData) error {
+				if _, err := tx.Orders().RollbackRefundingToPaid(ctx, rf.OrderID, now); err != nil {
+					return err
+				}
+				_, err := tx.OrderRefunds().MarkFailed(ctx, rf.RefundNo, ev.FailReason, now)
+				return err
+			}); rbErr != nil {
+				r.logger.Warn("order reconciler rollback failed refund error",
+					"product_id", productID, "order_no", rf.OrderNo, "refund_no", rf.RefundNo, "error", rbErr)
+			}
+			continue
+		}
 		if qErr != nil {
 			continue
 		}
-		_ = db.WithTx(ctx, func(tx *productdata.ProductData) error {
-			_, _ = tx.Orders().MarkRefunded(ctx, rf.OrderID, rf.RefundCents, now)
-			_ = tx.OrderRefunds().UpdateChannelResult(ctx, rf.RefundNo, ev.ChannelRefundNo, ev.RawPayload, now)
-			return nil
-		})
+		var affected int
+		if txErr := db.WithTx(ctx, func(tx *productdata.ProductData) error {
+			var markErr error
+			affected, markErr = tx.Orders().MarkRefunded(ctx, rf.OrderID, rf.RefundCents, now)
+			if markErr != nil {
+				return markErr
+			}
+			return tx.OrderRefunds().UpdateChannelResult(ctx, rf.RefundNo, ev.ChannelRefundNo, ev.RawPayload, now)
+		}); txErr != nil || affected == 0 {
+			continue
+		}
 		evt, evtErr := messaging.NewProductEvent(messaging.EventProductOrderRefunded, productID, "reconciler", messaging.ProductOrderRefundedPayload{
 			RefundNo:        rf.RefundNo,
 			OrderID:         rf.OrderID,

@@ -30,6 +30,7 @@ type WebhookRepository interface {
 	GetProductRoute(ctx context.Context, productID int) (commonmodel.ProductRoute, error)
 	SettleTempOrder(ctx context.Context, productID int, input commonmodel.SettleInput) (commonmodel.SettleResult, error)
 	ConfirmAsyncRefund(ctx context.Context, productID int, input commonmodel.RefundConfirmInput) (commonmodel.RefundConfirmResult, error)
+	AbortAsyncRefund(ctx context.Context, productID int, input commonmodel.RefundAbortInput) (string, error)
 }
 
 type webhookRepository struct {
@@ -136,13 +137,15 @@ func (r *webhookRepository) SettleTempOrder(ctx context.Context, productID int, 
 		return commonmodel.SettleResult{}, err
 	}
 	res, err := db.SettleTempOrder(ctx, orderdata.SettleTempOrderInput{
-		OrderNo:        input.OrderNo,
-		PayChannel:     input.PayChannel,
-		PayAccountID:   input.PayAccountID,
-		ChannelTradeNo: input.ChannelTradeNo,
-		PaidCents:      input.PaidCents,
-		PaidAt:         input.PaidAt,
-		PayNotifyRaw:   input.PayNotifyRaw,
+		OrderNo:           input.OrderNo,
+		PayChannel:        input.PayChannel,
+		PayAccountID:      input.PayAccountID,
+		PayMchID:          input.PayMchID,
+		ChannelTradeNo:    input.ChannelTradeNo,
+		ChannelOutTradeNo: input.ChannelOutTradeNo,
+		PaidCents:         input.PaidCents,
+		PaidAt:            input.PaidAt,
+		PayNotifyRaw:      input.PayNotifyRaw,
 	})
 	if err != nil {
 		if errors.Is(err, orderdata.ErrTempOrderNotFound) {
@@ -158,9 +161,8 @@ func (r *webhookRepository) SettleTempOrder(ctx context.Context, productID int, 
 		PlanType:              res.Order.PlanType,
 		PaidCents:             res.Order.PaidCents,
 		AlreadyPaid:           res.AlreadyPaid,
-		DuplicateCrossChannel: res.DuplicateCrossChannel,
-		ExistingPayChannel:    res.ExistingPayChannel,
-		ExistingTradeNo:       res.ExistingTradeNo,
+		DuplicateOrderCreated: res.DuplicateOrderCreated,
+		SourceOrderNo:         res.SourceOrderNo,
 	}
 	if extra, extraErr := db.OrderExtras().GetByOrderID(ctx, res.Order.ID); extraErr == nil && extra != nil {
 		out.SourceID = extra.SourceID
@@ -183,13 +185,22 @@ func (r *webhookRepository) ConfirmAsyncRefund(ctx context.Context, productID in
 		refund, err = db.OrderRefunds().GetByOrderNo(ctx, strings.TrimSpace(input.OrderNo))
 	}
 	if err != nil {
+		if productent.IsNotFound(err) {
+			return commonmodel.RefundConfirmResult{}, commonmodel.ErrOrderRefundNotFound
+		}
 		return commonmodel.RefundConfirmResult{}, err
 	}
-	_ = db.WithTx(ctx, func(tx *productdata.ProductData) error {
-		_, _ = tx.Orders().MarkRefunded(ctx, refund.OrderID, refund.RefundCents, input.Now)
-		_ = tx.OrderRefunds().UpdateChannelResult(ctx, refund.RefundNo, input.ChannelRefundNo, input.RawPayload, input.Now)
-		return nil
-	})
+	var affected int
+	if err = db.WithTx(ctx, func(tx *productdata.ProductData) error {
+		var markErr error
+		affected, markErr = tx.Orders().MarkRefunded(ctx, refund.OrderID, refund.RefundCents, input.Now)
+		if markErr != nil {
+			return markErr
+		}
+		return tx.OrderRefunds().UpdateChannelResult(ctx, refund.RefundNo, input.ChannelRefundNo, input.RawPayload, input.Now)
+	}); err != nil {
+		return commonmodel.RefundConfirmResult{}, err
+	}
 	return commonmodel.RefundConfirmResult{
 		RefundNo:        refund.RefundNo,
 		OrderID:         refund.OrderID,
@@ -199,8 +210,42 @@ func (r *webhookRepository) ConfirmAsyncRefund(ctx context.Context, productID in
 		RefundCents:     refund.RefundCents,
 		OperatorAdminID: refund.OperatorAdminID,
 		Reason:          refund.Reason,
-		AlreadyFinished: refund.Status == sharedmodel.OrderRefundStatusSucceeded,
+		AlreadyFinished: refund.Status == sharedmodel.OrderRefundStatusSucceeded || affected == 0,
 	}, nil
+}
+
+// AbortAsyncRefund 当三方退款异步通知确认永久失败或关闭时，原子回滚订单为已支付（1）并标记退款单失败（3）允许重试，返回实际回滚的订单号。
+func (r *webhookRepository) AbortAsyncRefund(ctx context.Context, productID int, input commonmodel.RefundAbortInput) (string, error) {
+	db, err := r.manager.Get(ctx, productID)
+	if err != nil {
+		return "", err
+	}
+	var refund *productent.OrderRefund
+	if strings.TrimSpace(input.RefundNo) != "" {
+		refund, err = db.OrderRefunds().GetByRefundNo(ctx, strings.TrimSpace(input.RefundNo))
+	} else {
+		refund, err = db.OrderRefunds().GetByOrderNo(ctx, strings.TrimSpace(input.OrderNo))
+	}
+	if err != nil {
+		if productent.IsNotFound(err) {
+			return "", commonmodel.ErrOrderRefundNotFound
+		}
+		return "", err
+	}
+	if refund.Status != sharedmodel.OrderRefundStatusProcessing {
+		return refund.OrderNo, nil
+	}
+	err = db.WithTx(ctx, func(tx *productdata.ProductData) error {
+		if _, err := tx.Orders().RollbackRefundingToPaid(ctx, refund.OrderID, input.Now); err != nil {
+			return err
+		}
+		_, err := tx.OrderRefunds().MarkFailed(ctx, refund.RefundNo, input.FailReason, input.Now)
+		return err
+	})
+	if err != nil {
+		return "", err
+	}
+	return refund.OrderNo, nil
 }
 
 // toAccountRecord 将主库 Ent 支付账号实体映射为 common 服务纯领域记录。

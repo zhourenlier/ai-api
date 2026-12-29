@@ -125,13 +125,14 @@ func (p *TempOrderProvider) GetByOrderNoForUpdate(ctx context.Context, orderNo s
 		Only(ctx)
 }
 
-// UpdatePayAttempt 记录临时订单最近一次拉起第三方支付时命中的收单账号 ID、渠道与端形态（支撑跨渠道关旧单与验签溯源）。
-func (p *TempOrderProvider) UpdatePayAttempt(ctx context.Context, orderNo string, payAccountID, payChannel int, tradeType string) error {
+// UpdatePayAttempt 持久化记录临时订单最近一次拉起第三方支付的收单账号、渠道、端形态与重拉序号（pay_seq）。
+func (p *TempOrderProvider) UpdatePayAttempt(ctx context.Context, orderNo string, payAccountID, payChannel int, tradeType string, paySeq int) error {
 	_, err := p.client.TempOrder.Update().
 		Where(temporder.OrderNoEQ(strings.TrimSpace(orderNo))).
 		SetPayAccountID(payAccountID).
 		SetLastPayChannel(payChannel).
 		SetLastTradeType(strings.TrimSpace(tradeType)).
+		SetPaySeq(paySeq).
 		SetUpdatedAt(time.Now().UTC()).
 		Save(ctx)
 	return err

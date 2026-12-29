@@ -9,6 +9,9 @@ const {
   loading,
   error,
   filterOrderNo,
+  filterChannelOutTradeNo,
+  filterPayMchId,
+  filterOnlyDuplicate,
   orders,
   ordersTotal,
   ordersPage,
@@ -27,6 +30,7 @@ const {
   savingCallbackSetting,
   loadCurrentTab,
   openOrderDetail,
+  jumpToOrderNo,
   handleRefund,
   handleRetryFulfill,
   handleSyncTempOrderPay,
@@ -57,10 +61,33 @@ const CALLBACK_STATUS_LABELS: Record<number, string> = {
         <el-input
           v-model="filterOrderNo"
           clearable
-          placeholder="按订单号精准筛选"
-          style="width: 240px"
+          placeholder="按主订单号筛选"
+          style="width: 210px"
           @keyup.enter="loadCurrentTab"
         />
+        <el-input
+          v-if="activeTab === 'orders'"
+          v-model="filterChannelOutTradeNo"
+          clearable
+          placeholder="按实付商户订单号 (含 W1)"
+          style="width: 210px"
+          @keyup.enter="loadCurrentTab"
+        />
+        <el-input
+          v-if="activeTab === 'orders'"
+          v-model="filterPayMchId"
+          clearable
+          placeholder="按收款商户号"
+          style="width: 160px"
+          @keyup.enter="loadCurrentTab"
+        />
+        <el-checkbox
+          v-if="activeTab === 'orders'"
+          v-model="filterOnlyDuplicate"
+          @change="loadCurrentTab"
+        >
+          仅重复付款
+        </el-checkbox>
         <el-button type="primary" @click="loadCurrentTab">查询</el-button>
       </div>
     </div>
@@ -77,7 +104,12 @@ const CALLBACK_STATUS_LABELS: Record<number, string> = {
     <el-tabs v-model="activeTab">
       <el-tab-pane label="正式订单" name="orders">
         <el-table v-loading="loading" :data="orders" border>
-          <el-table-column prop="orderNo" label="订单号" min-width="190" />
+          <el-table-column label="订单号" min-width="210">
+            <template #default="{ row }">
+              <div>{{ row.orderNo }}</div>
+              <el-tag v-if="row.duplicateOfOrderNo" size="small" type="danger">重复付款</el-tag>
+            </template>
+          </el-table-column>
           <el-table-column prop="userId" label="用户 ID" width="85" />
           <el-table-column label="套餐" min-width="170">
             <template #default="{ row }">
@@ -321,6 +353,35 @@ const CALLBACK_STATUS_LABELS: Record<number, string> = {
       <template v-if="detailOrder">
         <el-descriptions :column="1" border size="small">
           <el-descriptions-item label="订单号">{{ detailOrder.orderNo }}</el-descriptions-item>
+          <el-descriptions-item v-if="detailOrder.duplicateOfOrderNo" label="重复付款来源单">
+            <el-button
+              link
+              type="primary"
+              @click="jumpToOrderNo(detailOrder.duplicateOfOrderNo)"
+            >
+              {{ detailOrder.duplicateOfOrderNo }}
+            </el-button>
+          </el-descriptions-item>
+          <el-descriptions-item
+            v-if="detailOrder.derivedOrderNos && detailOrder.derivedOrderNos.length > 0"
+            label="衍生重复付款单"
+          >
+            <el-button
+              v-for="no in detailOrder.derivedOrderNos"
+              :key="no"
+              link
+              type="danger"
+              @click="jumpToOrderNo(no)"
+            >
+              {{ no }}
+            </el-button>
+          </el-descriptions-item>
+          <el-descriptions-item label="收款商户号 / 实付商户单号">
+            {{ detailOrder.payMchId || '-' }} / {{ detailOrder.channelOutTradeNo || '-' }}
+          </el-descriptions-item>
+          <el-descriptions-item label="渠道交易流水号">
+            {{ detailOrder.channelTradeNo || '-' }}
+          </el-descriptions-item>
           <el-descriptions-item label="外部单号 / 子系统">
             {{ detailOrder.bizOrderNo || '-' }} / {{ detailOrder.sourceClient || '-' }}
           </el-descriptions-item>

@@ -16,6 +16,7 @@ import (
 	"project.com/pkg/observability"
 	"project.com/pkg/paygateway"
 	"project.com/pkg/paygateway/alipay"
+	"project.com/pkg/paygateway/wechat"
 	"project.com/pkg/redisx"
 	v1 "project.com/services/common/api/v1"
 	"project.com/services/common/internal/biz"
@@ -35,6 +36,7 @@ func wireApp() (*app.HTTPApplication, func(), error) {
 		redisx.ProviderSet,
 		providePayGatewayRegistry,
 		providePaySecretCipher,
+		providePayTokenCodec,
 		provideProductDBManager,
 		httpmw.ProviderSet,
 		repository.ProviderSet,
@@ -79,9 +81,13 @@ func provideProductDBManager(
 	}
 }
 
-// providePayGatewayRegistry 注册公共网关服务支持的支付回调验签通道（含支付宝驱动）。
-func providePayGatewayRegistry() *paygateway.Registry {
-	return paygateway.NewRegistry(paygateway.NewCouponFreeGateway(), alipay.NewGateway())
+// providePayGatewayRegistry 注册公共网关服务支持的支付回调验签通道（含支付宝与微信 APIv3 驱动，非生产环境支持联调桩地址）。
+func providePayGatewayRegistry(config *conf.Configs) *paygateway.Registry {
+	wxBase := ""
+	if config != nil {
+		wxBase = config.Payment.EffectiveWechatAPIBase(config.Server.Env)
+	}
+	return paygateway.NewRegistry(paygateway.NewCouponFreeGateway(), alipay.NewGateway(), wechat.NewGatewayWithBaseURL(wxBase))
 }
 
 // providePaySecretCipher 基于全局 OAuth/JWT 主密钥构造支付账号凭证 AES-256-GCM 加解密器。
@@ -91,4 +97,13 @@ func providePaySecretCipher(config *conf.Configs) *paygateway.SecretCipher {
 		secret = config.JwtAuth.Key
 	}
 	return paygateway.NewSecretCipher(secret)
+}
+
+// providePayTokenCodec 基于全局 OAuth/JWT 主密钥构造公共收银台免登令牌与 OAuth state 签名校验器。
+func providePayTokenCodec(config *conf.Configs) *paygateway.PayTokenCodec {
+	secret := config.OAuth.SecretKey
+	if secret == "" {
+		secret = config.JwtAuth.Key
+	}
+	return paygateway.NewPayTokenCodec(secret)
 }

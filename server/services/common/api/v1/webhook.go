@@ -3,6 +3,7 @@ package v1
 import (
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/gin-gonic/gin"
@@ -44,9 +45,16 @@ func (h *WebhookHandler) dispatchNotify(ctx *gin.Context, isRefund bool) {
 			headers[k] = values[0]
 		}
 	}
+	productID := 0
+	if rawPID := strings.TrimSpace(ctx.Param("product_id")); rawPID != "" {
+		if parsed, parseErr := strconv.Atoi(rawPID); parseErr == nil && parsed > 0 {
+			productID = parsed
+		}
+	}
 	res, _ := h.service.HandlePaymentNotify(ctx.Request.Context(), commonmodel.WebhookNotifyRequest{
 		Provider:    strings.TrimSpace(ctx.Param("provider")),
 		AccountCode: strings.TrimSpace(ctx.Param("account_code")),
+		ProductID:   productID,
 		IsRefund:    isRefund,
 		Headers:     headers,
 		Body:        body,

@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 
@@ -24,9 +25,31 @@ var (
 	ErrOrderNotPaid = errors.New("order not paid yet")
 	// ErrRefundNotFinished 表示主动向三方网关查询退款后尚未最终完成。
 	ErrRefundNotFinished = errors.New("refund not finished yet")
+	// ErrRefundFailed 表示三方网关已确认该笔退款永久失败或关闭（如微信 CLOSED / ABNORMAL），可回滚后重退。
+	ErrRefundFailed = errors.New("refund failed permanently at gateway")
 )
 
-// AccountCredentials 描述解密后的单个第三方收单账号运行时凭证（兼容支付宝双签名模式与微信 V3）。
+// AlipayCredentials 封装支付宝渠道解密后的公钥或证书链凭证。
+type AlipayCredentials struct {
+	PublicKey  string
+	AppCert    string
+	PublicCert string
+	RootCert   string
+}
+
+// WechatCredentials 封装微信支付 APIv3 解密后的密钥、证书、多端 AppID 与可选 OAuth Secret。
+type WechatCredentials struct {
+	APIV3Key      string
+	SerialNo      string
+	PublicKeyID   string
+	PublicKey     string
+	PlatformCert  string
+	MPSecret      string
+	MiniAppSecret string
+	AppIDs        sharedmodel.PaymentAccountWechatAppIDs
+}
+
+// AccountCredentials 描述解密后的单个第三方收单账号运行时凭证（公共元数据 + 按渠道隔离的子凭证结构）。
 type AccountCredentials struct {
 	AccountID         int
 	Code              string
@@ -36,14 +59,16 @@ type AccountCredentials struct {
 	SignMode          int
 	IsSandbox         bool
 	PrivateKey        string
-	AlipayPublicKey   string
-	AppCert           string
-	AlipayPublicCert  string
-	AlipayRootCert    string
-	WechatAPIV3Key    string
-	WechatSerialNo    string
 	NotifyURLOverride string
 	UpdatedAt         time.Time
+	Alipay            *AlipayCredentials
+	Wechat            *WechatCredentials
+}
+
+// CallbackContext 描述下单透传给第三方支付网关并在异步回调中原样回传的产品与账号定位上下文。
+type CallbackContext struct {
+	ProductID int
+	AccountID int
 }
 
 // PayRequest 描述向指定支付通道发起下单/收款所需的统一业务入参。
@@ -59,6 +84,7 @@ type PayRequest struct {
 	ExpireAt       time.Time
 	PassbackParams string
 	OAuthCode      string
+	OpenID         string
 	ClientIP       string
 	PaymentConfig  sharedmodel.PlanPaymentConfig
 	Credentials    *AccountCredentials
@@ -93,6 +119,8 @@ type VerifiedPayEvent struct {
 	Channel        int
 	AccountID      int
 	OrderNo        string
+	OutTradeNo     string
+	MchID          string
 	ChannelTradeNo string
 	PaidCents      int64
 	PaidAt         time.Time
@@ -142,7 +170,7 @@ type QueryRefundRequest struct {
 	Credentials *AccountCredentials
 }
 
-// VerifiedRefundEvent 描述通过三方通道验签或主动查单确认的标准退款成功事实。
+// VerifiedRefundEvent 描述通过三方通道验签或主动查单确认的标准退款结果事实（含终态失败回滚标识）。
 type VerifiedRefundEvent struct {
 	Channel         int
 	AccountID       int
@@ -151,13 +179,19 @@ type VerifiedRefundEvent struct {
 	ChannelRefundNo string
 	RefundCents     int64
 	RefundedAt      time.Time
+	Failed          bool
+	FailReason      string
 	PassbackParams  string
 	RawPayload      map[string]any
 }
 
-// Gateway 定义单个支付/退款渠道必须实现的统一策略接口（覆盖下单、回调验签、查单、关单、退款与退款查单）。
+// Gateway 定义单个支付/退款渠道必须实现的统一策略接口（覆盖下单、单号与透传编解码、回调验签、查单、关单与退款）。
 type Gateway interface {
 	Channel() int
+	ExternalOrderNo(orderNo string, seq int) string
+	InternalOrderNo(externalNo string) string
+	EncodeCallbackContext(productID, accountID int) string
+	DecodeCallbackContext(raw string) CallbackContext
 	InitiatePay(ctx context.Context, req PayRequest) (PayIntent, error)
 	VerifyPayNotify(ctx context.Context, input NotifyInput) (VerifiedPayEvent, error)
 	QueryPay(ctx context.Context, req QueryPayRequest) (VerifiedPayEvent, error)
@@ -165,6 +199,30 @@ type Gateway interface {
 	InitiateRefund(ctx context.Context, req RefundRequest) (RefundResult, error)
 	VerifyRefundNotify(ctx context.Context, input NotifyInput) (VerifiedRefundEvent, error)
 	QueryRefund(ctx context.Context, req QueryRefundRequest) (VerifiedRefundEvent, error)
+}
+
+// RenderNotifyURL 统一渲染支付与退款回调 URL 模板（先替换全局 url_vars，再替换运行时占位符，确保无多余尾斜杠）。
+func RenderNotifyURL(urlVars map[string]string, tpl string, runtimeVars map[string]string) string {
+	out := strings.TrimSpace(tpl)
+	if out == "" {
+		return ""
+	}
+	defaults := map[string]string{
+		"api_url":    "http://127.0.0.1:8000",
+		"common_url": "http://127.0.0.1:8002",
+	}
+	for k, v := range urlVars {
+		if trimmed := strings.TrimSpace(v); trimmed != "" {
+			defaults[k] = strings.TrimRight(trimmed, "/")
+		}
+	}
+	for k, v := range defaults {
+		out = strings.ReplaceAll(out, "{"+k+"}", strings.TrimRight(v, "/"))
+	}
+	for k, v := range runtimeVars {
+		out = strings.ReplaceAll(out, "{"+k+"}", strings.TrimSpace(v))
+	}
+	return out
 }
 
 // Registry 按整数支付通道枚举管理与路由全部已注册的 Gateway 策略实现（并发只读安全）。

@@ -257,11 +257,26 @@ func (a Analytics) Location() *time.Location {
 	return time.FixedZone("Asia/Shanghai", 8*3600)
 }
 
+// Payment 描述仅开发/联调环境使用的支付网关扩展配置（生产环境自动忽略测试地址覆盖）。
+type Payment struct {
+	WechatAPIBase string `yaml:"wechat_api_base" mapstructure:"wechat_api_base"`
+}
+
+// EffectiveWechatAPIBase 返回生效的微信 APIv3 网关根地址覆盖；生产环境始终返回空串使用官方域名。
+func (p Payment) EffectiveWechatAPIBase(env string) string {
+	normalized := strings.ToLower(strings.TrimSpace(env))
+	if normalized == "prod" || normalized == "production" {
+		return ""
+	}
+	return strings.TrimRight(strings.TrimSpace(p.WechatAPIBase), "/")
+}
+
 // Configs 为全服务统一配置根对象。
 type Configs struct {
 	Server       Server            `yaml:"server" mapstructure:"server"`
 	Admin        Admin             `yaml:"admin" mapstructure:"admin"`
 	Common       Common            `yaml:"common" mapstructure:"common"`
+	Payment      Payment           `yaml:"payment" mapstructure:"payment"`
 	Data         Data              `yaml:"data" mapstructure:"data"`
 	RabbitMQ     RabbitMQ          `yaml:"rabbitmq" mapstructure:"rabbitmq"`
 	Outbox       Outbox            `yaml:"outbox" mapstructure:"outbox"`

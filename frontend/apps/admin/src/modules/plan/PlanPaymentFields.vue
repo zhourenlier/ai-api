@@ -8,13 +8,19 @@ const form = defineModel<PlanBaseFormState>({ required: true });
 const paramsPlaceholder = '请输入合法 JSON 对象，例如 {"theme": "gold"}';
 const api = useAdminApi();
 const alipayAccounts = ref<AdminPaymentAccountOption[]>([]);
+const wechatAccounts = ref<AdminPaymentAccountOption[]>([]);
 
 onMounted(async () => {
   try {
-    const res = await api.listPaymentAccountOptions(3);
-    alipayAccounts.value = res.items ?? [];
+    const [aliRes, wxRes] = await Promise.all([
+      api.listPaymentAccountOptions(3),
+      api.listPaymentAccountOptions(2),
+    ]);
+    alipayAccounts.value = aliRes.items ?? [];
+    wechatAccounts.value = wxRes.items ?? [];
   } catch {
     alipayAccounts.value = [];
+    wechatAccounts.value = [];
   }
 });
 </script>
@@ -24,13 +30,22 @@ onMounted(async () => {
 
   <el-row :gutter="16">
     <el-col :span="12">
-      <el-form-item label="微信商户号">
-        <el-input
+      <el-form-item label="微信收单账号">
+        <el-select
           v-model="form.wechatMchId"
-          placeholder="留空走产品默认商户"
-          maxlength="64"
+          placeholder="留空走产品默认微信账号"
+          filterable
+          allow-create
           clearable
-        />
+          style="width: 100%"
+        >
+          <el-option
+            v-for="opt in wechatAccounts"
+            :key="opt.code"
+            :label="`${opt.name} (${opt.code})`"
+            :value="opt.code"
+          />
+        </el-select>
       </el-form-item>
     </el-col>
     <el-col :span="12">

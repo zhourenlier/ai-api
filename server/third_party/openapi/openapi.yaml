@@ -4372,7 +4372,11 @@ components:
         userCouponId: { type: integer }
         couponId: { type: integer }
         payChannel: { type: integer }
+        payMchId: { type: string }
         channelTradeNo: { type: string }
+        channelOutTradeNo: { type: string }
+        duplicateOfOrderNo: { type: string }
+        derivedOrderNos: { type: array, items: { type: string } }
         payStatus: { type: integer }
         fulfillStatus: { type: integer }
         notifyUrl: { type: string }
@@ -4902,6 +4906,11 @@ components:
         hasAlipayRootCert: { type: boolean }
         hasWechatApiV3Key: { type: boolean }
         wechatSerialNo: { type: string }
+        wechatPublicKeyId: { type: string }
+        hasWechatPublicKey: { type: boolean }
+        hasWechatPlatformCert: { type: boolean }
+        hasWechatMpSecret: { type: boolean }
+        hasWechatMiniAppSecret: { type: boolean }
         wechatAppIds: { $ref: '#/components/schemas/PaymentAccountWechatAppIDs' }
         notifyUrlOverride: { type: string }
         renderedNotifyUrl: { type: string }
@@ -4927,6 +4936,11 @@ components:
         alipayRootCert: { type: string }
         wechatApiV3Key: { type: string }
         wechatSerialNo: { type: string }
+        wechatPublicKeyId: { type: string }
+        wechatPublicKey: { type: string }
+        wechatPlatformCert: { type: string }
+        wechatMpSecret: { type: string }
+        wechatMiniAppSecret: { type: string }
         wechatAppIds: { $ref: '#/components/schemas/PaymentAccountWechatAppIDs' }
         notifyUrlOverride: { type: string }
     AdminPaymentAccountEnvelope:
@@ -5011,6 +5025,8 @@ components:
         channelTradeNo: { type: string }
         canFreePay: { type: boolean }
         availableChannels: { type: array, items: { type: string } }
+        wechatMpAppId: { type: string }
+        wechatOauthUrl: { type: string }
         returnUrl: { type: string }
         expireAt: { type: string, format: date-time }
         paidAt: { type: string, format: date-time }
@@ -5042,6 +5058,7 @@ components:
         qrCode: { type: string }
         orderStr: { type: string }
         jsapiParams: { type: object, additionalProperties: true }
+        clientParams: { type: object, additionalProperties: true }
         expireAt: { type: string, format: date-time }
     OrderPayInitiateEnvelope:
       allOf:

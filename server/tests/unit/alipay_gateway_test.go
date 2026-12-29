@@ -109,14 +109,16 @@ func TestAlipayAmountConversionAndWindow(t *testing.T) {
 	_, privPEM, pubPEM := generateTestRSA2KeyPair(t)
 	gw := alipay.NewGateway()
 	creds := &paygateway.AccountCredentials{
-		AccountID:       1,
-		Code:            "ali_test",
-		Provider:        sharedmodel.PayChannelAlipay,
-		AppID:           "2021000123456789",
-		SignMode:        sharedmodel.PaymentSignModePublicKey,
-		IsSandbox:       true,
-		PrivateKey:      privPEM,
-		AlipayPublicKey: pubPEM,
+		AccountID:  1,
+		Code:       "ali_test",
+		Provider:   sharedmodel.PayChannelAlipay,
+		AppID:      "2021000123456789",
+		SignMode:   sharedmodel.PaymentSignModePublicKey,
+		IsSandbox:  true,
+		PrivateKey: privPEM,
+		Alipay: &paygateway.AlipayCredentials{
+			PublicKey: pubPEM,
+		},
 	}
 
 	// 距离临时单清理不足 5 分钟时必须拒绝拉起
@@ -162,25 +164,35 @@ func TestAlipayVerifyPayAndRefundNotify(t *testing.T) {
 	priv, privPEM, pubPEM := generateTestRSA2KeyPair(t)
 	gw := alipay.NewGateway()
 	creds := &paygateway.AccountCredentials{
-		AccountID:       10,
-		Code:            "ali_main",
-		Provider:        sharedmodel.PayChannelAlipay,
-		AppID:           "2021000999888777",
-		SignMode:        sharedmodel.PaymentSignModePublicKey,
-		IsSandbox:       true,
-		PrivateKey:      privPEM,
-		AlipayPublicKey: pubPEM,
+		AccountID:  10,
+		Code:       "ali_main",
+		Provider:   sharedmodel.PayChannelAlipay,
+		MchID:      "2088102146225135",
+		AppID:      "2021000999888777",
+		SignMode:   sharedmodel.PaymentSignModePublicKey,
+		IsSandbox:  true,
+		PrivateKey: privPEM,
+		Alipay: &paygateway.AlipayCredentials{
+			PublicKey: pubPEM,
+		},
 	}
 
-	// 1. 合法 TRADE_SUCCESS 回调验签通过
+	// 校验支付宝 A{seq} 子单号编解码
+	aliSub := gw.ExternalOrderNo("ORD2026122800001", 2)
+	if aliSub != "ORD2026122800001A2" || gw.InternalOrderNo(aliSub) != "ORD2026122800001" {
+		t.Fatalf("unexpected alipay sub order no: %s -> %s", aliSub, gw.InternalOrderNo(aliSub))
+	}
+
+	// 1. 合法 TRADE_SUCCESS 回调验签通过（含 A2 后缀还原与 seller_id -> MchID）
 	form := url.Values{}
 	form.Set("app_id", creds.AppID)
-	form.Set("out_trade_no", "ORD2026122800001")
+	form.Set("seller_id", "2088102146225135")
+	form.Set("out_trade_no", aliSub)
 	form.Set("trade_no", "2026122822001400000001")
 	form.Set("trade_status", "TRADE_SUCCESS")
 	form.Set("total_amount", "29.90")
 	form.Set("gmt_payment", "2026-12-28 16:00:00")
-	form.Set("passback_params", alipay.EncodePassback(3, 10))
+	form.Set("passback_params", gw.EncodeCallbackContext(3, 10))
 	signedBody := signAlipayNotifyForm(t, priv, form)
 
 	event, err := gw.VerifyPayNotify(context.Background(), paygateway.NotifyInput{
@@ -190,7 +202,7 @@ func TestAlipayVerifyPayAndRefundNotify(t *testing.T) {
 	if err != nil {
 		t.Fatalf("VerifyPayNotify failed: %v", err)
 	}
-	if event.OrderNo != "ORD2026122800001" || event.PaidCents != 2990 || event.ChannelTradeNo != "2026122822001400000001" {
+	if event.OrderNo != "ORD2026122800001" || event.OutTradeNo != aliSub || event.MchID != "2088102146225135" || event.PaidCents != 2990 || event.ChannelTradeNo != "2026122822001400000001" {
 		t.Fatalf("unexpected verified event: %+v", event)
 	}
 

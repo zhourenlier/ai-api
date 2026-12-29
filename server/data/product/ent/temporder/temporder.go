@@ -51,6 +51,8 @@ const (
 	FieldLastPayChannel = "last_pay_channel"
 	// FieldLastTradeType holds the string denoting the last_trade_type field in the database.
 	FieldLastTradeType = "last_trade_type"
+	// FieldPaySeq holds the string denoting the pay_seq field in the database.
+	FieldPaySeq = "pay_seq"
 	// FieldNotifyURL holds the string denoting the notify_url field in the database.
 	FieldNotifyURL = "notify_url"
 	// FieldParams holds the string denoting the params field in the database.
@@ -97,6 +99,7 @@ var Columns = []string{
 	FieldPayAccountID,
 	FieldLastPayChannel,
 	FieldLastTradeType,
+	FieldPaySeq,
 	FieldNotifyURL,
 	FieldParams,
 	FieldSourceID,
@@ -162,6 +165,8 @@ var (
 	DefaultLastTradeType string
 	// LastTradeTypeValidator is a validator for the "last_trade_type" field. It is called by the builders before save.
 	LastTradeTypeValidator func(string) error
+	// DefaultPaySeq holds the default value on creation for the "pay_seq" field.
+	DefaultPaySeq int
 	// DefaultNotifyURL holds the default value on creation for the "notify_url" field.
 	DefaultNotifyURL string
 	// NotifyURLValidator is a validator for the "notify_url" field. It is called by the builders before save.
@@ -286,6 +291,11 @@ func ByLastPayChannel(opts ...sql.OrderTermOption) OrderOption {
 // ByLastTradeType orders the results by the last_trade_type field.
 func ByLastTradeType(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldLastTradeType, opts...).ToFunc()
+}
+
+// ByPaySeq orders the results by the pay_seq field.
+func ByPaySeq(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldPaySeq, opts...).ToFunc()
 }
 
 // ByNotifyURL orders the results by the notify_url field.

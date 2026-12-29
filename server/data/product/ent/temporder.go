@@ -57,6 +57,8 @@ type TempOrder struct {
 	LastPayChannel int `json:"last_pay_channel,omitempty"`
 	// LastTradeType holds the value of the "last_trade_type" field.
 	LastTradeType string `json:"last_trade_type,omitempty"`
+	// PaySeq holds the value of the "pay_seq" field.
+	PaySeq int `json:"pay_seq,omitempty"`
 	// NotifyURL holds the value of the "notify_url" field.
 	NotifyURL string `json:"notify_url,omitempty"`
 	// Params holds the value of the "params" field.
@@ -89,7 +91,7 @@ func (*TempOrder) scanValues(columns []string) ([]any, error) {
 			values[i] = new([]byte)
 		case temporder.FieldIsCustomPrice:
 			values[i] = new(sql.NullBool)
-		case temporder.FieldID, temporder.FieldUserID, temporder.FieldPlanID, temporder.FieldPlanType, temporder.FieldPlanPriceCents, temporder.FieldOrderAmountCents, temporder.FieldDiscountCents, temporder.FieldPayableCents, temporder.FieldUserCouponID, temporder.FieldCouponID, temporder.FieldPayAccountID, temporder.FieldLastPayChannel, temporder.FieldSourceID, temporder.FieldDeviceOs:
+		case temporder.FieldID, temporder.FieldUserID, temporder.FieldPlanID, temporder.FieldPlanType, temporder.FieldPlanPriceCents, temporder.FieldOrderAmountCents, temporder.FieldDiscountCents, temporder.FieldPayableCents, temporder.FieldUserCouponID, temporder.FieldCouponID, temporder.FieldPayAccountID, temporder.FieldLastPayChannel, temporder.FieldPaySeq, temporder.FieldSourceID, temporder.FieldDeviceOs:
 			values[i] = new(sql.NullInt64)
 		case temporder.FieldOrderNo, temporder.FieldBizOrderNo, temporder.FieldSourceClient, temporder.FieldPlanName, temporder.FieldCurrency, temporder.FieldLastTradeType, temporder.FieldNotifyURL, temporder.FieldDeviceCode, temporder.FieldClientIP, temporder.FieldUserAgent:
 			values[i] = new(sql.NullString)
@@ -231,6 +233,12 @@ func (_m *TempOrder) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field last_trade_type", values[i])
 			} else if value.Valid {
 				_m.LastTradeType = value.String
+			}
+		case temporder.FieldPaySeq:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field pay_seq", values[i])
+			} else if value.Valid {
+				_m.PaySeq = int(value.Int64)
 			}
 		case temporder.FieldNotifyURL:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -386,6 +394,9 @@ func (_m *TempOrder) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("last_trade_type=")
 	builder.WriteString(_m.LastTradeType)
+	builder.WriteString(", ")
+	builder.WriteString("pay_seq=")
+	builder.WriteString(fmt.Sprintf("%v", _m.PaySeq))
 	builder.WriteString(", ")
 	builder.WriteString("notify_url=")
 	builder.WriteString(_m.NotifyURL)

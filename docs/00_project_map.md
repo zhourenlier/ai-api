@@ -66,7 +66,7 @@ cmd → internal/server → api/router → api/v1 → internal/biz → internal/
 | --- | --- | --- |
 | `server/model/admin.go` | `admins` | `AdminStatus*`（`0=停用, 1=启用, 2=已删除`）及校验/中英文映射 |
 | `server/model/user.go` & `user_rules.go` & `user_log.go` & `user_session.go` & `product_setting.go` & `sms.go` & `email.go` & `oauth.go` | `users` / `settings` / `user_sessions` / `user_operation_logs` / `user_oauth_bindings` / `oauth_*` | `UserStatus*`、`UserRegisterWay*`（含手机号/邮箱/微信/QQ/抖音/快手/小程序/公众号H5）、`UserOp*`（含绑定邮箱与绑定/解绑第三方）、`SessionRevokeReason*`、`AuthSetting`、`SmsScene*`、`EmailScene*`、`OAuthProvider*`/`OAuthAppType*`/`OAuthAppConfig` |
-| `server/model/product.go` | `products` | `ProductStatus*`（`0=停用, 1=待建库, 2=建库中, 3=已就绪, 4=失败`）、`ProductQueueMode*`、`ProductSchemaVersion = "20261228000001"` |
+| `server/model/product.go` | `products` | `ProductStatus*`（`0=停用, 1=待建库, 2=建库中, 3=已就绪, 4=失败`）、`ProductQueueMode*`、`ProductSchemaVersion = "20261228000002"` |
 | `server/model/payment_account.go` | `payment_accounts` | `PaymentAccountStatus*`、`PaymentSignMode*`、`PaymentAccountConfig`（支付宝双模式与微信一商户多 AppID）、`PayTradeType*` |
 | `server/model/plan.go` & `coupon.go` & `membership.go` & `order.go` | `plans` / `coupons` / `user_memberships` / `orders` 等 | `PlanType*`、`allow_custom_price`、优惠券范围与折扣计算、会员永久/定期双态与 `1~4` 数字版本重算引擎、订单/退款/回调枚举与 16KB `params` 合并护栏 |
 | `server/model/maintenance_notice.go` | `maintenance_notices` | `MaintenanceStatus*`（`0=关闭, 1=维护中`）及校验/映射 |
@@ -118,7 +118,7 @@ cmd → internal/server → api/router → api/v1 → internal/biz → internal/
 | `server/pkg/oauthx/` | 统一第三方登录 SDK 适配引擎与 AES-256-GCM 密钥加解密（微信 PC 扫码/公众号 H5/微信小程序、QQ 含 `100048` 降级、抖音官方 SDK、快手） |
 | `server/pkg/webhook/` | 带 5 秒超时、HMAC-SHA256 签名与防假 200 响应验真的外部异步 HTTP 回调发信器 |
 | `server/pkg/httpmw/` | 跨 HTTP 服务（`admin`、`api`、`common`）共享的中间件库（`ResolveProduct`、`CheckProductMaintenance`、`OptionalUserAuth`、`CryptoTransport`、`ResolveDevice`、`Health`、`batch/`） |
-| `server/pkg/paygateway/` & `alipay/` | 统一多渠道支付/退款策略接口（下单/验签/查单/关单/退款/退款查单）、AES-256-GCM 凭证加解密、免登 `PayToken` 编解码与支付宝双签名模式 4 端驱动 |
+| `server/pkg/paygateway/` & `alipay/` & `wechat/` | 统一多渠道支付/退款策略接口（下单/验签/查单/关单/退款/退款查单）、AES-256-GCM 凭证加解密、免登 `PayToken` 与 OAuth `state` 编解码、支付宝双签名 4 端驱动与微信 APIv3 公钥/证书双模式 5 端驱动 |
 
 ### 3.5 服务公共中间件（`server/services/common/`）
 

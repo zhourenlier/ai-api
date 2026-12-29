@@ -3313,7 +3313,11 @@ export interface components {
       userCouponId: number;
       couponId: number;
       payChannel: number;
+      payMchId?: string;
       channelTradeNo: string;
+      channelOutTradeNo?: string;
+      duplicateOfOrderNo?: string;
+      derivedOrderNos?: string[];
       payStatus: number;
       fulfillStatus: number;
       notifyUrl: string;
@@ -3779,6 +3783,11 @@ export interface components {
       hasAlipayRootCert?: boolean;
       hasWechatApiV3Key?: boolean;
       wechatSerialNo?: string;
+      wechatPublicKeyId?: string;
+      hasWechatPublicKey?: boolean;
+      hasWechatPlatformCert?: boolean;
+      hasWechatMpSecret?: boolean;
+      hasWechatMiniAppSecret?: boolean;
       wechatAppIds?: components['schemas']['PaymentAccountWechatAppIDs'];
       notifyUrlOverride?: string;
       renderedNotifyUrl?: string;
@@ -3804,6 +3813,11 @@ export interface components {
       alipayRootCert?: string;
       wechatApiV3Key?: string;
       wechatSerialNo?: string;
+      wechatPublicKeyId?: string;
+      wechatPublicKey?: string;
+      wechatPlatformCert?: string;
+      wechatMpSecret?: string;
+      wechatMiniAppSecret?: string;
       wechatAppIds?: components['schemas']['PaymentAccountWechatAppIDs'];
       notifyUrlOverride?: string;
     };
@@ -3867,6 +3881,8 @@ export interface components {
       channelTradeNo?: string;
       canFreePay?: boolean;
       availableChannels?: string[];
+      wechatMpAppId?: string;
+      wechatOauthUrl?: string;
       returnUrl?: string;
       /** Format: date-time */
       expireAt?: string;
@@ -3894,6 +3910,9 @@ export interface components {
       qrCode?: string;
       orderStr?: string;
       jsapiParams?: {
+        [key: string]: unknown;
+      };
+      clientParams?: {
         [key: string]: unknown;
       };
       /** Format: date-time */

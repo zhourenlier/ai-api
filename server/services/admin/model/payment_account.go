@@ -8,28 +8,33 @@ import (
 
 // AdminPaymentAccount 描述管理后台展示的脱敏全局支付账号视图（绝不回显明文私钥与证书）。
 type AdminPaymentAccount struct {
-	ID                  int                                    `json:"id"`
-	Provider            int                                    `json:"provider"`
-	Code                string                                 `json:"code"`
-	Name                string                                 `json:"name"`
-	MchID               string                                 `json:"mchId"`
-	AppID               string                                 `json:"appId"`
-	SignMode            int                                    `json:"signMode"`
-	IsSandbox           bool                                   `json:"isSandbox"`
-	Status              int                                    `json:"status"`
-	Remark              string                                 `json:"remark"`
-	HasPrivateKey       bool                                   `json:"hasPrivateKey"`
-	HasAlipayPublicKey  bool                                   `json:"hasAlipayPublicKey"`
-	HasAppCert          bool                                   `json:"hasAppCert"`
-	HasAlipayPublicCert bool                                   `json:"hasAlipayPublicCert"`
-	HasAlipayRootCert   bool                                   `json:"hasAlipayRootCert"`
-	HasWechatAPIV3Key   bool                                   `json:"hasWechatApiV3Key"`
-	WechatSerialNo      string                                 `json:"wechatSerialNo"`
-	WechatAppIDs        sharedmodel.PaymentAccountWechatAppIDs `json:"wechatAppIds"`
-	NotifyURLOverride   string                                 `json:"notifyUrlOverride"`
-	RenderedNotifyURL   string                                 `json:"renderedNotifyUrl"`
-	CreatedAt           time.Time                              `json:"createdAt"`
-	UpdatedAt           time.Time                              `json:"updatedAt"`
+	ID                     int                                    `json:"id"`
+	Provider               int                                    `json:"provider"`
+	Code                   string                                 `json:"code"`
+	Name                   string                                 `json:"name"`
+	MchID                  string                                 `json:"mchId"`
+	AppID                  string                                 `json:"appId"`
+	SignMode               int                                    `json:"signMode"`
+	IsSandbox              bool                                   `json:"isSandbox"`
+	Status                 int                                    `json:"status"`
+	Remark                 string                                 `json:"remark"`
+	HasPrivateKey          bool                                   `json:"hasPrivateKey"`
+	HasAlipayPublicKey     bool                                   `json:"hasAlipayPublicKey"`
+	HasAppCert             bool                                   `json:"hasAppCert"`
+	HasAlipayPublicCert    bool                                   `json:"hasAlipayPublicCert"`
+	HasAlipayRootCert      bool                                   `json:"hasAlipayRootCert"`
+	HasWechatAPIV3Key      bool                                   `json:"hasWechatApiV3Key"`
+	WechatSerialNo         string                                 `json:"wechatSerialNo"`
+	WechatPublicKeyID      string                                 `json:"wechatPublicKeyId"`
+	HasWechatPublicKey     bool                                   `json:"hasWechatPublicKey"`
+	HasWechatPlatformCert  bool                                   `json:"hasWechatPlatformCert"`
+	HasWechatMPSecret      bool                                   `json:"hasWechatMpSecret"`
+	HasWechatMiniAppSecret bool                                   `json:"hasWechatMiniAppSecret"`
+	WechatAppIDs           sharedmodel.PaymentAccountWechatAppIDs `json:"wechatAppIds"`
+	NotifyURLOverride      string                                 `json:"notifyUrlOverride"`
+	RenderedNotifyURL      string                                 `json:"renderedNotifyUrl"`
+	CreatedAt              time.Time                              `json:"createdAt"`
+	UpdatedAt              time.Time                              `json:"updatedAt"`
 }
 
 // AdminPaymentAccountOption 描述供产品支付渠道设置与套餐表单下拉选择的轻量支付账号选项。
@@ -45,24 +50,29 @@ type AdminPaymentAccountOption struct {
 
 // AdminPaymentAccountSaveInput 描述新增或更新全局支付账号的业务入参（密钥留空表示更新时保留原密文）。
 type AdminPaymentAccountSaveInput struct {
-	Provider          int
-	Code              string
-	Name              string
-	MchID             string
-	AppID             string
-	SignMode          int
-	IsSandbox         bool
-	Status            int
-	Remark            string
-	PrivateKey        string
-	AlipayPublicKey   string
-	AppCert           string
-	AlipayPublicCert  string
-	AlipayRootCert    string
-	WechatAPIV3Key    string
-	WechatSerialNo    string
-	WechatAppIDs      sharedmodel.PaymentAccountWechatAppIDs
-	NotifyURLOverride string
+	Provider            int
+	Code                string
+	Name                string
+	MchID               string
+	AppID               string
+	SignMode            int
+	IsSandbox           bool
+	Status              int
+	Remark              string
+	PrivateKey          string
+	AlipayPublicKey     string
+	AppCert             string
+	AlipayPublicCert    string
+	AlipayRootCert      string
+	WechatAPIV3Key      string
+	WechatSerialNo      string
+	WechatPublicKeyID   string
+	WechatPublicKey     string
+	WechatPlatformCert  string
+	WechatMPSecret      string
+	WechatMiniAppSecret string
+	WechatAppIDs        sharedmodel.PaymentAccountWechatAppIDs
+	NotifyURLOverride   string
 }
 
 // AdminPaymentAccountListFilter 描述管理后台分页查询支付账号池的过滤条件。

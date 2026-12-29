@@ -126,6 +126,57 @@ func (c *PayTokenCodec) Verify(token string, productID int, orderNo string, now 
 	return nil
 }
 
+// CheckoutOAuthState 描述公共收银台发起微信静默授权时随 state 往返的防篡改回跳上下文。
+type CheckoutOAuthState struct {
+	ProductKey string
+	OrderNo    string
+	PayToken   string
+}
+
+// SignCheckoutOAuthState 生成带 10 分钟有效期的 HMAC-SHA256 签名 OAuth state（严禁外部伪造任意回跳目标）。
+func (c *PayTokenCodec) SignCheckoutOAuthState(productKey, orderNo, payToken string, now time.Time) string {
+	exp := now.UTC().Add(10 * time.Minute).Unix()
+	payload := fmt.Sprintf("%s|%s|%s|%d", strings.TrimSpace(productKey), strings.TrimSpace(orderNo), strings.TrimSpace(payToken), exp)
+	mac := hmac.New(sha256.New, c.secret)
+	_, _ = mac.Write([]byte("oauth-state:" + payload))
+	sig := base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
+	return base64.RawURLEncoding.EncodeToString([]byte(payload)) + "." + sig
+}
+
+// VerifyCheckoutOAuthState 校验微信 OAuth 回跳 state 的签名与有效期，还原收银台回跳上下文。
+func (c *PayTokenCodec) VerifyCheckoutOAuthState(state string, now time.Time) (CheckoutOAuthState, error) {
+	parts := strings.Split(strings.TrimSpace(state), ".")
+	if len(parts) != 2 {
+		return CheckoutOAuthState{}, ErrInvalidPayToken
+	}
+	rawPayload, err := base64.RawURLEncoding.DecodeString(parts[0])
+	if err != nil {
+		return CheckoutOAuthState{}, ErrInvalidPayToken
+	}
+	sig, err := base64.RawURLEncoding.DecodeString(parts[1])
+	if err != nil {
+		return CheckoutOAuthState{}, ErrInvalidPayToken
+	}
+	mac := hmac.New(sha256.New, c.secret)
+	_, _ = mac.Write([]byte("oauth-state:" + string(rawPayload)))
+	if !hmac.Equal(sig, mac.Sum(nil)) {
+		return CheckoutOAuthState{}, ErrInvalidPayToken
+	}
+	fields := strings.Split(string(rawPayload), "|")
+	if len(fields) != 4 {
+		return CheckoutOAuthState{}, ErrInvalidPayToken
+	}
+	exp, err := strconv.ParseInt(fields[3], 10, 64)
+	if err != nil || now.UTC().Unix() > exp {
+		return CheckoutOAuthState{}, ErrInvalidPayToken
+	}
+	return CheckoutOAuthState{
+		ProductKey: fields[0],
+		OrderNo:    fields[1],
+		PayToken:   fields[2],
+	}, nil
+}
+
 // computeMAC 计算 (productID, orderNo, expUnix) 的 HMAC-SHA256 摘要。
 func (c *PayTokenCodec) computeMAC(productID int, orderNo string, exp int64) []byte {
 	mac := hmac.New(sha256.New, c.secret)
@@ -146,33 +197,13 @@ type DecryptAccountInput struct {
 	UpdatedAt time.Time
 }
 
-// DecryptAccountCredentials 将主库密文 PaymentAccountConfig 解密组装为运行时网关凭证对象。
+// DecryptAccountCredentials 将主库密文 PaymentAccountConfig 按渠道解密组装为运行时网关凭证对象。
 func (c *SecretCipher) DecryptAccountCredentials(in DecryptAccountInput) (*AccountCredentials, error) {
 	privKey, err := c.Decrypt(in.Config.PrivateKeyEnc)
 	if err != nil {
 		return nil, fmt.Errorf("decrypt private key: %w", err)
 	}
-	aliPubKey, err := c.Decrypt(in.Config.AlipayPublicKeyEnc)
-	if err != nil {
-		return nil, fmt.Errorf("decrypt alipay public key: %w", err)
-	}
-	appCert, err := c.Decrypt(in.Config.AppCertEnc)
-	if err != nil {
-		return nil, fmt.Errorf("decrypt app cert: %w", err)
-	}
-	aliPubCert, err := c.Decrypt(in.Config.AlipayPublicCertEnc)
-	if err != nil {
-		return nil, fmt.Errorf("decrypt alipay public cert: %w", err)
-	}
-	aliRootCert, err := c.Decrypt(in.Config.AlipayRootCertEnc)
-	if err != nil {
-		return nil, fmt.Errorf("decrypt alipay root cert: %w", err)
-	}
-	wxV3Key, err := c.Decrypt(in.Config.WechatAPIV3KeyEnc)
-	if err != nil {
-		return nil, fmt.Errorf("decrypt wechat api v3 key: %w", err)
-	}
-	return &AccountCredentials{
+	creds := &AccountCredentials{
 		AccountID:         in.AccountID,
 		Code:              in.Code,
 		Provider:          in.Provider,
@@ -181,13 +212,82 @@ func (c *SecretCipher) DecryptAccountCredentials(in DecryptAccountInput) (*Accou
 		SignMode:          in.SignMode,
 		IsSandbox:         in.IsSandbox,
 		PrivateKey:        privKey,
-		AlipayPublicKey:   aliPubKey,
-		AppCert:           appCert,
-		AlipayPublicCert:  aliPubCert,
-		AlipayRootCert:    aliRootCert,
-		WechatAPIV3Key:    wxV3Key,
-		WechatSerialNo:    in.Config.WechatSerialNo,
 		NotifyURLOverride: in.Config.NotifyURLOverride,
 		UpdatedAt:         in.UpdatedAt,
+	}
+	switch in.Provider {
+	case sharedmodel.PayChannelAlipay:
+		ali, aliErr := c.decryptAlipayCreds(in.Config)
+		if aliErr != nil {
+			return nil, aliErr
+		}
+		creds.Alipay = ali
+	case sharedmodel.PayChannelWechat:
+		wx, wxErr := c.decryptWechatCreds(in.Config)
+		if wxErr != nil {
+			return nil, wxErr
+		}
+		creds.Wechat = wx
+	}
+	return creds, nil
+}
+
+// decryptAlipayCreds 解密支付宝渠道专属公钥与证书链凭证。
+func (c *SecretCipher) decryptAlipayCreds(cfg sharedmodel.PaymentAccountConfig) (*AlipayCredentials, error) {
+	pubKey, err := c.Decrypt(cfg.AlipayPublicKeyEnc)
+	if err != nil {
+		return nil, fmt.Errorf("decrypt alipay public key: %w", err)
+	}
+	appCert, err := c.Decrypt(cfg.AppCertEnc)
+	if err != nil {
+		return nil, fmt.Errorf("decrypt alipay app cert: %w", err)
+	}
+	pubCert, err := c.Decrypt(cfg.AlipayPublicCertEnc)
+	if err != nil {
+		return nil, fmt.Errorf("decrypt alipay public cert: %w", err)
+	}
+	rootCert, err := c.Decrypt(cfg.AlipayRootCertEnc)
+	if err != nil {
+		return nil, fmt.Errorf("decrypt alipay root cert: %w", err)
+	}
+	return &AlipayCredentials{
+		PublicKey:  pubKey,
+		AppCert:    appCert,
+		PublicCert: pubCert,
+		RootCert:   rootCert,
+	}, nil
+}
+
+// decryptWechatCreds 解密微信支付 APIv3 专属密钥、公钥/平台证书与可选 OAuth Secret。
+func (c *SecretCipher) decryptWechatCreds(cfg sharedmodel.PaymentAccountConfig) (*WechatCredentials, error) {
+	v3Key, err := c.Decrypt(cfg.WechatAPIV3KeyEnc)
+	if err != nil {
+		return nil, fmt.Errorf("decrypt wechat api v3 key: %w", err)
+	}
+	pubKey, err := c.Decrypt(cfg.WechatPublicKeyEnc)
+	if err != nil {
+		return nil, fmt.Errorf("decrypt wechat public key: %w", err)
+	}
+	platCert, err := c.Decrypt(cfg.WechatPlatformCert)
+	if err != nil {
+		return nil, fmt.Errorf("decrypt wechat platform cert: %w", err)
+	}
+	mpSecret, err := c.Decrypt(cfg.WechatMPSecretEnc)
+	if err != nil {
+		return nil, fmt.Errorf("decrypt wechat mp secret: %w", err)
+	}
+	miniSecret, err := c.Decrypt(cfg.WechatMiniAppSecretEnc)
+	if err != nil {
+		return nil, fmt.Errorf("decrypt wechat miniapp secret: %w", err)
+	}
+	return &WechatCredentials{
+		APIV3Key:      v3Key,
+		SerialNo:      strings.TrimSpace(cfg.WechatSerialNo),
+		PublicKeyID:   strings.TrimSpace(cfg.WechatPublicKeyID),
+		PublicKey:     pubKey,
+		PlatformCert:  platCert,
+		MPSecret:      mpSecret,
+		MiniAppSecret: miniSecret,
+		AppIDs:        cfg.WechatAppIDs,
 	}, nil
 }

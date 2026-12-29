@@ -20,6 +20,7 @@ import (
 	"project.com/pkg/observability"
 	"project.com/pkg/paygateway"
 	"project.com/pkg/paygateway/alipay"
+	"project.com/pkg/paygateway/wechat"
 	"project.com/pkg/redisx"
 	v1 "project.com/services/admin/api/v1"
 	admincommerce "project.com/services/admin/api/v1/commerce"
@@ -100,9 +101,13 @@ func provideCryptoCipher(config *conf.Configs) (*cryptox.Cipher, error) {
 	return cryptox.NewFromPrivateKeyFile(config.Crypto.PrivateKeyFile)
 }
 
-// providePayGatewayRegistry 注册管理端支持的支付与退款通道策略（含优惠券免付与支付宝驱动）。
-func providePayGatewayRegistry() *paygateway.Registry {
-	return paygateway.NewRegistry(paygateway.NewCouponFreeGateway(), alipay.NewGateway())
+// providePayGatewayRegistry 注册管理端支持的支付与退款通道策略（含优惠券免付、支付宝与微信 APIv3 驱动，非生产环境支持联调桩地址）。
+func providePayGatewayRegistry(config *conf.Configs) *paygateway.Registry {
+	wxBase := ""
+	if config != nil {
+		wxBase = config.Payment.EffectiveWechatAPIBase(config.Server.Env)
+	}
+	return paygateway.NewRegistry(paygateway.NewCouponFreeGateway(), alipay.NewGateway(), wechat.NewGatewayWithBaseURL(wxBase))
 }
 
 // providePaySecretCipher 基于全局 OAuth/JWT 主密钥构造支付账号凭证 AES-256-GCM 加解密器。

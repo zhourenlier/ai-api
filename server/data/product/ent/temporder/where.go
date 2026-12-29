@@ -144,6 +144,11 @@ func LastTradeType(v string) predicate.TempOrder {
 	return predicate.TempOrder(sql.FieldEQ(FieldLastTradeType, v))
 }
 
+// PaySeq applies equality check predicate on the "pay_seq" field. It's identical to PaySeqEQ.
+func PaySeq(v int) predicate.TempOrder {
+	return predicate.TempOrder(sql.FieldEQ(FieldPaySeq, v))
+}
+
 // NotifyURL applies equality check predicate on the "notify_url" field. It's identical to NotifyURLEQ.
 func NotifyURL(v string) predicate.TempOrder {
 	return predicate.TempOrder(sql.FieldEQ(FieldNotifyURL, v))
@@ -1027,6 +1032,46 @@ func LastTradeTypeEqualFold(v string) predicate.TempOrder {
 // LastTradeTypeContainsFold applies the ContainsFold predicate on the "last_trade_type" field.
 func LastTradeTypeContainsFold(v string) predicate.TempOrder {
 	return predicate.TempOrder(sql.FieldContainsFold(FieldLastTradeType, v))
+}
+
+// PaySeqEQ applies the EQ predicate on the "pay_seq" field.
+func PaySeqEQ(v int) predicate.TempOrder {
+	return predicate.TempOrder(sql.FieldEQ(FieldPaySeq, v))
+}
+
+// PaySeqNEQ applies the NEQ predicate on the "pay_seq" field.
+func PaySeqNEQ(v int) predicate.TempOrder {
+	return predicate.TempOrder(sql.FieldNEQ(FieldPaySeq, v))
+}
+
+// PaySeqIn applies the In predicate on the "pay_seq" field.
+func PaySeqIn(vs ...int) predicate.TempOrder {
+	return predicate.TempOrder(sql.FieldIn(FieldPaySeq, vs...))
+}
+
+// PaySeqNotIn applies the NotIn predicate on the "pay_seq" field.
+func PaySeqNotIn(vs ...int) predicate.TempOrder {
+	return predicate.TempOrder(sql.FieldNotIn(FieldPaySeq, vs...))
+}
+
+// PaySeqGT applies the GT predicate on the "pay_seq" field.
+func PaySeqGT(v int) predicate.TempOrder {
+	return predicate.TempOrder(sql.FieldGT(FieldPaySeq, v))
+}
+
+// PaySeqGTE applies the GTE predicate on the "pay_seq" field.
+func PaySeqGTE(v int) predicate.TempOrder {
+	return predicate.TempOrder(sql.FieldGTE(FieldPaySeq, v))
+}
+
+// PaySeqLT applies the LT predicate on the "pay_seq" field.
+func PaySeqLT(v int) predicate.TempOrder {
+	return predicate.TempOrder(sql.FieldLT(FieldPaySeq, v))
+}
+
+// PaySeqLTE applies the LTE predicate on the "pay_seq" field.
+func PaySeqLTE(v int) predicate.TempOrder {
+	return predicate.TempOrder(sql.FieldLTE(FieldPaySeq, v))
 }
 
 // NotifyURLEQ applies the EQ predicate on the "notify_url" field.

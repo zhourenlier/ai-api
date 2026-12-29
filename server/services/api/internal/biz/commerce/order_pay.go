@@ -7,11 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"project.com/conf"
 	sharedmodel "project.com/model"
 	"project.com/pkg/messaging"
 	"project.com/pkg/paygateway"
-	"project.com/pkg/paygateway/alipay"
 	"project.com/pkg/redisx"
 	rediskeys "project.com/pkg/redisx/keys"
 	"project.com/services/api/model"
@@ -40,6 +38,7 @@ func (u *OrderUsecase) GetCheckoutSummary(ctx context.Context, target model.Prod
 			}
 		}
 	}
+	wechatMpAppID, wechatOAuthURL := u.buildWechatCheckoutOAuth(ctx, target, payCtx, payToken, channels)
 	return model.OrderCheckoutSummary{
 		OrderNo:           payCtx.View.OrderNo,
 		IsTemp:            payCtx.View.IsTemp,
@@ -54,6 +53,8 @@ func (u *OrderUsecase) GetCheckoutSummary(ctx context.Context, target model.Prod
 		ChannelTradeNo:    payCtx.View.ChannelTradeNo,
 		CanFreePay:        payCtx.View.IsTemp && payCtx.View.PayableCents == 0,
 		AvailableChannels: channels,
+		WechatMpAppID:     wechatMpAppID,
+		WechatOAuthURL:    wechatOAuthURL,
 		ReturnURL:         returnURL,
 		ExpireAt:          payCtx.View.ExpireAt,
 		PaidAt:            payCtx.View.PaidAt,
@@ -61,7 +62,7 @@ func (u *OrderUsecase) GetCheckoutSummary(ctx context.Context, target model.Prod
 	}, nil
 }
 
-// InitiatePay 统一全渠道支付拉起入口（支持 0 元/券免付与支付宝 4 端形态，预留微信渠道与 oauthCode）。
+// InitiatePay 统一全渠道支付拉起入口（支持 0 元/券免付、支付宝 4 端与微信 5 端形态，使用数据库持久化 pay_seq 防重拉冲突）。
 func (u *OrderUsecase) InitiatePay(ctx context.Context, target model.ProductTarget, input model.OrderPayInitiateInput) (model.OrderPayInitiateResult, error) {
 	orderNo := strings.TrimSpace(input.OrderNo)
 	if orderNo == "" {
@@ -95,21 +96,24 @@ func (u *OrderUsecase) InitiatePay(ctx context.Context, target model.ProductTarg
 			TradeType: sharedmodel.PayTradeTypeFree,
 		}, nil
 	}
-	if input.Channel != sharedmodel.PayChannelAlipay {
-		return model.OrderPayInitiateResult{}, model.NewError(model.ErrorInvalid, "PAYMENT_CHANNEL_NOT_SUPPORTED", "暂不支持该支付渠道")
-	}
-	tradeType := strings.ToLower(strings.TrimSpace(input.TradeType))
-	if tradeType == "" {
-		tradeType = sharedmodel.PayTradeTypePage
-	}
-	if !sharedmodel.IsValidAlipayTradeType(tradeType) {
-		return model.OrderPayInitiateResult{}, model.NewError(model.ErrorInvalid, "INVALID_TRADE_TYPE", "支付宝仅支持 page / wap / app / qr 端形态")
+	tradeType, err := normalizeAndValidateTradeType(input.Channel, input.TradeType)
+	if err != nil {
+		return model.OrderPayInitiateResult{}, err
 	}
 
 	var result model.OrderPayInitiateResult
 	exec := func(runCtx context.Context) error {
+		latestCtx, loadErr := u.orders.GetOrderPayContext(runCtx, target.ID, orderNo)
+		if loadErr != nil {
+			return loadErr
+		}
+		if !latestCtx.View.IsTemp {
+			view := latestCtx.View
+			result = model.OrderPayInitiateResult{Paid: true, Order: &view, Channel: view.PayChannel, TradeType: sharedmodel.PayTradeTypeFree}
+			return nil
+		}
 		var runErr error
-		result, runErr = u.initiateAlipayLocked(runCtx, target, payCtx, input, tradeType)
+		result, runErr = u.initiateChannelLocked(runCtx, target, latestCtx, input, tradeType)
 		return runErr
 	}
 	if u.locker != nil {
@@ -128,44 +132,43 @@ func (u *OrderUsecase) InitiatePay(ctx context.Context, target model.ProductTarg
 	return result, nil
 }
 
-// initiateAlipayLocked 在单笔订单分布式锁保护下解析三级收单账号、必要时关闭旧交易并拉起支付宝。
-func (u *OrderUsecase) initiateAlipayLocked(
+// initiateChannelLocked 在订单分布式锁保护下统一完成三级账号解析、切端关旧单并递增持久化 pay_seq 及网关统一下单。
+func (u *OrderUsecase) initiateChannelLocked(
 	ctx context.Context,
 	target model.ProductTarget,
 	payCtx model.OrderPayContext,
 	input model.OrderPayInitiateInput,
 	tradeType string,
 ) (model.OrderPayInitiateResult, error) {
-	setting, err := u.orders.GetPaymentChannels(ctx, target.ID)
+	setting, notifyTpl, creds, err := u.resolveChannelAccount(ctx, target.ID, payCtx, input.Channel)
 	if err != nil {
 		return model.OrderPayInitiateResult{}, err
 	}
-	if !setting.Alipay.Enabled {
-		return model.OrderPayInitiateResult{}, model.NewError(model.ErrorInvalid, "PAYMENT_CHANNEL_DISABLED", "当前产品未开启支付宝支付")
-	}
-	accountCode := strings.TrimSpace(payCtx.AlipayMchCode)
-	if accountCode == "" {
-		accountCode = strings.TrimSpace(setting.Alipay.DefaultAccountCode)
-	}
-	if accountCode == "" {
-		return model.OrderPayInitiateResult{}, model.NewError(model.ErrorInvalid, "PAYMENT_CHANNEL_NOT_CONFIGURED", "当前产品与套餐均未配置支付宝收单账号")
-	}
-	creds, err := u.loadAccountCredentialsByCode(ctx, accountCode, sharedmodel.PayChannelAlipay)
+	gw, err := u.gateways.Get(input.Channel)
 	if err != nil {
-		return model.OrderPayInitiateResult{}, err
+		return model.OrderPayInitiateResult{}, model.NewError(model.ErrorUnavailable, "PAYMENT_CHANNEL_UNAVAILABLE", "目标支付网关未注册")
 	}
-	gw, err := u.gateways.Get(sharedmodel.PayChannelAlipay)
-	if err != nil {
-		return model.OrderPayInitiateResult{}, model.NewError(model.ErrorUnavailable, "PAYMENT_CHANNEL_UNAVAILABLE", "支付宝网关未注册")
+
+	openID := ""
+	if input.Channel == sharedmodel.PayChannelWechat {
+		openID, err = u.resolveWechatPayerOpenID(ctx, target.ID, payCtx.UserID, creds, tradeType, input.OAuthCode)
+		if err != nil {
+			return model.OrderPayInitiateResult{}, err
+		}
 	}
-	// 跨渠道、切账号或切换端形态重拉时，先尽力关闭上一渠道旧待付交易防冲突
-	if payCtx.LastPayChannel > 0 && (payCtx.LastPayChannel != sharedmodel.PayChannelAlipay || payCtx.PayAccountID != creds.AccountID || (payCtx.LastTradeType != "" && payCtx.LastTradeType != tradeType)) {
+
+	nextSeq := payCtx.PaySeq
+	needRotate := payCtx.LastPayChannel > 0 &&
+		(payCtx.LastPayChannel != input.Channel || payCtx.PayAccountID != creds.AccountID || (payCtx.LastTradeType != "" && payCtx.LastTradeType != tradeType))
+	if needRotate {
 		u.bestEffortClosePreviousPay(ctx, payCtx)
+		nextSeq++
 	}
+	outTradeNo := gw.ExternalOrderNo(payCtx.View.OrderNo, nextSeq)
 
 	notifyURL := strings.TrimSpace(creds.NotifyURLOverride)
 	if notifyURL == "" {
-		notifyURL = u.renderURL(setting.Alipay.NotifyURLTemplate, map[string]string{
+		notifyURL = u.renderURL(notifyTpl, map[string]string{
 			"product_key":  target.Key,
 			"account_code": creds.Code,
 		})
@@ -188,32 +191,42 @@ func (u *OrderUsecase) initiateAlipayLocked(
 		NotifyURL:      notifyURL,
 		ReturnURL:      returnURL,
 		ExpireAt:       expireAt,
-		PassbackParams: alipay.EncodePassback(target.ID, creds.AccountID),
+		PassbackParams: gw.EncodeCallbackContext(target.ID, creds.AccountID),
 		OAuthCode:      strings.TrimSpace(input.OAuthCode),
+		OpenID:         openID,
 		ClientIP:       strings.TrimSpace(input.ClientIP),
 		Credentials:    creds,
+		Extra:          map[string]any{"outTradeNo": outTradeNo},
 	})
 	if err != nil {
 		if errors.Is(err, paygateway.ErrPayWindowExpired) {
 			return model.OrderPayInitiateResult{}, model.NewError(model.ErrorConflict, "ORDER_PAY_WINDOW_EXPIRED", "订单即将超时关闭，请重新下单")
 		}
-		return model.OrderPayInitiateResult{}, model.NewError(model.ErrorUnavailable, "ALIPAY_INITIATE_FAILED", "拉起支付宝支付失败，请稍后重试")
+		return model.OrderPayInitiateResult{}, model.NewError(model.ErrorUnavailable, "PAYMENT_INITIATE_FAILED", "拉起支付失败，请稍后重试")
 	}
-	_ = u.orders.UpdateTempOrderPayAttempt(ctx, target.ID, payCtx.View.OrderNo, creds.AccountID, sharedmodel.PayChannelAlipay, tradeType)
+	_ = u.orders.UpdateTempOrderPayAttempt(ctx, model.UpdatePayAttemptInput{
+		ProductID:    target.ID,
+		OrderNo:      payCtx.View.OrderNo,
+		PayAccountID: creds.AccountID,
+		PayChannel:   input.Channel,
+		TradeType:    tradeType,
+		PaySeq:       nextSeq,
+	})
 	exp := intent.ExpireAt
 	return model.OrderPayInitiateResult{
-		Paid:        false,
-		Channel:     sharedmodel.PayChannelAlipay,
-		TradeType:   intent.TradeType,
-		PayURL:      intent.PayURL,
-		QRCode:      intent.QRCode,
-		OrderStr:    intent.OrderStr,
-		JSAPIParams: intent.JSAPIParams,
-		ExpireAt:    &exp,
+		Paid:         false,
+		Channel:      input.Channel,
+		TradeType:    intent.TradeType,
+		PayURL:       intent.PayURL,
+		QRCode:       intent.QRCode,
+		OrderStr:     intent.OrderStr,
+		JSAPIParams:  intent.JSAPIParams,
+		ClientParams: intent.ClientParams,
+		ExpireAt:     &exp,
 	}, nil
 }
 
-// SyncPay 主动向第三方网关查单并触发统一转正入账，消除同步回跳与扫码时的异步回调延迟。
+// SyncPay 主动向第三方网关查单并触发统一转正入账（使用数据库持久化 pay_seq 还原最新外部商户订单号）。
 func (u *OrderUsecase) SyncPay(ctx context.Context, target model.ProductTarget, input model.OrderPaySyncInput) (model.ClientOrderView, error) {
 	orderNo := strings.TrimSpace(input.OrderNo)
 	if orderNo == "" {
@@ -241,53 +254,41 @@ func (u *OrderUsecase) SyncPay(ctx context.Context, target model.ProductTarget, 
 	if payCtx.PayAccountID > 0 {
 		creds, err = u.loadAccountCredentialsByID(ctx, payCtx.PayAccountID)
 	} else {
-		setting, setErr := u.orders.GetPaymentChannels(ctx, target.ID)
-		if setErr == nil {
-			code := strings.TrimSpace(payCtx.AlipayMchCode)
-			if code == "" {
-				code = strings.TrimSpace(setting.Alipay.DefaultAccountCode)
-			}
-			if code != "" {
-				creds, err = u.loadAccountCredentialsByCode(ctx, code, channel)
-			}
-		}
+		_, _, creds, err = u.resolveChannelAccount(ctx, target.ID, payCtx, channel)
 	}
 	if err != nil || creds == nil {
 		return payCtx.View, nil
 	}
-	verified, err := gw.QueryPay(ctx, paygateway.QueryPayRequest{OrderNo: orderNo, Credentials: creds})
+	queryOrderNo := gw.ExternalOrderNo(orderNo, payCtx.PaySeq)
+	verified, err := gw.QueryPay(ctx, paygateway.QueryPayRequest{OrderNo: queryOrderNo, Credentials: creds})
 	if err != nil {
-		if errors.Is(err, paygateway.ErrOrderNotPaid) {
-			return payCtx.View, nil
-		}
 		return payCtx.View, nil
 	}
-	return u.settleAndPublishPaid(ctx, target, payCtx.UserID, verified, input.RequestID)
+	return u.settleAndPublishPaid(ctx, target, payCtx.UserID, creds, verified, input.RequestID)
 }
 
-// settleAndPublishPaid 调用共享转正事务并在首次入账时投递 product.order.paid 异步队列事件。
+// settleAndPublishPaid 调用共享转正事务（含重复付款复制建单）并在首次入账时投递 product.order.paid 异步队列事件。
 func (u *OrderUsecase) settleAndPublishPaid(
 	ctx context.Context,
 	target model.ProductTarget,
 	userID int,
+	creds *paygateway.AccountCredentials,
 	verified paygateway.VerifiedPayEvent,
 	requestID string,
 ) (model.ClientOrderView, error) {
-	settled, err := u.orders.SettleTempOrder(ctx, target.ID, toSettleInput(verified))
+	settled, err := u.orders.SettleTempOrder(ctx, target.ID, toSettleInput(creds, verified))
 	if err != nil {
 		return model.ClientOrderView{}, err
 	}
-	if settled.DuplicateCrossChannel && u.logger != nil {
-		u.logger.Error("order.duplicate_payment_detected",
+	if settled.DuplicateOrderCreated && u.logger != nil {
+		u.logger.Warn("order.duplicate_payment_order_created",
 			"product_id", target.ID,
-			"order_no", verified.OrderNo,
-			"existing_channel", settled.ExistingPayChannel,
-			"existing_trade_no", settled.ExistingTradeNo,
-			"incoming_channel", verified.Channel,
-			"incoming_trade_no", verified.ChannelTradeNo,
+			"source_order_no", settled.SourceOrderNo,
+			"new_order_no", settled.Order.OrderNo,
+			"pay_channel", verified.Channel,
+			"channel_trade_no", verified.ChannelTradeNo,
 			"paid_cents", verified.PaidCents,
 		)
-		return settled.Order, nil
 	}
 	if !settled.AlreadyPaid && u.publisher != nil {
 		evt, evtErr := messaging.NewProductEvent(messaging.EventProductOrderPaid, target.ID, requestID, messaging.ProductOrderPaidPayload{
@@ -310,6 +311,78 @@ func (u *OrderUsecase) settleAndPublishPaid(
 		}
 	}
 	return settled.Order, nil
+}
+
+// resolveChannelAccount 按三级优先级（套餐覆盖 → 产品默认）解析指定支付渠道的启用开关、回调模板与解密凭证。
+func (u *OrderUsecase) resolveChannelAccount(
+	ctx context.Context,
+	productID int,
+	payCtx model.OrderPayContext,
+	channel int,
+) (sharedmodel.PaymentChannelsSetting, string, *paygateway.AccountCredentials, error) {
+	setting, err := u.orders.GetPaymentChannels(ctx, productID)
+	if err != nil {
+		return sharedmodel.PaymentChannelsSetting{}, "", nil, err
+	}
+	var (
+		enabled     bool
+		accountCode string
+		notifyTpl   string
+	)
+	switch channel {
+	case sharedmodel.PayChannelAlipay:
+		enabled = setting.Alipay.Enabled
+		accountCode = strings.TrimSpace(payCtx.AlipayMchCode)
+		if accountCode == "" {
+			accountCode = strings.TrimSpace(setting.Alipay.DefaultAccountCode)
+		}
+		notifyTpl = setting.Alipay.NotifyURLTemplate
+	case sharedmodel.PayChannelWechat:
+		enabled = setting.Wechat.Enabled
+		accountCode = strings.TrimSpace(payCtx.WechatMchCode)
+		if accountCode == "" {
+			accountCode = strings.TrimSpace(setting.Wechat.DefaultAccountCode)
+		}
+		notifyTpl = setting.Wechat.NotifyURLTemplate
+	default:
+		return setting, "", nil, model.NewError(model.ErrorInvalid, "PAYMENT_CHANNEL_NOT_SUPPORTED", "暂不支持该支付渠道")
+	}
+	if !enabled {
+		return setting, "", nil, model.NewError(model.ErrorInvalid, "PAYMENT_CHANNEL_DISABLED", "当前产品未开启该支付渠道")
+	}
+	if accountCode == "" {
+		return setting, "", nil, model.NewError(model.ErrorInvalid, "PAYMENT_CHANNEL_NOT_CONFIGURED", "当前产品与套餐均未配置该渠道收单账号")
+	}
+	creds, err := u.loadAccountCredentialsByCode(ctx, accountCode, channel)
+	if err != nil {
+		return setting, "", nil, err
+	}
+	return setting, notifyTpl, creds, nil
+}
+
+// normalizeAndValidateTradeType 规范化并校验不同渠道支持的终端支付形态。
+func normalizeAndValidateTradeType(channel int, raw string) (string, error) {
+	tradeType := strings.ToLower(strings.TrimSpace(raw))
+	switch channel {
+	case sharedmodel.PayChannelAlipay:
+		if tradeType == "" {
+			tradeType = sharedmodel.PayTradeTypePage
+		}
+		if !sharedmodel.IsValidAlipayTradeType(tradeType) {
+			return "", model.NewError(model.ErrorInvalid, "INVALID_TRADE_TYPE", "支付宝仅支持 page / wap / app / qr 端形态")
+		}
+		return tradeType, nil
+	case sharedmodel.PayChannelWechat:
+		if tradeType == "" {
+			tradeType = sharedmodel.PayTradeTypeH5
+		}
+		if !sharedmodel.IsValidWechatTradeType(tradeType) {
+			return "", model.NewError(model.ErrorInvalid, "INVALID_TRADE_TYPE", "微信支付仅支持 jsapi / h5 / miniapp / app / qr 端形态")
+		}
+		return tradeType, nil
+	default:
+		return "", model.NewError(model.ErrorInvalid, "PAYMENT_CHANNEL_NOT_SUPPORTED", "暂不支持该支付渠道")
+	}
 }
 
 // authorizeOrderAccess 校验调用方为订单归属登录用户或持有合法未过期免登录 payToken。
@@ -347,7 +420,7 @@ func (u *OrderUsecase) attachCheckoutLink(ctx context.Context, target model.Prod
 	view.CheckoutURL = appendQueryParams(base, map[string]string{"token": token})
 }
 
-// buildReturnURL 构造支付宝同步回跳地址（即该笔订单的公共收银台 URL 并附带 returning=1）。
+// buildReturnURL 构造同步回跳地址（即该笔订单的公共收银台 URL 并附带 returning=1）。
 func (u *OrderUsecase) buildReturnURL(setting sharedmodel.PaymentChannelsSetting, target model.ProductTarget, orderNo string, expireAt *time.Time, payToken string) string {
 	token := strings.TrimSpace(payToken)
 	if token == "" && u.tokens != nil {
@@ -435,7 +508,7 @@ func (u *OrderUsecase) loadAccountCredentialsByID(ctx context.Context, id int) (
 	return creds, nil
 }
 
-// bestEffortClosePreviousPay 在切换渠道/账号/端形态重拉时尽力关闭上一笔渠道待付交易。
+// bestEffortClosePreviousPay 在切换渠道/账号/端形态重拉时使用上次持久化 pay_seq 尽力关闭旧渠道待付交易。
 func (u *OrderUsecase) bestEffortClosePreviousPay(ctx context.Context, payCtx model.OrderPayContext) {
 	if payCtx.LastPayChannel <= 0 || payCtx.PayAccountID <= 0 {
 		return
@@ -448,41 +521,37 @@ func (u *OrderUsecase) bestEffortClosePreviousPay(ctx context.Context, payCtx mo
 	if err != nil {
 		return
 	}
+	closeOrderNo := gw.ExternalOrderNo(payCtx.View.OrderNo, payCtx.PaySeq)
 	closeCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
-	_ = gw.ClosePay(closeCtx, paygateway.ClosePayRequest{OrderNo: payCtx.View.OrderNo, Credentials: creds})
+	_ = gw.ClosePay(closeCtx, paygateway.ClosePayRequest{OrderNo: closeOrderNo, Credentials: creds})
 }
 
-// renderURL 替换模板中的全局 url_vars（含默认本地 common_url 回退）与运行时占位符。
+// renderURL 通过统一 paygateway.RenderNotifyURL 替换全局 url_vars 与运行时占位符。
 func (u *OrderUsecase) renderURL(tpl string, runtimeVars map[string]string) string {
-	vars := map[string]string{
-		"api_url":    "http://127.0.0.1:8000",
-		"common_url": "http://127.0.0.1:8002",
-	}
+	var urlVars map[string]string
 	if u.config != nil {
-		for k, v := range u.config.URLVars {
-			if strings.TrimSpace(v) != "" {
-				vars[k] = strings.TrimSpace(v)
-			}
-		}
+		urlVars = u.config.URLVars
 	}
-	rendered, err := conf.ResolveURLTemplate(tpl, vars, runtimeVars)
-	if err != nil {
-		return tpl
-	}
-	return rendered
+	return paygateway.RenderNotifyURL(urlVars, tpl, runtimeVars)
 }
 
-// toSettleInput 将网关验证通过的标准支付事件转换为仓储层转正入账参数。
-func toSettleInput(ev paygateway.VerifiedPayEvent) model.SettleOrderInput {
+// toSettleInput 将网关验证通过的标准支付事件转换为仓储层转正入账参数（含商户号与渠道实付单号快照）。
+func toSettleInput(creds *paygateway.AccountCredentials, ev paygateway.VerifiedPayEvent) model.SettleOrderInput {
+	mchID := strings.TrimSpace(ev.MchID)
+	if mchID == "" && creds != nil {
+		mchID = strings.TrimSpace(creds.MchID)
+	}
 	return model.SettleOrderInput{
-		OrderNo:        ev.OrderNo,
-		PayChannel:     ev.Channel,
-		PayAccountID:   ev.AccountID,
-		ChannelTradeNo: ev.ChannelTradeNo,
-		PaidCents:      ev.PaidCents,
-		PaidAt:         ev.PaidAt,
-		PayNotifyRaw:   ev.RawPayload,
+		OrderNo:           ev.OrderNo,
+		PayChannel:        ev.Channel,
+		PayAccountID:      ev.AccountID,
+		PayMchID:          mchID,
+		ChannelTradeNo:    ev.ChannelTradeNo,
+		ChannelOutTradeNo: ev.OutTradeNo,
+		PaidCents:         ev.PaidCents,
+		PaidAt:            ev.PaidAt,
+		PayNotifyRaw:      ev.RawPayload,
 	}
 }
 

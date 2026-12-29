@@ -38,35 +38,39 @@ type adminOrderExtraDTO struct {
 }
 
 type adminOrderResponse struct {
-	ID               int                           `json:"id"`
-	OrderNo          string                        `json:"orderNo"`
-	BizOrderNo       string                        `json:"bizOrderNo"`
-	SourceClient     string                        `json:"sourceClient"`
-	UserID           int                           `json:"userId"`
-	PlanID           int                           `json:"planId"`
-	PlanType         int                           `json:"planType"`
-	PlanName         string                        `json:"planName"`
-	PlanSnapshot     sharedmodel.OrderPlanSnapshot `json:"planSnapshot"`
-	Currency         string                        `json:"currency"`
-	IsCustomPrice    bool                          `json:"isCustomPrice"`
-	PlanPriceCents   int64                         `json:"planPriceCents"`
-	OrderAmountCents int64                         `json:"orderAmountCents"`
-	DiscountCents    int64                         `json:"discountCents"`
-	PaidCents        int64                         `json:"paidCents"`
-	RefundedCents    int64                         `json:"refundedCents"`
-	UserCouponID     int                           `json:"userCouponId"`
-	CouponID         int                           `json:"couponId"`
-	PayChannel       int                           `json:"payChannel"`
-	ChannelTradeNo   string                        `json:"channelTradeNo"`
-	PayStatus        int                           `json:"payStatus"`
-	FulfillStatus    int                           `json:"fulfillStatus"`
-	NotifyURL        string                        `json:"notifyUrl"`
-	Params           map[string]any                `json:"params"`
-	OrderCreatedAt   time.Time                     `json:"orderCreatedAt"`
-	PaidAt           time.Time                     `json:"paidAt"`
-	FulfilledAt      *time.Time                    `json:"fulfilledAt,omitempty"`
-	RefundedAt       *time.Time                    `json:"refundedAt,omitempty"`
-	Extra            *adminOrderExtraDTO           `json:"extra,omitempty"`
+	ID                 int                           `json:"id"`
+	OrderNo            string                        `json:"orderNo"`
+	BizOrderNo         string                        `json:"bizOrderNo"`
+	SourceClient       string                        `json:"sourceClient"`
+	UserID             int                           `json:"userId"`
+	PlanID             int                           `json:"planId"`
+	PlanType           int                           `json:"planType"`
+	PlanName           string                        `json:"planName"`
+	PlanSnapshot       sharedmodel.OrderPlanSnapshot `json:"planSnapshot"`
+	Currency           string                        `json:"currency"`
+	IsCustomPrice      bool                          `json:"isCustomPrice"`
+	PlanPriceCents     int64                         `json:"planPriceCents"`
+	OrderAmountCents   int64                         `json:"orderAmountCents"`
+	DiscountCents      int64                         `json:"discountCents"`
+	PaidCents          int64                         `json:"paidCents"`
+	RefundedCents      int64                         `json:"refundedCents"`
+	UserCouponID       int                           `json:"userCouponId"`
+	CouponID           int                           `json:"couponId"`
+	PayChannel         int                           `json:"payChannel"`
+	PayMchID           string                        `json:"payMchId"`
+	ChannelTradeNo     string                        `json:"channelTradeNo"`
+	ChannelOutTradeNo  string                        `json:"channelOutTradeNo"`
+	DuplicateOfOrderNo string                        `json:"duplicateOfOrderNo,omitempty"`
+	DerivedOrderNos    []string                      `json:"derivedOrderNos,omitempty"`
+	PayStatus          int                           `json:"payStatus"`
+	FulfillStatus      int                           `json:"fulfillStatus"`
+	NotifyURL          string                        `json:"notifyUrl"`
+	Params             map[string]any                `json:"params"`
+	OrderCreatedAt     time.Time                     `json:"orderCreatedAt"`
+	PaidAt             time.Time                     `json:"paidAt"`
+	FulfilledAt        *time.Time                    `json:"fulfilledAt,omitempty"`
+	RefundedAt         *time.Time                    `json:"refundedAt,omitempty"`
+	Extra              *adminOrderExtraDTO           `json:"extra,omitempty"`
 }
 
 type adminTempOrderResponse struct {
@@ -175,13 +179,17 @@ func (s *OrderServer) ListOrders(ctx *gin.Context) {
 		return
 	}
 	currentPage := parsePage(ctx)
+	onlyDupRaw := strings.ToLower(strings.TrimSpace(ctx.Query("onlyDuplicate")))
 	items, total, err := s.orders.ListOrders(ctx.Request.Context(), prod.ID, model.AdminOrderListFilter{
-		UserID:        userID,
-		OrderNo:       strings.TrimSpace(ctx.Query("orderNo")),
-		BizOrderNo:    strings.TrimSpace(ctx.Query("bizOrderNo")),
-		PlanID:        planID,
-		PayStatus:     payStatus,
-		FulfillStatus: fulfillStatus,
+		UserID:            userID,
+		OrderNo:           strings.TrimSpace(ctx.Query("orderNo")),
+		BizOrderNo:        strings.TrimSpace(ctx.Query("bizOrderNo")),
+		ChannelOutTradeNo: strings.TrimSpace(ctx.Query("channelOutTradeNo")),
+		PayMchID:          strings.TrimSpace(ctx.Query("payMchId")),
+		OnlyDuplicate:     onlyDupRaw == "1" || onlyDupRaw == "true",
+		PlanID:            planID,
+		PayStatus:         payStatus,
+		FulfillStatus:     fulfillStatus,
 	}, currentPage)
 	if err != nil {
 		writeError(ctx, err)
@@ -468,34 +476,38 @@ func (s *OrderServer) RetryCallback(ctx *gin.Context) {
 // toAdminOrderResponse 将正式订单领域对象转换为管理端响应 DTO。
 func toAdminOrderResponse(item model.AdminOrder) adminOrderResponse {
 	out := adminOrderResponse{
-		ID:               item.ID,
-		OrderNo:          item.OrderNo,
-		BizOrderNo:       item.BizOrderNo,
-		SourceClient:     item.SourceClient,
-		UserID:           item.UserID,
-		PlanID:           item.PlanID,
-		PlanType:         item.PlanType,
-		PlanName:         item.PlanName,
-		PlanSnapshot:     item.PlanSnapshot,
-		Currency:         item.Currency,
-		IsCustomPrice:    item.IsCustomPrice,
-		PlanPriceCents:   item.PlanPriceCents,
-		OrderAmountCents: item.OrderAmountCents,
-		DiscountCents:    item.DiscountCents,
-		PaidCents:        item.PaidCents,
-		RefundedCents:    item.RefundedCents,
-		UserCouponID:     item.UserCouponID,
-		CouponID:         item.CouponID,
-		PayChannel:       item.PayChannel,
-		ChannelTradeNo:   item.ChannelTradeNo,
-		PayStatus:        item.PayStatus,
-		FulfillStatus:    item.FulfillStatus,
-		NotifyURL:        item.NotifyURL,
-		Params:           item.Params,
-		OrderCreatedAt:   item.OrderCreatedAt,
-		PaidAt:           item.PaidAt,
-		FulfilledAt:      item.FulfilledAt,
-		RefundedAt:       item.RefundedAt,
+		ID:                 item.ID,
+		OrderNo:            item.OrderNo,
+		BizOrderNo:         item.BizOrderNo,
+		SourceClient:       item.SourceClient,
+		UserID:             item.UserID,
+		PlanID:             item.PlanID,
+		PlanType:           item.PlanType,
+		PlanName:           item.PlanName,
+		PlanSnapshot:       item.PlanSnapshot,
+		Currency:           item.Currency,
+		IsCustomPrice:      item.IsCustomPrice,
+		PlanPriceCents:     item.PlanPriceCents,
+		OrderAmountCents:   item.OrderAmountCents,
+		DiscountCents:      item.DiscountCents,
+		PaidCents:          item.PaidCents,
+		RefundedCents:      item.RefundedCents,
+		UserCouponID:       item.UserCouponID,
+		CouponID:           item.CouponID,
+		PayChannel:         item.PayChannel,
+		PayMchID:           item.PayMchID,
+		ChannelTradeNo:     item.ChannelTradeNo,
+		ChannelOutTradeNo:  item.ChannelOutTradeNo,
+		DuplicateOfOrderNo: item.DuplicateOfOrderNo,
+		DerivedOrderNos:    item.DerivedOrderNos,
+		PayStatus:          item.PayStatus,
+		FulfillStatus:      item.FulfillStatus,
+		NotifyURL:          item.NotifyURL,
+		Params:             item.Params,
+		OrderCreatedAt:     item.OrderCreatedAt,
+		PaidAt:             item.PaidAt,
+		FulfilledAt:        item.FulfilledAt,
+		RefundedAt:         item.RefundedAt,
 	}
 	if item.Extra != nil {
 		out.Extra = &adminOrderExtraDTO{

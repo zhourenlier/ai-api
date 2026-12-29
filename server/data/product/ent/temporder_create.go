@@ -241,6 +241,20 @@ func (_c *TempOrderCreate) SetNillableLastTradeType(v *string) *TempOrderCreate 
 	return _c
 }
 
+// SetPaySeq sets the "pay_seq" field.
+func (_c *TempOrderCreate) SetPaySeq(v int) *TempOrderCreate {
+	_c.mutation.SetPaySeq(v)
+	return _c
+}
+
+// SetNillablePaySeq sets the "pay_seq" field if the given value is not nil.
+func (_c *TempOrderCreate) SetNillablePaySeq(v *int) *TempOrderCreate {
+	if v != nil {
+		_c.SetPaySeq(*v)
+	}
+	return _c
+}
+
 // SetNotifyURL sets the "notify_url" field.
 func (_c *TempOrderCreate) SetNotifyURL(v string) *TempOrderCreate {
 	_c.mutation.SetNotifyURL(v)
@@ -452,6 +466,10 @@ func (_c *TempOrderCreate) defaults() {
 		v := temporder.DefaultLastTradeType
 		_c.mutation.SetLastTradeType(v)
 	}
+	if _, ok := _c.mutation.PaySeq(); !ok {
+		v := temporder.DefaultPaySeq
+		_c.mutation.SetPaySeq(v)
+	}
 	if _, ok := _c.mutation.NotifyURL(); !ok {
 		v := temporder.DefaultNotifyURL
 		_c.mutation.SetNotifyURL(v)
@@ -584,6 +602,9 @@ func (_c *TempOrderCreate) check() error {
 		if err := temporder.LastTradeTypeValidator(v); err != nil {
 			return &ValidationError{Name: "last_trade_type", err: fmt.Errorf(`ent: validator failed for field "TempOrder.last_trade_type": %w`, err)}
 		}
+	}
+	if _, ok := _c.mutation.PaySeq(); !ok {
+		return &ValidationError{Name: "pay_seq", err: errors.New(`ent: missing required field "TempOrder.pay_seq"`)}
 	}
 	if _, ok := _c.mutation.NotifyURL(); !ok {
 		return &ValidationError{Name: "notify_url", err: errors.New(`ent: missing required field "TempOrder.notify_url"`)}
@@ -734,6 +755,10 @@ func (_c *TempOrderCreate) createSpec() (*TempOrder, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.LastTradeType(); ok {
 		_spec.SetField(temporder.FieldLastTradeType, field.TypeString, value)
 		_node.LastTradeType = value
+	}
+	if value, ok := _c.mutation.PaySeq(); ok {
+		_spec.SetField(temporder.FieldPaySeq, field.TypeInt, value)
+		_node.PaySeq = value
 	}
 	if value, ok := _c.mutation.NotifyURL(); ok {
 		_spec.SetField(temporder.FieldNotifyURL, field.TypeString, value)
@@ -1118,6 +1143,24 @@ func (u *TempOrderUpsert) SetLastTradeType(v string) *TempOrderUpsert {
 // UpdateLastTradeType sets the "last_trade_type" field to the value that was provided on create.
 func (u *TempOrderUpsert) UpdateLastTradeType() *TempOrderUpsert {
 	u.SetExcluded(temporder.FieldLastTradeType)
+	return u
+}
+
+// SetPaySeq sets the "pay_seq" field.
+func (u *TempOrderUpsert) SetPaySeq(v int) *TempOrderUpsert {
+	u.Set(temporder.FieldPaySeq, v)
+	return u
+}
+
+// UpdatePaySeq sets the "pay_seq" field to the value that was provided on create.
+func (u *TempOrderUpsert) UpdatePaySeq() *TempOrderUpsert {
+	u.SetExcluded(temporder.FieldPaySeq)
+	return u
+}
+
+// AddPaySeq adds v to the "pay_seq" field.
+func (u *TempOrderUpsert) AddPaySeq(v int) *TempOrderUpsert {
+	u.Add(temporder.FieldPaySeq, v)
 	return u
 }
 
@@ -1632,6 +1675,27 @@ func (u *TempOrderUpsertOne) SetLastTradeType(v string) *TempOrderUpsertOne {
 func (u *TempOrderUpsertOne) UpdateLastTradeType() *TempOrderUpsertOne {
 	return u.Update(func(s *TempOrderUpsert) {
 		s.UpdateLastTradeType()
+	})
+}
+
+// SetPaySeq sets the "pay_seq" field.
+func (u *TempOrderUpsertOne) SetPaySeq(v int) *TempOrderUpsertOne {
+	return u.Update(func(s *TempOrderUpsert) {
+		s.SetPaySeq(v)
+	})
+}
+
+// AddPaySeq adds v to the "pay_seq" field.
+func (u *TempOrderUpsertOne) AddPaySeq(v int) *TempOrderUpsertOne {
+	return u.Update(func(s *TempOrderUpsert) {
+		s.AddPaySeq(v)
+	})
+}
+
+// UpdatePaySeq sets the "pay_seq" field to the value that was provided on create.
+func (u *TempOrderUpsertOne) UpdatePaySeq() *TempOrderUpsertOne {
+	return u.Update(func(s *TempOrderUpsert) {
+		s.UpdatePaySeq()
 	})
 }
 
@@ -2333,6 +2397,27 @@ func (u *TempOrderUpsertBulk) SetLastTradeType(v string) *TempOrderUpsertBulk {
 func (u *TempOrderUpsertBulk) UpdateLastTradeType() *TempOrderUpsertBulk {
 	return u.Update(func(s *TempOrderUpsert) {
 		s.UpdateLastTradeType()
+	})
+}
+
+// SetPaySeq sets the "pay_seq" field.
+func (u *TempOrderUpsertBulk) SetPaySeq(v int) *TempOrderUpsertBulk {
+	return u.Update(func(s *TempOrderUpsert) {
+		s.SetPaySeq(v)
+	})
+}
+
+// AddPaySeq adds v to the "pay_seq" field.
+func (u *TempOrderUpsertBulk) AddPaySeq(v int) *TempOrderUpsertBulk {
+	return u.Update(func(s *TempOrderUpsert) {
+		s.AddPaySeq(v)
+	})
+}
+
+// UpdatePaySeq sets the "pay_seq" field to the value that was provided on create.
+func (u *TempOrderUpsertBulk) UpdatePaySeq() *TempOrderUpsertBulk {
+	return u.Update(func(s *TempOrderUpsert) {
+		s.UpdatePaySeq()
 	})
 }
 

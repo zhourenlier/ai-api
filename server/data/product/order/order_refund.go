@@ -154,8 +154,8 @@ func (p *OrderRefundProvider) UpdateChannelResult(ctx context.Context, refundNo,
 	return err
 }
 
-// ListProcessingBefore 查询创建时间早于指定阈值且仍处于处理中（status=1）的三方渠道退款单，供 Worker 对账轮询。
-func (p *OrderRefundProvider) ListProcessingBefore(ctx context.Context, cutoff time.Time, limit int) ([]*ent.OrderRefund, error) {
+// ListProcessingBetween 查询创建时间落在指定窗口内且仍处于处理中（status=1）的三方渠道退款单，供 Worker 对账轮询（防止历史卡单挤占名额）。
+func (p *OrderRefundProvider) ListProcessingBetween(ctx context.Context, minCreatedAt, maxCreatedAt time.Time, limit int) ([]*ent.OrderRefund, error) {
 	if limit <= 0 {
 		limit = 50
 	}
@@ -163,7 +163,8 @@ func (p *OrderRefundProvider) ListProcessingBefore(ctx context.Context, cutoff t
 		Where(
 			orderrefund.StatusEQ(sharedmodel.OrderRefundStatusProcessing),
 			orderrefund.PayChannelNEQ(sharedmodel.PayChannelCoupon),
-			orderrefund.CreatedAtLTE(cutoff),
+			orderrefund.CreatedAtGTE(minCreatedAt),
+			orderrefund.CreatedAtLTE(maxCreatedAt),
 		).
 		Order(ent.Asc(orderrefund.FieldID)).
 		Limit(limit).

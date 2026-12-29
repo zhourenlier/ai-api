@@ -27,19 +27,27 @@ type OrderRepository interface {
 	GetPaymentAccountByCode(ctx context.Context, code string) (*model.PaymentAccountRecord, error)
 	GetPaymentAccountByID(ctx context.Context, id int) (*model.PaymentAccountRecord, error)
 	GetOrderPayContext(ctx context.Context, productID int, orderNo string) (model.OrderPayContext, error)
-	UpdateTempOrderPayAttempt(ctx context.Context, productID int, orderNo string, payAccountID, payChannel int, tradeType string) error
+	UpdateTempOrderPayAttempt(ctx context.Context, input model.UpdatePayAttemptInput) error
 	SettleTempOrder(ctx context.Context, productID int, input model.SettleOrderInput) (model.OrderPaidConfirmResult, error)
+	GetWechatOAuthSecretCipherByAppID(ctx context.Context, appID string) (string, error)
+	FindUserWechatOpenID(ctx context.Context, productID, userID int, appID string) (string, error)
 }
 
 type orderRepository struct {
-	manager  *productdata.ProductDBManager
-	accounts *defaultdata.PaymentAccountProvider
-	cache    *redisx.Cache
+	manager   *productdata.ProductDBManager
+	accounts  *defaultdata.PaymentAccountProvider
+	oauthApps *defaultdata.OAuthAppProvider
+	cache     *redisx.Cache
 }
 
 // NewOrderRepository 创建经 ProductDBManager、主库账号池与 Redis 读缓存路由的用户端订单仓储实现。
-func NewOrderRepository(manager *productdata.ProductDBManager, accounts *defaultdata.PaymentAccountProvider, cache *redisx.Cache) OrderRepository {
-	return &orderRepository{manager: manager, accounts: accounts, cache: cache}
+func NewOrderRepository(
+	manager *productdata.ProductDBManager,
+	accounts *defaultdata.PaymentAccountProvider,
+	oauthApps *defaultdata.OAuthAppProvider,
+	cache *redisx.Cache,
+) OrderRepository {
+	return &orderRepository{manager: manager, accounts: accounts, oauthApps: oauthApps, cache: cache}
 }
 
 // Preview 基于单套餐与可选优惠券实时试算原价、改价、减免金额与应付金额。

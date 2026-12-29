@@ -58,6 +58,8 @@ func (u *WebhookUsecase) HandlePaymentNotify(ctx context.Context, req commonmode
 	switch provider {
 	case "alipay":
 		return u.handleAlipayNotify(ctx, req)
+	case "wechat":
+		return u.handleWechatNotify(ctx, req)
 	default:
 		return textResp(404, "unsupported provider"), commonmodel.ErrUnsupportedProvider
 	}
@@ -100,7 +102,7 @@ func (u *WebhookUsecase) handleAlipayNotify(ctx context.Context, req commonmodel
 	return u.handleAlipayPayNotify(ctx, gw, creds, req, meta.ProductID)
 }
 
-// handleAlipayPayNotify 验签支付宝支付通知、执行产品子库转正事务、防跨渠道双付并发布履约事件。
+// handleAlipayPayNotify 验签支付宝支付通知并交由统一入账编排完成转正/重复付款建单与履约事件投递。
 func (u *WebhookUsecase) handleAlipayPayNotify(
 	ctx context.Context,
 	gw paygateway.Gateway,
@@ -116,77 +118,17 @@ func (u *WebhookUsecase) handleAlipayPayNotify(
 		u.logWarn("alipay pay notify verify failed", "account_code", creds.Code, "error", err)
 		return textResp(400, "failure"), commonmodel.ErrInvalidWebhookSignature
 	}
-	if productID <= 0 {
-		productID = alipay.DecodePassback(ev.PassbackParams).ProductID
-	}
-	if productID <= 0 {
-		u.logError("alipay pay notify missing product_id in passback_params", "order_no", ev.OrderNo, "trade_no", ev.ChannelTradeNo)
-		return textResp(200, "success"), nil
-	}
-
-	settled, err := u.repo.SettleTempOrder(ctx, productID, commonmodel.SettleInput{
-		OrderNo:        ev.OrderNo,
-		PayChannel:     ev.Channel,
-		PayAccountID:   creds.AccountID,
-		ChannelTradeNo: ev.ChannelTradeNo,
-		PaidCents:      ev.PaidCents,
-		PaidAt:         ev.PaidAt,
-		PayNotifyRaw:   ev.RawPayload,
+	return u.settleVerifiedPay(ctx, settleVerifiedPayInput{
+		Gateway:   gw,
+		Creds:     creds,
+		Event:     ev,
+		ProductID: productID,
+		OKResp:    textResp(200, "success"),
+		FailResp:  textResp(500, "failure"),
 	})
-	if err != nil {
-		if errors.Is(err, commonmodel.ErrTempOrderNotFound) {
-			u.logError("order.late_notify_after_purge", "product_id", productID, "order_no", ev.OrderNo, "trade_no", ev.ChannelTradeNo, "paid_cents", ev.PaidCents)
-			return textResp(200, "success"), nil
-		}
-		u.logError("alipay pay notify settle failed", "product_id", productID, "order_no", ev.OrderNo, "error", err)
-		return textResp(500, "failure"), err
-	}
-
-	if settled.DuplicateCrossChannel {
-		u.handleDuplicateCrossChannelPayment(ctx, gw, creds, productID, ev, settled)
-		return textResp(200, "success"), nil
-	}
-	if !settled.AlreadyPaid {
-		u.publishOrderPaid(ctx, productID, settled)
-	}
-	return textResp(200, "success"), nil
 }
 
-// handleDuplicateCrossChannelPayment 记录跨渠道重复付款最高级别资金告警并自动触发第二笔款项原路全额退回。
-func (u *WebhookUsecase) handleDuplicateCrossChannelPayment(
-	ctx context.Context,
-	gw paygateway.Gateway,
-	creds *paygateway.AccountCredentials,
-	productID int,
-	ev paygateway.VerifiedPayEvent,
-	settled commonmodel.SettleResult,
-) {
-	u.logError("order.duplicate_payment_detected",
-		"product_id", productID,
-		"order_no", ev.OrderNo,
-		"existing_channel", settled.ExistingPayChannel,
-		"existing_trade_no", settled.ExistingTradeNo,
-		"duplicate_channel", ev.Channel,
-		"duplicate_trade_no", ev.ChannelTradeNo,
-		"duplicate_cents", ev.PaidCents,
-	)
-	refundNo := sharedmodel.GenerateRefundNo(time.Now().UTC())
-	refundCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
-	defer cancel()
-	if _, refErr := gw.InitiateRefund(refundCtx, paygateway.RefundRequest{
-		RefundNo:       refundNo,
-		OrderNo:        ev.OrderNo,
-		ChannelTradeNo: ev.ChannelTradeNo,
-		RefundCents:    ev.PaidCents,
-		Reason:         "系统检测到跨渠道重复付款自动原路退回",
-		Credentials:    creds,
-	}); refErr != nil {
-		u.logError("order.duplicate_payment_auto_refund_failed",
-			"product_id", productID, "order_no", ev.OrderNo, "duplicate_trade_no", ev.ChannelTradeNo, "error", refErr)
-	}
-}
-
-// handleAlipayRefundNotify 验签支付宝退款异步通知并投递 product.order.refunded 事件。
+// handleAlipayRefundNotify 验签支付宝退款异步通知并交由统一退款编排推进状态。
 func (u *WebhookUsecase) handleAlipayRefundNotify(
 	ctx context.Context,
 	gw paygateway.Gateway,
@@ -201,27 +143,13 @@ func (u *WebhookUsecase) handleAlipayRefundNotify(
 		}
 		return textResp(400, "failure"), commonmodel.ErrInvalidWebhookSignature
 	}
-	if productID <= 0 {
-		productID = alipay.DecodePassback(ev.PassbackParams).ProductID
-	}
-	if productID <= 0 {
-		return textResp(200, "success"), nil
-	}
-	confirmed, err := u.repo.ConfirmAsyncRefund(ctx, productID, commonmodel.RefundConfirmInput{
-		RefundNo:        ev.RefundNo,
-		OrderNo:         ev.OrderNo,
-		ChannelRefundNo: ev.ChannelRefundNo,
-		RawPayload:      ev.RawPayload,
-		Now:             time.Now().UTC(),
+	return u.settleVerifiedRefund(ctx, settleVerifiedRefundInput{
+		Gateway:   gw,
+		Event:     ev,
+		ProductID: productID,
+		OKResp:    textResp(200, "success"),
+		FailResp:  textResp(500, "failure"),
 	})
-	if err != nil {
-		u.logWarn("alipay refund notify confirm failed", "product_id", productID, "order_no", ev.OrderNo, "error", err)
-		return textResp(200, "success"), nil
-	}
-	if !confirmed.AlreadyFinished {
-		u.publishOrderRefunded(ctx, productID, confirmed)
-	}
-	return textResp(200, "success"), nil
 }
 
 // resolveAlipayAccount 按 URL account_code -> passback_params account_id -> app_id 优先级定位支付宝账号。
@@ -299,6 +227,11 @@ func (u *WebhookUsecase) publishOrderRefunded(ctx context.Context, productID int
 // textResp 构造纯文本协议响应对象。
 func textResp(status int, body string) commonmodel.WebhookNotifyResult {
 	return commonmodel.WebhookNotifyResult{HTTPStatus: status, ContentType: "text/plain; charset=utf-8", Body: body}
+}
+
+// jsonResp 构造 JSON 协议响应对象（用于微信 APIv3 异步回调响应）。
+func jsonResp(status int, body string) commonmodel.WebhookNotifyResult {
+	return commonmodel.WebhookNotifyResult{HTTPStatus: status, ContentType: "application/json; charset=utf-8", Body: body}
 }
 
 // logWarn 安全记录警告级别结构化日志。

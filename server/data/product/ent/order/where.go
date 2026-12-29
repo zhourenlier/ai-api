@@ -144,9 +144,24 @@ func PayAccountID(v int) predicate.Order {
 	return predicate.Order(sql.FieldEQ(FieldPayAccountID, v))
 }
 
+// PayMchID applies equality check predicate on the "pay_mch_id" field. It's identical to PayMchIDEQ.
+func PayMchID(v string) predicate.Order {
+	return predicate.Order(sql.FieldEQ(FieldPayMchID, v))
+}
+
 // ChannelTradeNo applies equality check predicate on the "channel_trade_no" field. It's identical to ChannelTradeNoEQ.
 func ChannelTradeNo(v string) predicate.Order {
 	return predicate.Order(sql.FieldEQ(FieldChannelTradeNo, v))
+}
+
+// ChannelOutTradeNo applies equality check predicate on the "channel_out_trade_no" field. It's identical to ChannelOutTradeNoEQ.
+func ChannelOutTradeNo(v string) predicate.Order {
+	return predicate.Order(sql.FieldEQ(FieldChannelOutTradeNo, v))
+}
+
+// DuplicateOfOrderNo applies equality check predicate on the "duplicate_of_order_no" field. It's identical to DuplicateOfOrderNoEQ.
+func DuplicateOfOrderNo(v string) predicate.Order {
+	return predicate.Order(sql.FieldEQ(FieldDuplicateOfOrderNo, v))
 }
 
 // PayStatus applies equality check predicate on the "pay_status" field. It's identical to PayStatusEQ.
@@ -1009,6 +1024,71 @@ func PayAccountIDLTE(v int) predicate.Order {
 	return predicate.Order(sql.FieldLTE(FieldPayAccountID, v))
 }
 
+// PayMchIDEQ applies the EQ predicate on the "pay_mch_id" field.
+func PayMchIDEQ(v string) predicate.Order {
+	return predicate.Order(sql.FieldEQ(FieldPayMchID, v))
+}
+
+// PayMchIDNEQ applies the NEQ predicate on the "pay_mch_id" field.
+func PayMchIDNEQ(v string) predicate.Order {
+	return predicate.Order(sql.FieldNEQ(FieldPayMchID, v))
+}
+
+// PayMchIDIn applies the In predicate on the "pay_mch_id" field.
+func PayMchIDIn(vs ...string) predicate.Order {
+	return predicate.Order(sql.FieldIn(FieldPayMchID, vs...))
+}
+
+// PayMchIDNotIn applies the NotIn predicate on the "pay_mch_id" field.
+func PayMchIDNotIn(vs ...string) predicate.Order {
+	return predicate.Order(sql.FieldNotIn(FieldPayMchID, vs...))
+}
+
+// PayMchIDGT applies the GT predicate on the "pay_mch_id" field.
+func PayMchIDGT(v string) predicate.Order {
+	return predicate.Order(sql.FieldGT(FieldPayMchID, v))
+}
+
+// PayMchIDGTE applies the GTE predicate on the "pay_mch_id" field.
+func PayMchIDGTE(v string) predicate.Order {
+	return predicate.Order(sql.FieldGTE(FieldPayMchID, v))
+}
+
+// PayMchIDLT applies the LT predicate on the "pay_mch_id" field.
+func PayMchIDLT(v string) predicate.Order {
+	return predicate.Order(sql.FieldLT(FieldPayMchID, v))
+}
+
+// PayMchIDLTE applies the LTE predicate on the "pay_mch_id" field.
+func PayMchIDLTE(v string) predicate.Order {
+	return predicate.Order(sql.FieldLTE(FieldPayMchID, v))
+}
+
+// PayMchIDContains applies the Contains predicate on the "pay_mch_id" field.
+func PayMchIDContains(v string) predicate.Order {
+	return predicate.Order(sql.FieldContains(FieldPayMchID, v))
+}
+
+// PayMchIDHasPrefix applies the HasPrefix predicate on the "pay_mch_id" field.
+func PayMchIDHasPrefix(v string) predicate.Order {
+	return predicate.Order(sql.FieldHasPrefix(FieldPayMchID, v))
+}
+
+// PayMchIDHasSuffix applies the HasSuffix predicate on the "pay_mch_id" field.
+func PayMchIDHasSuffix(v string) predicate.Order {
+	return predicate.Order(sql.FieldHasSuffix(FieldPayMchID, v))
+}
+
+// PayMchIDEqualFold applies the EqualFold predicate on the "pay_mch_id" field.
+func PayMchIDEqualFold(v string) predicate.Order {
+	return predicate.Order(sql.FieldEqualFold(FieldPayMchID, v))
+}
+
+// PayMchIDContainsFold applies the ContainsFold predicate on the "pay_mch_id" field.
+func PayMchIDContainsFold(v string) predicate.Order {
+	return predicate.Order(sql.FieldContainsFold(FieldPayMchID, v))
+}
+
 // ChannelTradeNoEQ applies the EQ predicate on the "channel_trade_no" field.
 func ChannelTradeNoEQ(v string) predicate.Order {
 	return predicate.Order(sql.FieldEQ(FieldChannelTradeNo, v))
@@ -1072,6 +1152,136 @@ func ChannelTradeNoEqualFold(v string) predicate.Order {
 // ChannelTradeNoContainsFold applies the ContainsFold predicate on the "channel_trade_no" field.
 func ChannelTradeNoContainsFold(v string) predicate.Order {
 	return predicate.Order(sql.FieldContainsFold(FieldChannelTradeNo, v))
+}
+
+// ChannelOutTradeNoEQ applies the EQ predicate on the "channel_out_trade_no" field.
+func ChannelOutTradeNoEQ(v string) predicate.Order {
+	return predicate.Order(sql.FieldEQ(FieldChannelOutTradeNo, v))
+}
+
+// ChannelOutTradeNoNEQ applies the NEQ predicate on the "channel_out_trade_no" field.
+func ChannelOutTradeNoNEQ(v string) predicate.Order {
+	return predicate.Order(sql.FieldNEQ(FieldChannelOutTradeNo, v))
+}
+
+// ChannelOutTradeNoIn applies the In predicate on the "channel_out_trade_no" field.
+func ChannelOutTradeNoIn(vs ...string) predicate.Order {
+	return predicate.Order(sql.FieldIn(FieldChannelOutTradeNo, vs...))
+}
+
+// ChannelOutTradeNoNotIn applies the NotIn predicate on the "channel_out_trade_no" field.
+func ChannelOutTradeNoNotIn(vs ...string) predicate.Order {
+	return predicate.Order(sql.FieldNotIn(FieldChannelOutTradeNo, vs...))
+}
+
+// ChannelOutTradeNoGT applies the GT predicate on the "channel_out_trade_no" field.
+func ChannelOutTradeNoGT(v string) predicate.Order {
+	return predicate.Order(sql.FieldGT(FieldChannelOutTradeNo, v))
+}
+
+// ChannelOutTradeNoGTE applies the GTE predicate on the "channel_out_trade_no" field.
+func ChannelOutTradeNoGTE(v string) predicate.Order {
+	return predicate.Order(sql.FieldGTE(FieldChannelOutTradeNo, v))
+}
+
+// ChannelOutTradeNoLT applies the LT predicate on the "channel_out_trade_no" field.
+func ChannelOutTradeNoLT(v string) predicate.Order {
+	return predicate.Order(sql.FieldLT(FieldChannelOutTradeNo, v))
+}
+
+// ChannelOutTradeNoLTE applies the LTE predicate on the "channel_out_trade_no" field.
+func ChannelOutTradeNoLTE(v string) predicate.Order {
+	return predicate.Order(sql.FieldLTE(FieldChannelOutTradeNo, v))
+}
+
+// ChannelOutTradeNoContains applies the Contains predicate on the "channel_out_trade_no" field.
+func ChannelOutTradeNoContains(v string) predicate.Order {
+	return predicate.Order(sql.FieldContains(FieldChannelOutTradeNo, v))
+}
+
+// ChannelOutTradeNoHasPrefix applies the HasPrefix predicate on the "channel_out_trade_no" field.
+func ChannelOutTradeNoHasPrefix(v string) predicate.Order {
+	return predicate.Order(sql.FieldHasPrefix(FieldChannelOutTradeNo, v))
+}
+
+// ChannelOutTradeNoHasSuffix applies the HasSuffix predicate on the "channel_out_trade_no" field.
+func ChannelOutTradeNoHasSuffix(v string) predicate.Order {
+	return predicate.Order(sql.FieldHasSuffix(FieldChannelOutTradeNo, v))
+}
+
+// ChannelOutTradeNoEqualFold applies the EqualFold predicate on the "channel_out_trade_no" field.
+func ChannelOutTradeNoEqualFold(v string) predicate.Order {
+	return predicate.Order(sql.FieldEqualFold(FieldChannelOutTradeNo, v))
+}
+
+// ChannelOutTradeNoContainsFold applies the ContainsFold predicate on the "channel_out_trade_no" field.
+func ChannelOutTradeNoContainsFold(v string) predicate.Order {
+	return predicate.Order(sql.FieldContainsFold(FieldChannelOutTradeNo, v))
+}
+
+// DuplicateOfOrderNoEQ applies the EQ predicate on the "duplicate_of_order_no" field.
+func DuplicateOfOrderNoEQ(v string) predicate.Order {
+	return predicate.Order(sql.FieldEQ(FieldDuplicateOfOrderNo, v))
+}
+
+// DuplicateOfOrderNoNEQ applies the NEQ predicate on the "duplicate_of_order_no" field.
+func DuplicateOfOrderNoNEQ(v string) predicate.Order {
+	return predicate.Order(sql.FieldNEQ(FieldDuplicateOfOrderNo, v))
+}
+
+// DuplicateOfOrderNoIn applies the In predicate on the "duplicate_of_order_no" field.
+func DuplicateOfOrderNoIn(vs ...string) predicate.Order {
+	return predicate.Order(sql.FieldIn(FieldDuplicateOfOrderNo, vs...))
+}
+
+// DuplicateOfOrderNoNotIn applies the NotIn predicate on the "duplicate_of_order_no" field.
+func DuplicateOfOrderNoNotIn(vs ...string) predicate.Order {
+	return predicate.Order(sql.FieldNotIn(FieldDuplicateOfOrderNo, vs...))
+}
+
+// DuplicateOfOrderNoGT applies the GT predicate on the "duplicate_of_order_no" field.
+func DuplicateOfOrderNoGT(v string) predicate.Order {
+	return predicate.Order(sql.FieldGT(FieldDuplicateOfOrderNo, v))
+}
+
+// DuplicateOfOrderNoGTE applies the GTE predicate on the "duplicate_of_order_no" field.
+func DuplicateOfOrderNoGTE(v string) predicate.Order {
+	return predicate.Order(sql.FieldGTE(FieldDuplicateOfOrderNo, v))
+}
+
+// DuplicateOfOrderNoLT applies the LT predicate on the "duplicate_of_order_no" field.
+func DuplicateOfOrderNoLT(v string) predicate.Order {
+	return predicate.Order(sql.FieldLT(FieldDuplicateOfOrderNo, v))
+}
+
+// DuplicateOfOrderNoLTE applies the LTE predicate on the "duplicate_of_order_no" field.
+func DuplicateOfOrderNoLTE(v string) predicate.Order {
+	return predicate.Order(sql.FieldLTE(FieldDuplicateOfOrderNo, v))
+}
+
+// DuplicateOfOrderNoContains applies the Contains predicate on the "duplicate_of_order_no" field.
+func DuplicateOfOrderNoContains(v string) predicate.Order {
+	return predicate.Order(sql.FieldContains(FieldDuplicateOfOrderNo, v))
+}
+
+// DuplicateOfOrderNoHasPrefix applies the HasPrefix predicate on the "duplicate_of_order_no" field.
+func DuplicateOfOrderNoHasPrefix(v string) predicate.Order {
+	return predicate.Order(sql.FieldHasPrefix(FieldDuplicateOfOrderNo, v))
+}
+
+// DuplicateOfOrderNoHasSuffix applies the HasSuffix predicate on the "duplicate_of_order_no" field.
+func DuplicateOfOrderNoHasSuffix(v string) predicate.Order {
+	return predicate.Order(sql.FieldHasSuffix(FieldDuplicateOfOrderNo, v))
+}
+
+// DuplicateOfOrderNoEqualFold applies the EqualFold predicate on the "duplicate_of_order_no" field.
+func DuplicateOfOrderNoEqualFold(v string) predicate.Order {
+	return predicate.Order(sql.FieldEqualFold(FieldDuplicateOfOrderNo, v))
+}
+
+// DuplicateOfOrderNoContainsFold applies the ContainsFold predicate on the "duplicate_of_order_no" field.
+func DuplicateOfOrderNoContainsFold(v string) predicate.Order {
+	return predicate.Order(sql.FieldContainsFold(FieldDuplicateOfOrderNo, v))
 }
 
 // PayStatusEQ applies the EQ predicate on the "pay_status" field.

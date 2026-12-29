@@ -51,8 +51,14 @@ const (
 	FieldPayChannel = "pay_channel"
 	// FieldPayAccountID holds the string denoting the pay_account_id field in the database.
 	FieldPayAccountID = "pay_account_id"
+	// FieldPayMchID holds the string denoting the pay_mch_id field in the database.
+	FieldPayMchID = "pay_mch_id"
 	// FieldChannelTradeNo holds the string denoting the channel_trade_no field in the database.
 	FieldChannelTradeNo = "channel_trade_no"
+	// FieldChannelOutTradeNo holds the string denoting the channel_out_trade_no field in the database.
+	FieldChannelOutTradeNo = "channel_out_trade_no"
+	// FieldDuplicateOfOrderNo holds the string denoting the duplicate_of_order_no field in the database.
+	FieldDuplicateOfOrderNo = "duplicate_of_order_no"
 	// FieldPayStatus holds the string denoting the pay_status field in the database.
 	FieldPayStatus = "pay_status"
 	// FieldFulfillStatus holds the string denoting the fulfill_status field in the database.
@@ -99,7 +105,10 @@ var Columns = []string{
 	FieldCouponID,
 	FieldPayChannel,
 	FieldPayAccountID,
+	FieldPayMchID,
 	FieldChannelTradeNo,
+	FieldChannelOutTradeNo,
+	FieldDuplicateOfOrderNo,
 	FieldPayStatus,
 	FieldFulfillStatus,
 	FieldNotifyURL,
@@ -161,10 +170,22 @@ var (
 	DefaultCouponID int
 	// DefaultPayAccountID holds the default value on creation for the "pay_account_id" field.
 	DefaultPayAccountID int
+	// DefaultPayMchID holds the default value on creation for the "pay_mch_id" field.
+	DefaultPayMchID string
+	// PayMchIDValidator is a validator for the "pay_mch_id" field. It is called by the builders before save.
+	PayMchIDValidator func(string) error
 	// DefaultChannelTradeNo holds the default value on creation for the "channel_trade_no" field.
 	DefaultChannelTradeNo string
 	// ChannelTradeNoValidator is a validator for the "channel_trade_no" field. It is called by the builders before save.
 	ChannelTradeNoValidator func(string) error
+	// DefaultChannelOutTradeNo holds the default value on creation for the "channel_out_trade_no" field.
+	DefaultChannelOutTradeNo string
+	// ChannelOutTradeNoValidator is a validator for the "channel_out_trade_no" field. It is called by the builders before save.
+	ChannelOutTradeNoValidator func(string) error
+	// DefaultDuplicateOfOrderNo holds the default value on creation for the "duplicate_of_order_no" field.
+	DefaultDuplicateOfOrderNo string
+	// DuplicateOfOrderNoValidator is a validator for the "duplicate_of_order_no" field. It is called by the builders before save.
+	DuplicateOfOrderNoValidator func(string) error
 	// DefaultPayStatus holds the default value on creation for the "pay_status" field.
 	DefaultPayStatus int
 	// DefaultFulfillStatus holds the default value on creation for the "fulfill_status" field.
@@ -279,9 +300,24 @@ func ByPayAccountID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldPayAccountID, opts...).ToFunc()
 }
 
+// ByPayMchID orders the results by the pay_mch_id field.
+func ByPayMchID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldPayMchID, opts...).ToFunc()
+}
+
 // ByChannelTradeNo orders the results by the channel_trade_no field.
 func ByChannelTradeNo(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldChannelTradeNo, opts...).ToFunc()
+}
+
+// ByChannelOutTradeNo orders the results by the channel_out_trade_no field.
+func ByChannelOutTradeNo(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldChannelOutTradeNo, opts...).ToFunc()
+}
+
+// ByDuplicateOfOrderNo orders the results by the duplicate_of_order_no field.
+func ByDuplicateOfOrderNo(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldDuplicateOfOrderNo, opts...).ToFunc()
 }
 
 // ByPayStatus orders the results by the pay_status field.

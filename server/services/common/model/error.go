@@ -17,6 +17,8 @@ var (
 	ErrPaymentAccountNotFound = errors.New("payment account not found")
 	// ErrTempOrderNotFound 表示临时订单与正式订单均不存在（可能已过 3 天清理）。
 	ErrTempOrderNotFound = errors.New("temp order not found")
+	// ErrOrderRefundNotFound 表示异步退款通知对应的退款单记录不存在。
+	ErrOrderRefundNotFound = errors.New("order refund not found")
 )
 
 // CheckoutPageView 描述公共支付页轻量模板渲染所需的最小上下文（不包含任何敏感业务数据）。
@@ -32,6 +34,7 @@ type CheckoutPageView struct {
 type WebhookNotifyRequest struct {
 	Provider    string
 	AccountCode string
+	ProductID   int
 	IsRefund    bool
 	Headers     map[string]string
 	Body        []byte
@@ -69,16 +72,18 @@ type ProductRoute struct {
 
 // SettleInput 描述 common 回调服务触发产品子库统一转正事务的入参。
 type SettleInput struct {
-	OrderNo        string
-	PayChannel     int
-	PayAccountID   int
-	ChannelTradeNo string
-	PaidCents      int64
-	PaidAt         time.Time
-	PayNotifyRaw   map[string]any
+	OrderNo           string
+	PayChannel        int
+	PayAccountID      int
+	PayMchID          string
+	ChannelTradeNo    string
+	ChannelOutTradeNo string
+	PaidCents         int64
+	PaidAt            time.Time
+	PayNotifyRaw      map[string]any
 }
 
-// SettleResult 描述 common 回调服务转正落库后的结果（显式区分首次入账、同渠道幂等与跨渠道重复付款）。
+// SettleResult 描述 common 回调服务转正落库后的结果（显式区分首次入账、同流水幂等与重复付款复制建单）。
 type SettleResult struct {
 	OrderID               int
 	OrderNo               string
@@ -90,9 +95,16 @@ type SettleResult struct {
 	DeviceCode            string
 	DeviceOS              int
 	AlreadyPaid           bool
-	DuplicateCrossChannel bool
-	ExistingPayChannel    int
-	ExistingTradeNo       string
+	DuplicateOrderCreated bool
+	SourceOrderNo         string
+}
+
+// RefundAbortInput 描述第三方异步退款通知确认永久失败后回滚订单状态的标准入参。
+type RefundAbortInput struct {
+	RefundNo   string
+	OrderNo    string
+	FailReason string
+	Now        time.Time
 }
 
 // RefundConfirmInput 描述 common 回调服务落盘第三方异步退款通知结果的标准入参。

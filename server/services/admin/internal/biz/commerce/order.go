@@ -2,10 +2,12 @@ package commerce
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"strings"
 	"time"
 
+	"project.com/conf"
 	sharedmodel "project.com/model"
 	"project.com/pkg/messaging"
 	"project.com/pkg/paygateway"
@@ -13,8 +15,9 @@ import (
 	"project.com/services/admin/model"
 )
 
-// OrderUsecase 承载管理端订单查询、统一退款确认（含支付宝原路退款与异步队列）、全局回调设置与回调重推业务逻辑。
+// OrderUsecase 承载管理端订单查询、统一退款确认（含支付宝/微信原路退款与异步队列）、全局回调设置与回调重推业务逻辑。
 type OrderUsecase struct {
+	config    *conf.Configs
 	orders    commercerepo.OrderRepository
 	accounts  commercerepo.PaymentAccountRepository
 	cipher    *paygateway.SecretCipher
@@ -25,6 +28,7 @@ type OrderUsecase struct {
 
 // NewOrderUsecase 创建管理端订单与退款回调业务用例。
 func NewOrderUsecase(
+	config *conf.Configs,
 	orders commercerepo.OrderRepository,
 	accounts commercerepo.PaymentAccountRepository,
 	cipher *paygateway.SecretCipher,
@@ -33,6 +37,7 @@ func NewOrderUsecase(
 	logger *slog.Logger,
 ) *OrderUsecase {
 	return &OrderUsecase{
+		config:    config,
 		orders:    orders,
 		accounts:  accounts,
 		cipher:    cipher,
@@ -139,13 +144,37 @@ func (u *OrderUsecase) dispatchGatewayRefund(ctx context.Context, productID, ord
 	if err != nil {
 		return paygateway.RefundResult{}, err
 	}
+	ord, _ := u.orders.GetOrderDetail(ctx, productID, orderID)
+	channelTradeNo := strings.TrimSpace(ord.ChannelTradeNo)
+	channelOutTradeNo := strings.TrimSpace(ord.ChannelOutTradeNo)
+	if channelTradeNo == "" && channelOutTradeNo == "" {
+		return paygateway.RefundResult{}, model.NewError(model.ErrorConflict, "ORDER_TRADE_NO_MISSING", "该订单缺少渠道交易流水号与实付商户订单号，请先执行「同步支付状态」补齐")
+	}
 	creds := u.loadOrderRefundCredentials(ctx, productID, orderID)
+	refundNotifyURL := ""
+	if refund.PayChannel == sharedmodel.PayChannelWechat && creds != nil {
+		var urlVars map[string]string
+		if u.config != nil {
+			urlVars = u.config.URLVars
+		}
+		refundNotifyURL = paygateway.RenderNotifyURL(
+			urlVars,
+			"{common_url}/webhooks/wechat/refund-notify/{account_code}/{product_id}",
+			map[string]string{
+				"account_code": creds.Code,
+				"product_id":   fmt.Sprintf("%d", productID),
+			},
+		)
+	}
 	res, refErr := gw.InitiateRefund(ctx, paygateway.RefundRequest{
-		RefundNo:    refund.RefundNo,
-		OrderNo:     refund.OrderNo,
-		RefundCents: refund.RefundCents,
-		Reason:      reason,
-		Credentials: creds,
+		RefundNo:       refund.RefundNo,
+		OrderNo:        channelOutTradeNo,
+		ChannelTradeNo: channelTradeNo,
+		RefundCents:    refund.RefundCents,
+		TotalCents:     ord.PaidCents,
+		Reason:         reason,
+		NotifyURL:      refundNotifyURL,
+		Credentials:    creds,
 	})
 	if refErr != nil {
 		if u.logger != nil {
@@ -255,18 +284,25 @@ func (u *OrderUsecase) SyncTempOrderPay(ctx context.Context, productID int, prod
 	if err != nil {
 		return model.AdminOrder{}, err
 	}
-	verified, err := gw.QueryPay(ctx, paygateway.QueryPayRequest{OrderNo: meta.OrderNo, Credentials: creds})
+	queryOrderNo := gw.ExternalOrderNo(meta.OrderNo, meta.PaySeq)
+	verified, err := gw.QueryPay(ctx, paygateway.QueryPayRequest{OrderNo: queryOrderNo, Credentials: creds})
 	if err != nil {
 		return model.AdminOrder{}, model.NewError(model.ErrorConflict, "ORDER_NOT_PAID_YET", "三方支付网关查询结果：该笔临时订单尚未支付成功")
 	}
+	mchID := strings.TrimSpace(verified.MchID)
+	if mchID == "" {
+		mchID = strings.TrimSpace(creds.MchID)
+	}
 	ord, alreadyPaid, err := u.orders.SettleTempOrder(ctx, productID, commercerepo.AdminSettleTempOrderInput{
-		OrderNo:        verified.OrderNo,
-		PayChannel:     verified.Channel,
-		PayAccountID:   creds.AccountID,
-		ChannelTradeNo: verified.ChannelTradeNo,
-		PaidCents:      verified.PaidCents,
-		PaidAt:         verified.PaidAt,
-		PayNotifyRaw:   verified.RawPayload,
+		OrderNo:           verified.OrderNo,
+		PayChannel:        verified.Channel,
+		PayAccountID:      creds.AccountID,
+		PayMchID:          mchID,
+		ChannelTradeNo:    verified.ChannelTradeNo,
+		ChannelOutTradeNo: verified.OutTradeNo,
+		PaidCents:         verified.PaidCents,
+		PaidAt:            verified.PaidAt,
+		PayNotifyRaw:      verified.RawPayload,
 	})
 	if err != nil {
 		return model.AdminOrder{}, err
@@ -288,7 +324,14 @@ func (u *OrderUsecase) resolveTempOrderCredentials(ctx context.Context, productI
 		acc, err = u.accounts.GetAccountByID(ctx, meta.PayAccountID)
 	} else {
 		code := strings.TrimSpace(meta.AlipayMchCode)
-		if code == "" {
+		if meta.LastPayChannel == sharedmodel.PayChannelWechat {
+			code = strings.TrimSpace(meta.WechatMchCode)
+			if code == "" {
+				if setting, setErr := u.accounts.GetProductPaymentChannels(ctx, productID); setErr == nil {
+					code = strings.TrimSpace(setting.Wechat.DefaultAccountCode)
+				}
+			}
+		} else if code == "" {
 			if setting, setErr := u.accounts.GetProductPaymentChannels(ctx, productID); setErr == nil {
 				code = strings.TrimSpace(setting.Alipay.DefaultAccountCode)
 			}

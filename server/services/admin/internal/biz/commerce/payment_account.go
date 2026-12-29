@@ -160,6 +160,15 @@ func (u *PaymentAccountUsecase) UpdateProductPaymentChannels(
 			return model.AdminProductPaymentChannelsView{}, model.NewError(model.ErrorInvalid, "PAYMENT_ACCOUNT_INVALID", "选中的支付宝默认收单账号未启用或渠道不匹配")
 		}
 	}
+	if normalized.Wechat.Enabled && normalized.Wechat.DefaultAccountCode != "" {
+		acc, err := u.repo.GetAccountByCode(ctx, normalized.Wechat.DefaultAccountCode)
+		if err != nil {
+			return model.AdminProductPaymentChannelsView{}, model.NewError(model.ErrorInvalid, "PAYMENT_ACCOUNT_NOT_FOUND", "选中的微信默认收单账号不存在")
+		}
+		if acc.Provider != sharedmodel.PayChannelWechat || acc.Status != sharedmodel.PaymentAccountStatusEnabled {
+			return model.AdminProductPaymentChannelsView{}, model.NewError(model.ErrorInvalid, "PAYMENT_ACCOUNT_INVALID", "选中的微信默认收单账号未启用或渠道不匹配")
+		}
+	}
 	saved, err := u.repo.SaveProductPaymentChannels(ctx, productID, normalized, updatedBy)
 	if err != nil {
 		return model.AdminProductPaymentChannelsView{}, err
@@ -174,6 +183,7 @@ func (u *PaymentAccountUsecase) UpdateProductPaymentChannels(
 func (u *PaymentAccountUsecase) buildEncryptedConfig(existing sharedmodel.PaymentAccountConfig, input model.AdminPaymentAccountSaveInput) (sharedmodel.PaymentAccountConfig, error) {
 	out := existing
 	out.WechatSerialNo = strings.TrimSpace(input.WechatSerialNo)
+	out.WechatPublicKeyID = strings.TrimSpace(input.WechatPublicKeyID)
 	out.WechatAppIDs = input.WechatAppIDs
 	out.NotifyURLOverride = strings.TrimSpace(input.NotifyURLOverride)
 	encryptOrKeep := func(plain, current string) (string, error) {
@@ -202,6 +212,18 @@ func (u *PaymentAccountUsecase) buildEncryptedConfig(existing sharedmodel.Paymen
 	if out.WechatAPIV3KeyEnc, err = encryptOrKeep(input.WechatAPIV3Key, out.WechatAPIV3KeyEnc); err != nil {
 		return out, err
 	}
+	if out.WechatPublicKeyEnc, err = encryptOrKeep(input.WechatPublicKey, out.WechatPublicKeyEnc); err != nil {
+		return out, err
+	}
+	if out.WechatPlatformCert, err = encryptOrKeep(input.WechatPlatformCert, out.WechatPlatformCert); err != nil {
+		return out, err
+	}
+	if out.WechatMPSecretEnc, err = encryptOrKeep(input.WechatMPSecret, out.WechatMPSecretEnc); err != nil {
+		return out, err
+	}
+	if out.WechatMiniAppSecretEnc, err = encryptOrKeep(input.WechatMiniAppSecret, out.WechatMiniAppSecretEnc); err != nil {
+		return out, err
+	}
 	return out, nil
 }
 
@@ -228,6 +250,17 @@ func validateAccountInput(input model.AdminPaymentAccountSaveInput, creating boo
 	if creating && input.Provider == sharedmodel.PayChannelAlipay && strings.TrimSpace(input.PrivateKey) == "" {
 		return model.NewError(model.ErrorInvalid, "INVALID_ARGUMENT", "新增支付宝账号必须填写应用私钥")
 	}
+	if input.Provider == sharedmodel.PayChannelWechat {
+		if strings.TrimSpace(input.MchID) == "" || strings.TrimSpace(input.AppID) == "" {
+			return model.NewError(model.ErrorInvalid, "INVALID_ARGUMENT", "微信支付账号必须填写商户号 mchId 与默认 appId")
+		}
+		if creating && (strings.TrimSpace(input.PrivateKey) == "" || strings.TrimSpace(input.WechatSerialNo) == "" || strings.TrimSpace(input.WechatAPIV3Key) == "") {
+			return model.NewError(model.ErrorInvalid, "INVALID_ARGUMENT", "新增微信支付账号必须填写商户私钥、证书序列号与 32 位 APIv3 密钥")
+		}
+		if v3 := strings.TrimSpace(input.WechatAPIV3Key); v3 != "" && !sharedmodel.IsMaskedSignSecret(v3) && len(v3) != 32 {
+			return model.NewError(model.ErrorInvalid, "INVALID_ARGUMENT", "微信 APIv3 密钥必须为 32 位字符")
+		}
+	}
 	return nil
 }
 
@@ -242,28 +275,33 @@ func (u *PaymentAccountUsecase) toView(item *model.AdminPaymentAccountRecord) mo
 		tpl = "{common_url}/webhooks/" + providerName + "/notify/" + item.Code
 	}
 	return model.AdminPaymentAccount{
-		ID:                  item.ID,
-		Provider:            item.Provider,
-		Code:                item.Code,
-		Name:                item.Name,
-		MchID:               item.MchID,
-		AppID:               item.AppID,
-		SignMode:            item.SignMode,
-		IsSandbox:           item.IsSandbox,
-		Status:              item.Status,
-		Remark:              item.Remark,
-		HasPrivateKey:       strings.TrimSpace(item.Config.PrivateKeyEnc) != "",
-		HasAlipayPublicKey:  strings.TrimSpace(item.Config.AlipayPublicKeyEnc) != "",
-		HasAppCert:          strings.TrimSpace(item.Config.AppCertEnc) != "",
-		HasAlipayPublicCert: strings.TrimSpace(item.Config.AlipayPublicCertEnc) != "",
-		HasAlipayRootCert:   strings.TrimSpace(item.Config.AlipayRootCertEnc) != "",
-		HasWechatAPIV3Key:   strings.TrimSpace(item.Config.WechatAPIV3KeyEnc) != "",
-		WechatSerialNo:      item.Config.WechatSerialNo,
-		WechatAppIDs:        item.Config.WechatAppIDs,
-		NotifyURLOverride:   item.Config.NotifyURLOverride,
-		RenderedNotifyURL:   u.renderTemplate(tpl, map[string]string{"account_code": item.Code}),
-		CreatedAt:           item.CreatedAt,
-		UpdatedAt:           item.UpdatedAt,
+		ID:                     item.ID,
+		Provider:               item.Provider,
+		Code:                   item.Code,
+		Name:                   item.Name,
+		MchID:                  item.MchID,
+		AppID:                  item.AppID,
+		SignMode:               item.SignMode,
+		IsSandbox:              item.IsSandbox,
+		Status:                 item.Status,
+		Remark:                 item.Remark,
+		HasPrivateKey:          strings.TrimSpace(item.Config.PrivateKeyEnc) != "",
+		HasAlipayPublicKey:     strings.TrimSpace(item.Config.AlipayPublicKeyEnc) != "",
+		HasAppCert:             strings.TrimSpace(item.Config.AppCertEnc) != "",
+		HasAlipayPublicCert:    strings.TrimSpace(item.Config.AlipayPublicCertEnc) != "",
+		HasAlipayRootCert:      strings.TrimSpace(item.Config.AlipayRootCertEnc) != "",
+		HasWechatAPIV3Key:      strings.TrimSpace(item.Config.WechatAPIV3KeyEnc) != "",
+		WechatSerialNo:         item.Config.WechatSerialNo,
+		WechatPublicKeyID:      item.Config.WechatPublicKeyID,
+		HasWechatPublicKey:     strings.TrimSpace(item.Config.WechatPublicKeyEnc) != "",
+		HasWechatPlatformCert:  strings.TrimSpace(item.Config.WechatPlatformCert) != "",
+		HasWechatMPSecret:      strings.TrimSpace(item.Config.WechatMPSecretEnc) != "",
+		HasWechatMiniAppSecret: strings.TrimSpace(item.Config.WechatMiniAppSecretEnc) != "",
+		WechatAppIDs:           item.Config.WechatAppIDs,
+		NotifyURLOverride:      item.Config.NotifyURLOverride,
+		RenderedNotifyURL:      u.renderTemplate(tpl, map[string]string{"account_code": item.Code}),
+		CreatedAt:              item.CreatedAt,
+		UpdatedAt:              item.UpdatedAt,
 	}
 }
 

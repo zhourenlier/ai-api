@@ -26,6 +26,26 @@ func (g *CouponFreeGateway) Channel() int {
 	return sharedmodel.PayChannelCoupon
 }
 
+// ExternalOrderNo 免付通道不提交外部渠道，直接返回原主订单号。
+func (g *CouponFreeGateway) ExternalOrderNo(orderNo string, _ int) string {
+	return orderNo
+}
+
+// InternalOrderNo 免付通道单号无后缀，直接返回原订单号。
+func (g *CouponFreeGateway) InternalOrderNo(externalNo string) string {
+	return externalNo
+}
+
+// EncodeCallbackContext 免付通道无外部回调透传，返回空串。
+func (g *CouponFreeGateway) EncodeCallbackContext(_, _ int) string {
+	return ""
+}
+
+// DecodeCallbackContext 免付通道无外部回调透传，返回空上下文。
+func (g *CouponFreeGateway) DecodeCallbackContext(_ string) CallbackContext {
+	return CallbackContext{}
+}
+
 // InitiatePay 校验应付金额必须为 0，并直接返回同步已支付意图。
 func (g *CouponFreeGateway) InitiatePay(_ context.Context, req PayRequest) (PayIntent, error) {
 	if req.PayableCents != 0 {

@@ -2,6 +2,7 @@ package data
 
 import (
 	"context"
+	"strings"
 
 	"entgo.io/ent/dialect/sql"
 	"project.com/data/default/ent"
@@ -64,6 +65,18 @@ func (p *OAuthAppProvider) ListEnabled(ctx context.Context) ([]*ent.OAuthApp, er
 			oauthapp.ByID(sql.OrderAsc()),
 		).
 		All(ctx)
+}
+
+// FindEnabledByProviderAndAppID 按平台枚举与 AppID 定向查询启用中的第三方应用账号，避免全表扫描。
+func (p *OAuthAppProvider) FindEnabledByProviderAndAppID(ctx context.Context, provider int, appID string) (*ent.OAuthApp, error) {
+	return p.data.client.OAuthApp.Query().
+		Where(
+			oauthapp.StatusEQ(sharedmodel.OAuthStatusEnabled),
+			oauthapp.ProviderEQ(provider),
+			oauthapp.AppIDEQ(strings.TrimSpace(appID)),
+		).
+		Order(oauthapp.ByID(sql.OrderAsc())).
+		First(ctx)
 }
 
 // GetByID 按主键查询单个第三方应用账号。

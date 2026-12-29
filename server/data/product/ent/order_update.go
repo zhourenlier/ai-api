@@ -379,6 +379,20 @@ func (_u *OrderUpdate) AddPayAccountID(v int) *OrderUpdate {
 	return _u
 }
 
+// SetPayMchID sets the "pay_mch_id" field.
+func (_u *OrderUpdate) SetPayMchID(v string) *OrderUpdate {
+	_u.mutation.SetPayMchID(v)
+	return _u
+}
+
+// SetNillablePayMchID sets the "pay_mch_id" field if the given value is not nil.
+func (_u *OrderUpdate) SetNillablePayMchID(v *string) *OrderUpdate {
+	if v != nil {
+		_u.SetPayMchID(*v)
+	}
+	return _u
+}
+
 // SetChannelTradeNo sets the "channel_trade_no" field.
 func (_u *OrderUpdate) SetChannelTradeNo(v string) *OrderUpdate {
 	_u.mutation.SetChannelTradeNo(v)
@@ -389,6 +403,34 @@ func (_u *OrderUpdate) SetChannelTradeNo(v string) *OrderUpdate {
 func (_u *OrderUpdate) SetNillableChannelTradeNo(v *string) *OrderUpdate {
 	if v != nil {
 		_u.SetChannelTradeNo(*v)
+	}
+	return _u
+}
+
+// SetChannelOutTradeNo sets the "channel_out_trade_no" field.
+func (_u *OrderUpdate) SetChannelOutTradeNo(v string) *OrderUpdate {
+	_u.mutation.SetChannelOutTradeNo(v)
+	return _u
+}
+
+// SetNillableChannelOutTradeNo sets the "channel_out_trade_no" field if the given value is not nil.
+func (_u *OrderUpdate) SetNillableChannelOutTradeNo(v *string) *OrderUpdate {
+	if v != nil {
+		_u.SetChannelOutTradeNo(*v)
+	}
+	return _u
+}
+
+// SetDuplicateOfOrderNo sets the "duplicate_of_order_no" field.
+func (_u *OrderUpdate) SetDuplicateOfOrderNo(v string) *OrderUpdate {
+	_u.mutation.SetDuplicateOfOrderNo(v)
+	return _u
+}
+
+// SetNillableDuplicateOfOrderNo sets the "duplicate_of_order_no" field if the given value is not nil.
+func (_u *OrderUpdate) SetNillableDuplicateOfOrderNo(v *string) *OrderUpdate {
+	if v != nil {
+		_u.SetDuplicateOfOrderNo(*v)
 	}
 	return _u
 }
@@ -613,9 +655,24 @@ func (_u *OrderUpdate) check() error {
 			return &ValidationError{Name: "currency", err: fmt.Errorf(`ent: validator failed for field "Order.currency": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.PayMchID(); ok {
+		if err := order.PayMchIDValidator(v); err != nil {
+			return &ValidationError{Name: "pay_mch_id", err: fmt.Errorf(`ent: validator failed for field "Order.pay_mch_id": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.ChannelTradeNo(); ok {
 		if err := order.ChannelTradeNoValidator(v); err != nil {
 			return &ValidationError{Name: "channel_trade_no", err: fmt.Errorf(`ent: validator failed for field "Order.channel_trade_no": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.ChannelOutTradeNo(); ok {
+		if err := order.ChannelOutTradeNoValidator(v); err != nil {
+			return &ValidationError{Name: "channel_out_trade_no", err: fmt.Errorf(`ent: validator failed for field "Order.channel_out_trade_no": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.DuplicateOfOrderNo(); ok {
+		if err := order.DuplicateOfOrderNoValidator(v); err != nil {
+			return &ValidationError{Name: "duplicate_of_order_no", err: fmt.Errorf(`ent: validator failed for field "Order.duplicate_of_order_no": %w`, err)}
 		}
 	}
 	if v, ok := _u.mutation.NotifyURL(); ok {
@@ -731,8 +788,17 @@ func (_u *OrderUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if value, ok := _u.mutation.AddedPayAccountID(); ok {
 		_spec.AddField(order.FieldPayAccountID, field.TypeInt, value)
 	}
+	if value, ok := _u.mutation.PayMchID(); ok {
+		_spec.SetField(order.FieldPayMchID, field.TypeString, value)
+	}
 	if value, ok := _u.mutation.ChannelTradeNo(); ok {
 		_spec.SetField(order.FieldChannelTradeNo, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.ChannelOutTradeNo(); ok {
+		_spec.SetField(order.FieldChannelOutTradeNo, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.DuplicateOfOrderNo(); ok {
+		_spec.SetField(order.FieldDuplicateOfOrderNo, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.PayStatus(); ok {
 		_spec.SetField(order.FieldPayStatus, field.TypeInt, value)
@@ -1146,6 +1212,20 @@ func (_u *OrderUpdateOne) AddPayAccountID(v int) *OrderUpdateOne {
 	return _u
 }
 
+// SetPayMchID sets the "pay_mch_id" field.
+func (_u *OrderUpdateOne) SetPayMchID(v string) *OrderUpdateOne {
+	_u.mutation.SetPayMchID(v)
+	return _u
+}
+
+// SetNillablePayMchID sets the "pay_mch_id" field if the given value is not nil.
+func (_u *OrderUpdateOne) SetNillablePayMchID(v *string) *OrderUpdateOne {
+	if v != nil {
+		_u.SetPayMchID(*v)
+	}
+	return _u
+}
+
 // SetChannelTradeNo sets the "channel_trade_no" field.
 func (_u *OrderUpdateOne) SetChannelTradeNo(v string) *OrderUpdateOne {
 	_u.mutation.SetChannelTradeNo(v)
@@ -1156,6 +1236,34 @@ func (_u *OrderUpdateOne) SetChannelTradeNo(v string) *OrderUpdateOne {
 func (_u *OrderUpdateOne) SetNillableChannelTradeNo(v *string) *OrderUpdateOne {
 	if v != nil {
 		_u.SetChannelTradeNo(*v)
+	}
+	return _u
+}
+
+// SetChannelOutTradeNo sets the "channel_out_trade_no" field.
+func (_u *OrderUpdateOne) SetChannelOutTradeNo(v string) *OrderUpdateOne {
+	_u.mutation.SetChannelOutTradeNo(v)
+	return _u
+}
+
+// SetNillableChannelOutTradeNo sets the "channel_out_trade_no" field if the given value is not nil.
+func (_u *OrderUpdateOne) SetNillableChannelOutTradeNo(v *string) *OrderUpdateOne {
+	if v != nil {
+		_u.SetChannelOutTradeNo(*v)
+	}
+	return _u
+}
+
+// SetDuplicateOfOrderNo sets the "duplicate_of_order_no" field.
+func (_u *OrderUpdateOne) SetDuplicateOfOrderNo(v string) *OrderUpdateOne {
+	_u.mutation.SetDuplicateOfOrderNo(v)
+	return _u
+}
+
+// SetNillableDuplicateOfOrderNo sets the "duplicate_of_order_no" field if the given value is not nil.
+func (_u *OrderUpdateOne) SetNillableDuplicateOfOrderNo(v *string) *OrderUpdateOne {
+	if v != nil {
+		_u.SetDuplicateOfOrderNo(*v)
 	}
 	return _u
 }
@@ -1393,9 +1501,24 @@ func (_u *OrderUpdateOne) check() error {
 			return &ValidationError{Name: "currency", err: fmt.Errorf(`ent: validator failed for field "Order.currency": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.PayMchID(); ok {
+		if err := order.PayMchIDValidator(v); err != nil {
+			return &ValidationError{Name: "pay_mch_id", err: fmt.Errorf(`ent: validator failed for field "Order.pay_mch_id": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.ChannelTradeNo(); ok {
 		if err := order.ChannelTradeNoValidator(v); err != nil {
 			return &ValidationError{Name: "channel_trade_no", err: fmt.Errorf(`ent: validator failed for field "Order.channel_trade_no": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.ChannelOutTradeNo(); ok {
+		if err := order.ChannelOutTradeNoValidator(v); err != nil {
+			return &ValidationError{Name: "channel_out_trade_no", err: fmt.Errorf(`ent: validator failed for field "Order.channel_out_trade_no": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.DuplicateOfOrderNo(); ok {
+		if err := order.DuplicateOfOrderNoValidator(v); err != nil {
+			return &ValidationError{Name: "duplicate_of_order_no", err: fmt.Errorf(`ent: validator failed for field "Order.duplicate_of_order_no": %w`, err)}
 		}
 	}
 	if v, ok := _u.mutation.NotifyURL(); ok {
@@ -1528,8 +1651,17 @@ func (_u *OrderUpdateOne) sqlSave(ctx context.Context) (_node *Order, err error)
 	if value, ok := _u.mutation.AddedPayAccountID(); ok {
 		_spec.AddField(order.FieldPayAccountID, field.TypeInt, value)
 	}
+	if value, ok := _u.mutation.PayMchID(); ok {
+		_spec.SetField(order.FieldPayMchID, field.TypeString, value)
+	}
 	if value, ok := _u.mutation.ChannelTradeNo(); ok {
 		_spec.SetField(order.FieldChannelTradeNo, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.ChannelOutTradeNo(); ok {
+		_spec.SetField(order.FieldChannelOutTradeNo, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.DuplicateOfOrderNo(); ok {
+		_spec.SetField(order.FieldDuplicateOfOrderNo, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.PayStatus(); ok {
 		_spec.SetField(order.FieldPayStatus, field.TypeInt, value)

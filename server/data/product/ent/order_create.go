@@ -233,6 +233,20 @@ func (_c *OrderCreate) SetNillablePayAccountID(v *int) *OrderCreate {
 	return _c
 }
 
+// SetPayMchID sets the "pay_mch_id" field.
+func (_c *OrderCreate) SetPayMchID(v string) *OrderCreate {
+	_c.mutation.SetPayMchID(v)
+	return _c
+}
+
+// SetNillablePayMchID sets the "pay_mch_id" field if the given value is not nil.
+func (_c *OrderCreate) SetNillablePayMchID(v *string) *OrderCreate {
+	if v != nil {
+		_c.SetPayMchID(*v)
+	}
+	return _c
+}
+
 // SetChannelTradeNo sets the "channel_trade_no" field.
 func (_c *OrderCreate) SetChannelTradeNo(v string) *OrderCreate {
 	_c.mutation.SetChannelTradeNo(v)
@@ -243,6 +257,34 @@ func (_c *OrderCreate) SetChannelTradeNo(v string) *OrderCreate {
 func (_c *OrderCreate) SetNillableChannelTradeNo(v *string) *OrderCreate {
 	if v != nil {
 		_c.SetChannelTradeNo(*v)
+	}
+	return _c
+}
+
+// SetChannelOutTradeNo sets the "channel_out_trade_no" field.
+func (_c *OrderCreate) SetChannelOutTradeNo(v string) *OrderCreate {
+	_c.mutation.SetChannelOutTradeNo(v)
+	return _c
+}
+
+// SetNillableChannelOutTradeNo sets the "channel_out_trade_no" field if the given value is not nil.
+func (_c *OrderCreate) SetNillableChannelOutTradeNo(v *string) *OrderCreate {
+	if v != nil {
+		_c.SetChannelOutTradeNo(*v)
+	}
+	return _c
+}
+
+// SetDuplicateOfOrderNo sets the "duplicate_of_order_no" field.
+func (_c *OrderCreate) SetDuplicateOfOrderNo(v string) *OrderCreate {
+	_c.mutation.SetDuplicateOfOrderNo(v)
+	return _c
+}
+
+// SetNillableDuplicateOfOrderNo sets the "duplicate_of_order_no" field if the given value is not nil.
+func (_c *OrderCreate) SetNillableDuplicateOfOrderNo(v *string) *OrderCreate {
+	if v != nil {
+		_c.SetDuplicateOfOrderNo(*v)
 	}
 	return _c
 }
@@ -446,9 +488,21 @@ func (_c *OrderCreate) defaults() {
 		v := order.DefaultPayAccountID
 		_c.mutation.SetPayAccountID(v)
 	}
+	if _, ok := _c.mutation.PayMchID(); !ok {
+		v := order.DefaultPayMchID
+		_c.mutation.SetPayMchID(v)
+	}
 	if _, ok := _c.mutation.ChannelTradeNo(); !ok {
 		v := order.DefaultChannelTradeNo
 		_c.mutation.SetChannelTradeNo(v)
+	}
+	if _, ok := _c.mutation.ChannelOutTradeNo(); !ok {
+		v := order.DefaultChannelOutTradeNo
+		_c.mutation.SetChannelOutTradeNo(v)
+	}
+	if _, ok := _c.mutation.DuplicateOfOrderNo(); !ok {
+		v := order.DefaultDuplicateOfOrderNo
+		_c.mutation.SetDuplicateOfOrderNo(v)
 	}
 	if _, ok := _c.mutation.PayStatus(); !ok {
 		v := order.DefaultPayStatus
@@ -566,12 +620,36 @@ func (_c *OrderCreate) check() error {
 	if _, ok := _c.mutation.PayAccountID(); !ok {
 		return &ValidationError{Name: "pay_account_id", err: errors.New(`ent: missing required field "Order.pay_account_id"`)}
 	}
+	if _, ok := _c.mutation.PayMchID(); !ok {
+		return &ValidationError{Name: "pay_mch_id", err: errors.New(`ent: missing required field "Order.pay_mch_id"`)}
+	}
+	if v, ok := _c.mutation.PayMchID(); ok {
+		if err := order.PayMchIDValidator(v); err != nil {
+			return &ValidationError{Name: "pay_mch_id", err: fmt.Errorf(`ent: validator failed for field "Order.pay_mch_id": %w`, err)}
+		}
+	}
 	if _, ok := _c.mutation.ChannelTradeNo(); !ok {
 		return &ValidationError{Name: "channel_trade_no", err: errors.New(`ent: missing required field "Order.channel_trade_no"`)}
 	}
 	if v, ok := _c.mutation.ChannelTradeNo(); ok {
 		if err := order.ChannelTradeNoValidator(v); err != nil {
 			return &ValidationError{Name: "channel_trade_no", err: fmt.Errorf(`ent: validator failed for field "Order.channel_trade_no": %w`, err)}
+		}
+	}
+	if _, ok := _c.mutation.ChannelOutTradeNo(); !ok {
+		return &ValidationError{Name: "channel_out_trade_no", err: errors.New(`ent: missing required field "Order.channel_out_trade_no"`)}
+	}
+	if v, ok := _c.mutation.ChannelOutTradeNo(); ok {
+		if err := order.ChannelOutTradeNoValidator(v); err != nil {
+			return &ValidationError{Name: "channel_out_trade_no", err: fmt.Errorf(`ent: validator failed for field "Order.channel_out_trade_no": %w`, err)}
+		}
+	}
+	if _, ok := _c.mutation.DuplicateOfOrderNo(); !ok {
+		return &ValidationError{Name: "duplicate_of_order_no", err: errors.New(`ent: missing required field "Order.duplicate_of_order_no"`)}
+	}
+	if v, ok := _c.mutation.DuplicateOfOrderNo(); ok {
+		if err := order.DuplicateOfOrderNoValidator(v); err != nil {
+			return &ValidationError{Name: "duplicate_of_order_no", err: fmt.Errorf(`ent: validator failed for field "Order.duplicate_of_order_no": %w`, err)}
 		}
 	}
 	if _, ok := _c.mutation.PayStatus(); !ok {
@@ -703,9 +781,21 @@ func (_c *OrderCreate) createSpec() (*Order, *sqlgraph.CreateSpec) {
 		_spec.SetField(order.FieldPayAccountID, field.TypeInt, value)
 		_node.PayAccountID = value
 	}
+	if value, ok := _c.mutation.PayMchID(); ok {
+		_spec.SetField(order.FieldPayMchID, field.TypeString, value)
+		_node.PayMchID = value
+	}
 	if value, ok := _c.mutation.ChannelTradeNo(); ok {
 		_spec.SetField(order.FieldChannelTradeNo, field.TypeString, value)
 		_node.ChannelTradeNo = value
+	}
+	if value, ok := _c.mutation.ChannelOutTradeNo(); ok {
+		_spec.SetField(order.FieldChannelOutTradeNo, field.TypeString, value)
+		_node.ChannelOutTradeNo = value
+	}
+	if value, ok := _c.mutation.DuplicateOfOrderNo(); ok {
+		_spec.SetField(order.FieldDuplicateOfOrderNo, field.TypeString, value)
+		_node.DuplicateOfOrderNo = value
 	}
 	if value, ok := _c.mutation.PayStatus(); ok {
 		_spec.SetField(order.FieldPayStatus, field.TypeInt, value)
@@ -1099,6 +1189,18 @@ func (u *OrderUpsert) AddPayAccountID(v int) *OrderUpsert {
 	return u
 }
 
+// SetPayMchID sets the "pay_mch_id" field.
+func (u *OrderUpsert) SetPayMchID(v string) *OrderUpsert {
+	u.Set(order.FieldPayMchID, v)
+	return u
+}
+
+// UpdatePayMchID sets the "pay_mch_id" field to the value that was provided on create.
+func (u *OrderUpsert) UpdatePayMchID() *OrderUpsert {
+	u.SetExcluded(order.FieldPayMchID)
+	return u
+}
+
 // SetChannelTradeNo sets the "channel_trade_no" field.
 func (u *OrderUpsert) SetChannelTradeNo(v string) *OrderUpsert {
 	u.Set(order.FieldChannelTradeNo, v)
@@ -1108,6 +1210,30 @@ func (u *OrderUpsert) SetChannelTradeNo(v string) *OrderUpsert {
 // UpdateChannelTradeNo sets the "channel_trade_no" field to the value that was provided on create.
 func (u *OrderUpsert) UpdateChannelTradeNo() *OrderUpsert {
 	u.SetExcluded(order.FieldChannelTradeNo)
+	return u
+}
+
+// SetChannelOutTradeNo sets the "channel_out_trade_no" field.
+func (u *OrderUpsert) SetChannelOutTradeNo(v string) *OrderUpsert {
+	u.Set(order.FieldChannelOutTradeNo, v)
+	return u
+}
+
+// UpdateChannelOutTradeNo sets the "channel_out_trade_no" field to the value that was provided on create.
+func (u *OrderUpsert) UpdateChannelOutTradeNo() *OrderUpsert {
+	u.SetExcluded(order.FieldChannelOutTradeNo)
+	return u
+}
+
+// SetDuplicateOfOrderNo sets the "duplicate_of_order_no" field.
+func (u *OrderUpsert) SetDuplicateOfOrderNo(v string) *OrderUpsert {
+	u.Set(order.FieldDuplicateOfOrderNo, v)
+	return u
+}
+
+// UpdateDuplicateOfOrderNo sets the "duplicate_of_order_no" field to the value that was provided on create.
+func (u *OrderUpsert) UpdateDuplicateOfOrderNo() *OrderUpsert {
+	u.SetExcluded(order.FieldDuplicateOfOrderNo)
 	return u
 }
 
@@ -1644,6 +1770,20 @@ func (u *OrderUpsertOne) UpdatePayAccountID() *OrderUpsertOne {
 	})
 }
 
+// SetPayMchID sets the "pay_mch_id" field.
+func (u *OrderUpsertOne) SetPayMchID(v string) *OrderUpsertOne {
+	return u.Update(func(s *OrderUpsert) {
+		s.SetPayMchID(v)
+	})
+}
+
+// UpdatePayMchID sets the "pay_mch_id" field to the value that was provided on create.
+func (u *OrderUpsertOne) UpdatePayMchID() *OrderUpsertOne {
+	return u.Update(func(s *OrderUpsert) {
+		s.UpdatePayMchID()
+	})
+}
+
 // SetChannelTradeNo sets the "channel_trade_no" field.
 func (u *OrderUpsertOne) SetChannelTradeNo(v string) *OrderUpsertOne {
 	return u.Update(func(s *OrderUpsert) {
@@ -1655,6 +1795,34 @@ func (u *OrderUpsertOne) SetChannelTradeNo(v string) *OrderUpsertOne {
 func (u *OrderUpsertOne) UpdateChannelTradeNo() *OrderUpsertOne {
 	return u.Update(func(s *OrderUpsert) {
 		s.UpdateChannelTradeNo()
+	})
+}
+
+// SetChannelOutTradeNo sets the "channel_out_trade_no" field.
+func (u *OrderUpsertOne) SetChannelOutTradeNo(v string) *OrderUpsertOne {
+	return u.Update(func(s *OrderUpsert) {
+		s.SetChannelOutTradeNo(v)
+	})
+}
+
+// UpdateChannelOutTradeNo sets the "channel_out_trade_no" field to the value that was provided on create.
+func (u *OrderUpsertOne) UpdateChannelOutTradeNo() *OrderUpsertOne {
+	return u.Update(func(s *OrderUpsert) {
+		s.UpdateChannelOutTradeNo()
+	})
+}
+
+// SetDuplicateOfOrderNo sets the "duplicate_of_order_no" field.
+func (u *OrderUpsertOne) SetDuplicateOfOrderNo(v string) *OrderUpsertOne {
+	return u.Update(func(s *OrderUpsert) {
+		s.SetDuplicateOfOrderNo(v)
+	})
+}
+
+// UpdateDuplicateOfOrderNo sets the "duplicate_of_order_no" field to the value that was provided on create.
+func (u *OrderUpsertOne) UpdateDuplicateOfOrderNo() *OrderUpsertOne {
+	return u.Update(func(s *OrderUpsert) {
+		s.UpdateDuplicateOfOrderNo()
 	})
 }
 
@@ -2380,6 +2548,20 @@ func (u *OrderUpsertBulk) UpdatePayAccountID() *OrderUpsertBulk {
 	})
 }
 
+// SetPayMchID sets the "pay_mch_id" field.
+func (u *OrderUpsertBulk) SetPayMchID(v string) *OrderUpsertBulk {
+	return u.Update(func(s *OrderUpsert) {
+		s.SetPayMchID(v)
+	})
+}
+
+// UpdatePayMchID sets the "pay_mch_id" field to the value that was provided on create.
+func (u *OrderUpsertBulk) UpdatePayMchID() *OrderUpsertBulk {
+	return u.Update(func(s *OrderUpsert) {
+		s.UpdatePayMchID()
+	})
+}
+
 // SetChannelTradeNo sets the "channel_trade_no" field.
 func (u *OrderUpsertBulk) SetChannelTradeNo(v string) *OrderUpsertBulk {
 	return u.Update(func(s *OrderUpsert) {
@@ -2391,6 +2573,34 @@ func (u *OrderUpsertBulk) SetChannelTradeNo(v string) *OrderUpsertBulk {
 func (u *OrderUpsertBulk) UpdateChannelTradeNo() *OrderUpsertBulk {
 	return u.Update(func(s *OrderUpsert) {
 		s.UpdateChannelTradeNo()
+	})
+}
+
+// SetChannelOutTradeNo sets the "channel_out_trade_no" field.
+func (u *OrderUpsertBulk) SetChannelOutTradeNo(v string) *OrderUpsertBulk {
+	return u.Update(func(s *OrderUpsert) {
+		s.SetChannelOutTradeNo(v)
+	})
+}
+
+// UpdateChannelOutTradeNo sets the "channel_out_trade_no" field to the value that was provided on create.
+func (u *OrderUpsertBulk) UpdateChannelOutTradeNo() *OrderUpsertBulk {
+	return u.Update(func(s *OrderUpsert) {
+		s.UpdateChannelOutTradeNo()
+	})
+}
+
+// SetDuplicateOfOrderNo sets the "duplicate_of_order_no" field.
+func (u *OrderUpsertBulk) SetDuplicateOfOrderNo(v string) *OrderUpsertBulk {
+	return u.Update(func(s *OrderUpsert) {
+		s.SetDuplicateOfOrderNo(v)
+	})
+}
+
+// UpdateDuplicateOfOrderNo sets the "duplicate_of_order_no" field to the value that was provided on create.
+func (u *OrderUpsertBulk) UpdateDuplicateOfOrderNo() *OrderUpsertBulk {
+	return u.Update(func(s *OrderUpsert) {
+		s.UpdateDuplicateOfOrderNo()
 	})
 }
 

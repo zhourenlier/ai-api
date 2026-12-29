@@ -30,6 +30,9 @@ export function useOrdersPage() {
   const error = ref<unknown>(null);
 
   const filterOrderNo = ref('');
+  const filterChannelOutTradeNo = ref('');
+  const filterPayMchId = ref('');
+  const filterOnlyDuplicate = ref(false);
   const orders = ref<AdminOrder[]>([]);
   const ordersTotal = ref(0);
   const ordersPage = ref(1);
@@ -64,7 +67,14 @@ export function useOrdersPage() {
     try {
       const orderNo = filterOrderNo.value.trim() || undefined;
       if (activeTab.value === 'orders') {
-        const res = await api.listOrders({ page: ordersPage.value, pageSize: 20, orderNo });
+        const res = await api.listOrders({
+          page: ordersPage.value,
+          pageSize: 20,
+          orderNo,
+          channelOutTradeNo: filterChannelOutTradeNo.value.trim() || undefined,
+          payMchId: filterPayMchId.value.trim() || undefined,
+          onlyDuplicate: filterOnlyDuplicate.value ? '1' : undefined,
+        });
         orders.value = res.items;
         ordersTotal.value = res.total;
       } else if (activeTab.value === 'tempOrders') {
@@ -193,6 +203,18 @@ export function useOrdersPage() {
     void loadCurrentTab();
   });
 
+  /** 点击来源订单号或衍生重复付款单号快速定位至目标订单。 */
+  function jumpToOrderNo(targetOrderNo: string) {
+    detailDrawerVisible.value = false;
+    activeTab.value = 'orders';
+    filterOrderNo.value = targetOrderNo;
+    filterChannelOutTradeNo.value = '';
+    filterPayMchId.value = '';
+    filterOnlyDuplicate.value = false;
+    ordersPage.value = 1;
+    void loadCurrentTab();
+  }
+
   return {
     session,
     productStore,
@@ -200,6 +222,9 @@ export function useOrdersPage() {
     loading,
     error,
     filterOrderNo,
+    filterChannelOutTradeNo,
+    filterPayMchId,
+    filterOnlyDuplicate,
     orders,
     ordersTotal,
     ordersPage,
@@ -218,6 +243,7 @@ export function useOrdersPage() {
     savingCallbackSetting,
     loadCurrentTab,
     openOrderDetail,
+    jumpToOrderNo,
     handleRefund,
     handleRetryFulfill,
     handleSyncTempOrderPay,

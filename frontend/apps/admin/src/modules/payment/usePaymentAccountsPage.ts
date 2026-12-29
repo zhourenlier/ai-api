@@ -41,18 +41,30 @@ export function usePaymentAccountsPage() {
     appCert: '',
     alipayPublicCert: '',
     alipayRootCert: '',
+    wechatApiV3Key: '',
+    wechatSerialNo: '',
+    wechatPublicKeyId: '',
+    wechatPublicKey: '',
+    wechatPlatformCert: '',
+    wechatMpSecret: '',
+    wechatMiniAppSecret: '',
+    wechatAppIds: { mp: '', miniapp: '', app: '', web: '' },
     notifyUrlOverride: '',
   });
 
   const channelLoading = ref(false);
   const channelSaving = ref(false);
   const alipayOptions = ref<AdminPaymentAccountOption[]>([]);
+  const wechatOptions = ref<AdminPaymentAccountOption[]>([]);
   const channelView = ref<AdminProductPaymentChannelsView | null>(null);
   const channelForm = reactive({
     checkout_url_template: '{common_url}/pay/{product_key}/{order_no}',
     alipayEnabled: false,
     alipayDefaultCode: '',
     alipayNotifyTemplate: '{common_url}/webhooks/alipay/notify/{account_code}',
+    wechatEnabled: false,
+    wechatDefaultCode: '',
+    wechatNotifyTemplate: '{common_url}/webhooks/wechat/notify/{account_code}',
   });
 
   /** 分页加载平台级全局支付账号列表。 */
@@ -90,6 +102,14 @@ export function usePaymentAccountsPage() {
       appCert: '',
       alipayPublicCert: '',
       alipayRootCert: '',
+      wechatApiV3Key: '',
+      wechatSerialNo: '',
+      wechatPublicKeyId: '',
+      wechatPublicKey: '',
+      wechatPlatformCert: '',
+      wechatMpSecret: '',
+      wechatMiniAppSecret: '',
+      wechatAppIds: { mp: '', miniapp: '', app: '', web: '' },
       notifyUrlOverride: '',
     });
     dialogVisible.value = true;
@@ -113,6 +133,19 @@ export function usePaymentAccountsPage() {
       appCert: '',
       alipayPublicCert: '',
       alipayRootCert: '',
+      wechatApiV3Key: '',
+      wechatSerialNo: row.wechatSerialNo ?? '',
+      wechatPublicKeyId: row.wechatPublicKeyId ?? '',
+      wechatPublicKey: '',
+      wechatPlatformCert: '',
+      wechatMpSecret: '',
+      wechatMiniAppSecret: '',
+      wechatAppIds: {
+        mp: row.wechatAppIds?.mp ?? '',
+        miniapp: row.wechatAppIds?.miniapp ?? '',
+        app: row.wechatAppIds?.app ?? '',
+        web: row.wechatAppIds?.web ?? '',
+      },
       notifyUrlOverride: row.notifyUrlOverride ?? '',
     });
     dialogVisible.value = true;
@@ -146,15 +179,17 @@ export function usePaymentAccountsPage() {
     await loadAccounts();
   }
 
-  /** 加载当前产品的支付渠道设置与可用支付宝账号选项。 */
+  /** 加载当前产品的支付渠道设置与可用支付宝/微信账号选项。 */
   async function loadProductChannels() {
     channelLoading.value = true;
     try {
-      const [opts, view] = await Promise.all([
+      const [aliOpts, wxOpts, view] = await Promise.all([
         adminClient.listPaymentAccountOptions(3),
+        adminClient.listPaymentAccountOptions(2),
         adminClient.getProductPaymentChannels(),
       ]);
-      alipayOptions.value = opts.items ?? [];
+      alipayOptions.value = aliOpts.items ?? [];
+      wechatOptions.value = wxOpts.items ?? [];
       channelView.value = view;
       channelForm.checkout_url_template =
         view.setting.checkout_url_template ?? '{common_url}/pay/{product_key}/{order_no}';
@@ -163,6 +198,11 @@ export function usePaymentAccountsPage() {
       channelForm.alipayNotifyTemplate =
         view.setting.alipay?.notify_url_template ??
         '{common_url}/webhooks/alipay/notify/{account_code}';
+      channelForm.wechatEnabled = Boolean(view.setting.wechat?.enabled);
+      channelForm.wechatDefaultCode = view.setting.wechat?.default_account_code ?? '';
+      channelForm.wechatNotifyTemplate =
+        view.setting.wechat?.notify_url_template ??
+        '{common_url}/webhooks/wechat/notify/{account_code}';
     } finally {
       channelLoading.value = false;
     }
@@ -179,7 +219,11 @@ export function usePaymentAccountsPage() {
           default_account_code: channelForm.alipayDefaultCode,
           notify_url_template: channelForm.alipayNotifyTemplate,
         },
-        wechat: channelView.value?.setting.wechat,
+        wechat: {
+          enabled: channelForm.wechatEnabled,
+          default_account_code: channelForm.wechatDefaultCode,
+          notify_url_template: channelForm.wechatNotifyTemplate,
+        },
       });
       channelView.value = view;
       ElMessage.success('产品支付渠道设置已保存');
@@ -204,6 +248,7 @@ export function usePaymentAccountsPage() {
     channelLoading,
     channelSaving,
     alipayOptions,
+    wechatOptions,
     channelView,
     channelForm,
     loadAccounts,

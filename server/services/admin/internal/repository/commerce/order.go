@@ -49,18 +49,22 @@ type AdminTempOrderPayMeta struct {
 	UserID         int
 	PayAccountID   int
 	LastPayChannel int
+	PaySeq         int
 	AlipayMchCode  string
+	WechatMchCode  string
 }
 
 // AdminSettleTempOrderInput 描述后台手动查单确认已付款后的统一转正入参。
 type AdminSettleTempOrderInput struct {
-	OrderNo        string
-	PayChannel     int
-	PayAccountID   int
-	ChannelTradeNo string
-	PaidCents      int64
-	PaidAt         time.Time
-	PayNotifyRaw   map[string]any
+	OrderNo           string
+	PayChannel        int
+	PayAccountID      int
+	PayMchID          string
+	ChannelTradeNo    string
+	ChannelOutTradeNo string
+	PaidCents         int64
+	PaidAt            time.Time
+	PayNotifyRaw      map[string]any
 }
 
 // OrderRepository 定义管理端订单查询、统一退款确认、全局支付/退款回调设置及回调通知监控重推的仓储接口。
@@ -96,15 +100,18 @@ func (r *orderRepository) ListOrders(ctx context.Context, productID int, filter 
 		return nil, 0, err
 	}
 	rows, total, err := db.Orders().List(ctx, orderdata.OrderListFilter{
-		UserID:        filter.UserID,
-		OrderNo:       filter.OrderNo,
-		BizOrderNo:    filter.BizOrderNo,
-		PlanID:        filter.PlanID,
-		PayStatus:     filter.PayStatus,
-		FulfillStatus: filter.FulfillStatus,
-		PayChannel:    filter.PayChannel,
-		Offset:        page.Offset(),
-		Limit:         page.PageSize,
+		UserID:            filter.UserID,
+		OrderNo:           filter.OrderNo,
+		BizOrderNo:        filter.BizOrderNo,
+		ChannelOutTradeNo: filter.ChannelOutTradeNo,
+		PayMchID:          filter.PayMchID,
+		OnlyDuplicate:     filter.OnlyDuplicate,
+		PlanID:            filter.PlanID,
+		PayStatus:         filter.PayStatus,
+		FulfillStatus:     filter.FulfillStatus,
+		PayChannel:        filter.PayChannel,
+		Offset:            page.Offset(),
+		Limit:             page.PageSize,
 	})
 	if err != nil {
 		return nil, 0, mapAdminOrderError(err)
@@ -127,7 +134,14 @@ func (r *orderRepository) GetOrderDetail(ctx context.Context, productID, orderID
 		return model.AdminOrder{}, mapAdminOrderError(err)
 	}
 	extra, _ := db.OrderExtras().GetByOrderID(ctx, row.ID)
-	return toAdminOrderModel(row, extra), nil
+	out := toAdminOrderModel(row, extra)
+	if derived, drvErr := db.Orders().ListByDuplicateOf(ctx, row.OrderNo); drvErr == nil && len(derived) > 0 {
+		out.DerivedOrderNos = make([]string, 0, len(derived))
+		for _, d := range derived {
+			out.DerivedOrderNos = append(out.DerivedOrderNos, d.OrderNo)
+		}
+	}
+	return out, nil
 }
 
 // ListTempOrders 分页查询指定产品子库中的未支付临时订单列表。
@@ -235,7 +249,9 @@ func (r *orderRepository) GetTempOrderPayMetaByID(ctx context.Context, productID
 		UserID:         row.UserID,
 		PayAccountID:   row.PayAccountID,
 		LastPayChannel: row.LastPayChannel,
+		PaySeq:         row.PaySeq,
 		AlipayMchCode:  row.PlanSnapshot.PaymentConfig.AlipayMchID,
+		WechatMchCode:  row.PlanSnapshot.PaymentConfig.WechatMchID,
 	}, nil
 }
 
@@ -246,13 +262,15 @@ func (r *orderRepository) SettleTempOrder(ctx context.Context, productID int, in
 		return model.AdminOrder{}, false, err
 	}
 	res, err := db.SettleTempOrder(ctx, orderdata.SettleTempOrderInput{
-		OrderNo:        input.OrderNo,
-		PayChannel:     input.PayChannel,
-		PayAccountID:   input.PayAccountID,
-		ChannelTradeNo: input.ChannelTradeNo,
-		PaidCents:      input.PaidCents,
-		PaidAt:         input.PaidAt,
-		PayNotifyRaw:   input.PayNotifyRaw,
+		OrderNo:           input.OrderNo,
+		PayChannel:        input.PayChannel,
+		PayAccountID:      input.PayAccountID,
+		PayMchID:          input.PayMchID,
+		ChannelTradeNo:    input.ChannelTradeNo,
+		ChannelOutTradeNo: input.ChannelOutTradeNo,
+		PaidCents:         input.PaidCents,
+		PaidAt:            input.PaidAt,
+		PayNotifyRaw:      input.PayNotifyRaw,
 	})
 	if err != nil {
 		return model.AdminOrder{}, false, mapAdminOrderError(err)
@@ -381,35 +399,38 @@ func toAdminOrderModel(row *productent.Order, extra *productent.OrderExtra) mode
 		params = map[string]any{}
 	}
 	out := model.AdminOrder{
-		ID:               row.ID,
-		OrderNo:          row.OrderNo,
-		BizOrderNo:       row.BizOrderNo,
-		SourceClient:     row.SourceClient,
-		UserID:           row.UserID,
-		PlanID:           row.PlanID,
-		PlanType:         row.PlanType,
-		PlanName:         row.PlanName,
-		PlanSnapshot:     row.PlanSnapshot,
-		Currency:         row.Currency,
-		IsCustomPrice:    row.IsCustomPrice,
-		PlanPriceCents:   row.PlanPriceCents,
-		OrderAmountCents: row.OrderAmountCents,
-		DiscountCents:    row.DiscountCents,
-		PaidCents:        row.PaidCents,
-		RefundedCents:    row.RefundedCents,
-		UserCouponID:     row.UserCouponID,
-		CouponID:         row.CouponID,
-		PayChannel:       row.PayChannel,
-		PayAccountID:     row.PayAccountID,
-		ChannelTradeNo:   row.ChannelTradeNo,
-		PayStatus:        row.PayStatus,
-		FulfillStatus:    row.FulfillStatus,
-		NotifyURL:        row.NotifyURL,
-		Params:           params,
-		OrderCreatedAt:   row.OrderCreatedAt,
-		PaidAt:           row.PaidAt,
-		FulfilledAt:      row.FulfilledAt,
-		RefundedAt:       row.RefundedAt,
+		ID:                 row.ID,
+		OrderNo:            row.OrderNo,
+		BizOrderNo:         row.BizOrderNo,
+		SourceClient:       row.SourceClient,
+		UserID:             row.UserID,
+		PlanID:             row.PlanID,
+		PlanType:           row.PlanType,
+		PlanName:           row.PlanName,
+		PlanSnapshot:       row.PlanSnapshot,
+		Currency:           row.Currency,
+		IsCustomPrice:      row.IsCustomPrice,
+		PlanPriceCents:     row.PlanPriceCents,
+		OrderAmountCents:   row.OrderAmountCents,
+		DiscountCents:      row.DiscountCents,
+		PaidCents:          row.PaidCents,
+		RefundedCents:      row.RefundedCents,
+		UserCouponID:       row.UserCouponID,
+		CouponID:           row.CouponID,
+		PayChannel:         row.PayChannel,
+		PayAccountID:       row.PayAccountID,
+		PayMchID:           row.PayMchID,
+		ChannelTradeNo:     row.ChannelTradeNo,
+		ChannelOutTradeNo:  row.ChannelOutTradeNo,
+		DuplicateOfOrderNo: row.DuplicateOfOrderNo,
+		PayStatus:          row.PayStatus,
+		FulfillStatus:      row.FulfillStatus,
+		NotifyURL:          row.NotifyURL,
+		Params:             params,
+		OrderCreatedAt:     row.OrderCreatedAt,
+		PaidAt:             row.PaidAt,
+		FulfilledAt:        row.FulfilledAt,
+		RefundedAt:         row.RefundedAt,
 	}
 	if extra != nil {
 		raw := extra.PayNotifyRaw

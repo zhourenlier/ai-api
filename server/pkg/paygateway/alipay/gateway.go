@@ -37,6 +37,41 @@ func (g *Gateway) Channel() int {
 	return sharedmodel.PayChannelAlipay
 }
 
+// ExternalOrderNo 为支付宝生成防关单重拉冲突的商户订单号（seq<=0 用原单号，否则追加 A{seq}）。
+func (g *Gateway) ExternalOrderNo(orderNo string, seq int) string {
+	base := strings.TrimSpace(orderNo)
+	if seq <= 0 {
+		return base
+	}
+	return fmt.Sprintf("%sA%d", base, seq)
+}
+
+// InternalOrderNo 从支付宝返回的 out_trade_no 还原主业务订单号（自动剥离末尾 A{数字} 重拉后缀）。
+func (g *Gateway) InternalOrderNo(externalNo string) string {
+	s := strings.TrimSpace(externalNo)
+	idx := strings.LastIndex(s, "A")
+	if idx <= 0 || idx >= len(s)-1 {
+		return s
+	}
+	for _, ch := range s[idx+1:] {
+		if ch < '0' || ch > '9' {
+			return s
+		}
+	}
+	return s[:idx]
+}
+
+// EncodeCallbackContext 编码支付宝下单 passback_params 透传参数。
+func (g *Gateway) EncodeCallbackContext(productID, accountID int) string {
+	return EncodePassback(productID, accountID)
+}
+
+// DecodeCallbackContext 解析支付宝回调 passback_params 中的产品 ID 与收单账号 ID。
+func (g *Gateway) DecodeCallbackContext(raw string) paygateway.CallbackContext {
+	pb := DecodePassback(raw)
+	return paygateway.CallbackContext{ProductID: pb.ProductID, AccountID: pb.AccountID}
+}
+
 // InitiatePay 按端形态（page / wap / app / qr）构造支付宝下单参数，并强制校验 3 天拉起安全时间窗。
 func (g *Gateway) InitiatePay(ctx context.Context, req paygateway.PayRequest) (paygateway.PayIntent, error) {
 	if req.PayableCents <= 0 {
@@ -55,9 +90,15 @@ func (g *Gateway) InitiatePay(ctx context.Context, req paygateway.PayRequest) (p
 	if tradeType == "" {
 		tradeType = sharedmodel.PayTradeTypePage
 	}
+	outTradeNo := strings.TrimSpace(req.OrderNo)
+	if req.Extra != nil {
+		if customNo, ok := req.Extra["outTradeNo"].(string); ok && strings.TrimSpace(customNo) != "" {
+			outTradeNo = strings.TrimSpace(customNo)
+		}
+	}
 	baseTrade := sdk.Trade{
 		Subject:        strings.TrimSpace(req.PlanName),
-		OutTradeNo:     strings.TrimSpace(req.OrderNo),
+		OutTradeNo:     outTradeNo,
 		TotalAmount:    CentsToYuan(req.PayableCents),
 		NotifyURL:      strings.TrimSpace(req.NotifyURL),
 		ReturnURL:      strings.TrimSpace(req.ReturnURL),
@@ -151,10 +192,16 @@ func (g *Gateway) VerifyPayNotify(ctx context.Context, input paygateway.NotifyIn
 		return paygateway.VerifiedPayEvent{}, err
 	}
 	paidAt := ParseAlipayTime(values.Get("gmt_payment"))
+	mchID := strings.TrimSpace(values.Get("seller_id"))
+	if mchID == "" {
+		mchID = strings.TrimSpace(input.Credentials.MchID)
+	}
 	return paygateway.VerifiedPayEvent{
 		Channel:        sharedmodel.PayChannelAlipay,
 		AccountID:      input.Credentials.AccountID,
-		OrderNo:        meta.OutTradeNo,
+		OrderNo:        g.InternalOrderNo(meta.OutTradeNo),
+		OutTradeNo:     strings.TrimSpace(meta.OutTradeNo),
+		MchID:          mchID,
 		ChannelTradeNo: meta.TradeNo,
 		PaidCents:      paidCents,
 		PaidAt:         paidAt,
@@ -191,7 +238,9 @@ func (g *Gateway) QueryPay(ctx context.Context, req paygateway.QueryPayRequest) 
 	return paygateway.VerifiedPayEvent{
 		Channel:        sharedmodel.PayChannelAlipay,
 		AccountID:      req.Credentials.AccountID,
-		OrderNo:        resp.OutTradeNo,
+		OrderNo:        g.InternalOrderNo(resp.OutTradeNo),
+		OutTradeNo:     strings.TrimSpace(resp.OutTradeNo),
+		MchID:          strings.TrimSpace(req.Credentials.MchID),
 		ChannelTradeNo: resp.TradeNo,
 		PaidCents:      paidCents,
 		PaidAt:         ParseAlipayTime(resp.SendPayDate),
@@ -199,6 +248,7 @@ func (g *Gateway) QueryPay(ctx context.Context, req paygateway.QueryPayRequest) 
 			"source":       "alipay.trade.query",
 			"trade_status": string(resp.TradeStatus),
 			"trade_no":     resp.TradeNo,
+			"out_trade_no": resp.OutTradeNo,
 			"total_amount": resp.TotalAmount,
 		},
 	}, nil
@@ -291,7 +341,7 @@ func (g *Gateway) VerifyRefundNotify(ctx context.Context, input paygateway.Notif
 		Channel:         sharedmodel.PayChannelAlipay,
 		AccountID:       input.Credentials.AccountID,
 		RefundNo:        meta.OutBizNo,
-		OrderNo:         meta.OutTradeNo,
+		OrderNo:         g.InternalOrderNo(meta.OutTradeNo),
 		ChannelRefundNo: meta.TradeNo,
 		RefundCents:     refundCents,
 		RefundedAt:      ParseAlipayTime(values.Get("gmt_refund")),
@@ -329,7 +379,7 @@ func (g *Gateway) QueryRefund(ctx context.Context, req paygateway.QueryRefundReq
 		Channel:         sharedmodel.PayChannelAlipay,
 		AccountID:       req.Credentials.AccountID,
 		RefundNo:        resp.OutRequestNo,
-		OrderNo:         resp.OutTradeNo,
+		OrderNo:         g.InternalOrderNo(resp.OutTradeNo),
 		ChannelRefundNo: resp.TradeNo,
 		RefundCents:     refundCents,
 		RefundedAt:      time.Now().UTC(),

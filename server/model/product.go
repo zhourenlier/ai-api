@@ -2,7 +2,7 @@ package model
 
 const (
 	// ProductSchemaVersion 标识产品子库公共表结构的唯一当前版本号（与 Atlas 最新迁移版本对齐），供建库、迁移与消息事件共用。
-	ProductSchemaVersion = "20261228000001"
+	ProductSchemaVersion = "20261228000002"
 
 	// ProductQueueModeShared 表示产品走共用队列（product.shared.<key>.*）。
 	ProductQueueModeShared = "shared"

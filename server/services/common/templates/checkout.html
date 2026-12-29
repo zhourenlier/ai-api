@@ -78,7 +78,17 @@
     const returning = el.dataset.returning === 'true';
     const isWeChat = /MicroMessenger/i.test(navigator.userAgent);
     const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+    const urlParams = new URLSearchParams(window.location.search);
+    let wxCode = (urlParams.get('wx_code') || '').trim();
+    const autoPay = (urlParams.get('auto_pay') || '').trim().toLowerCase();
+    if (wxCode || autoPay) {
+      urlParams.delete('wx_code');
+      urlParams.delete('auto_pay');
+      const cleaned = window.location.pathname + (urlParams.toString() ? ('?' + urlParams.toString()) : '');
+      window.history.replaceState({}, '', cleaned);
+    }
 
+    let lastSummary = null;
     let pollTimer = null;
     let pollStartedAt = 0;
 
@@ -116,6 +126,7 @@
     }
 
     function renderSummary(data) {
+      lastSummary = data;
       document.getElementById('planName').textContent = data.planName || '--';
       document.getElementById('orderAmount').textContent = fmtYuan(data.orderAmountCents);
       document.getElementById('discountAmount').textContent = '-' + fmtYuan(data.discountCents);
@@ -159,18 +170,97 @@
       }
 
       const channels = data.availableChannels || [];
-      if (channels.includes('alipay')) {
+      const hasWechat = channels.includes('wechat');
+      const hasAlipay = channels.includes('alipay');
+      if (!hasWechat && !hasAlipay) {
+        setError('当前产品暂未开启可用的在线支付渠道');
+        return;
+      }
+
+      if (isWeChat) {
+        if (hasWechat) {
+          const btnWx = document.createElement('button');
+          btnWx.className = 'btn btn-success';
+          btnWx.textContent = '微信支付';
+          btnWx.onclick = () => startWechatJSAPI(btnWx);
+          actions.appendChild(btnWx);
+        }
+        if (hasAlipay) {
+          const btnAli = document.createElement('button');
+          btnAli.className = 'btn btn-outline';
+          btnAli.textContent = '支付宝支付（需在浏览器打开）';
+          btnAli.onclick = () => { document.getElementById('wxMask').style.display = 'flex'; };
+          actions.appendChild(btnAli);
+        }
+        return;
+      }
+
+      if (isMobile) {
+        if (hasWechat) {
+          const btnWxH5 = document.createElement('button');
+          btnWxH5.className = 'btn btn-success';
+          btnWxH5.textContent = '微信 H5 支付';
+          btnWxH5.onclick = () => initiatePay(2, 'h5', btnWxH5, '');
+          actions.appendChild(btnWxH5);
+        }
+        if (hasAlipay) {
+          const btnWap = document.createElement('button');
+          btnWap.className = 'btn btn-primary';
+          btnWap.textContent = '支付宝 H5 支付';
+          btnWap.onclick = () => initiatePay(3, 'wap', btnWap, '');
+          actions.appendChild(btnWap);
+        }
+        return;
+      }
+
+      if (hasAlipay) {
         const btnAlipay = document.createElement('button');
         btnAlipay.className = 'btn btn-primary';
-        btnAlipay.textContent = isMobile ? '支付宝 H5 支付' : '支付宝支付';
-        btnAlipay.onclick = () => initiatePay(3, isMobile ? 'wap' : 'page', btnAlipay);
+        btnAlipay.textContent = '支付宝支付';
+        btnAlipay.onclick = () => initiatePay(3, 'page', btnAlipay, '');
         actions.appendChild(btnAlipay);
-      } else {
-        setError('当前产品暂未开启可用的在线支付渠道');
+      }
+      if (hasWechat) {
+        const tip = document.createElement('div');
+        tip.className = 'tip';
+        tip.textContent = '微信支付请使用手机微信扫描订单二维码，或将当前页面发送至手机微信打开完成支付';
+        actions.appendChild(tip);
       }
     }
 
-    async function initiatePay(channel, tradeType, btn) {
+    function startWechatJSAPI(btn) {
+      if (!wxCode && lastSummary && lastSummary.wechatOauthUrl) {
+        window.location.href = lastSummary.wechatOauthUrl;
+        return;
+      }
+      const code = wxCode;
+      wxCode = '';
+      initiatePay(2, 'jsapi', btn, code);
+    }
+
+    function invokeWeixinJSBridge(params) {
+      const trigger = () => {
+        window.WeixinJSBridge.invoke('getBrandWCPayRequest', params, async (res) => {
+          if (res && res.err_msg === 'get_brand_wcpay_request:ok') {
+            document.getElementById('countdownText').textContent = '正在核验微信付款结果...';
+            document.getElementById('syncArea').style.display = 'block';
+            const done = await syncOrder();
+            if (!done) startPoll();
+          } else if (res && res.err_msg === 'get_brand_wcpay_request:cancel') {
+            setError('您已取消本次微信支付，可重新点击按钮支付');
+          } else {
+            setError('微信支付未完成：' + ((res && res.err_msg) || '请稍后重试'));
+          }
+        });
+      };
+      if (typeof window.WeixinJSBridge === 'undefined') {
+        document.addEventListener('WeixinJSBridgeReady', trigger, { once: true });
+      } else {
+        trigger();
+      }
+    }
+
+    async function initiatePay(channel, tradeType, btn, oauthCode) {
       if (channel === 3 && isWeChat) {
         document.getElementById('wxMask').style.display = 'flex';
         return;
@@ -178,12 +268,18 @@
       setError('');
       if (btn) btn.disabled = true;
       try {
+        const payload = { orderNo, payToken, channel, tradeType };
+        if (oauthCode) payload.oauthCode = oauthCode;
         const res = await apiFetch('/api/v1/orders/pay/initiate', {
           method: 'POST',
-          body: JSON.stringify({ orderNo, payToken, channel, tradeType })
+          body: JSON.stringify(payload)
         });
         if (res.paid) {
           await loadSummary();
+          return;
+        }
+        if (res.jsapiParams && channel === 2) {
+          invokeWeixinJSBridge(res.jsapiParams);
           return;
         }
         if (res.payUrl) {
@@ -250,6 +346,8 @@
           document.getElementById('syncArea').style.display = 'block';
           const done = await syncOrder();
           if (!done) startPoll();
+        } else if (isWeChat && autoPay === 'wechat' && wxCode && data.isTemp) {
+          startWechatJSAPI(null);
         }
       } catch (e) {
         document.getElementById('statusBadge').textContent = '不可用';

@@ -46,3 +46,8 @@ func PaymentAccountByCode(code string) string {
 func PaymentChannelsSetting(productID int) string {
 	return fmt.Sprintf("product:%d:setting:payment_channels", productID)
 }
+
+// OAuthAppSecretByAppID 构造按平台与 AppID 查询主库 oauth_apps 密钥密文的共享读缓存键。
+func OAuthAppSecretByAppID(provider int, appID string) string {
+	return fmt.Sprintf("master:oauth_app:secret:%d:%s", provider, appID)
+}

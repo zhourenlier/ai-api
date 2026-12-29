@@ -2,6 +2,31 @@
 
 本文件是项目唯一的核心业务更新日志。新增条目必须按日期倒序放在最前方，并使用规定标题和完整字段。
 
+## [2026-12-28] 支付与公共网关 — 持久化 pay_seq、商户号/商户订单号快照、重复付款复制建单与退款/网关架构收敛
+
+- 需求/业务域编号：PAYMENT-WECHAT-V3-002（详见 `docs/features/wechat-payment.md` 与 `server/docs/domains/commerce/README.md`）。
+- 变更范围：
+  1. 产品子库迁移 `20261228000002_add_pay_seq_trade_snapshot_duplicate.sql`（`ProductSchemaVersion = "20261228000002"`）：`temp_orders` 新增 `pay_seq` 持久化切端重拉序号（替代 Redis 序号键）；`orders` 新增 `pay_mch_id`（收款商户号快照）、`channel_out_trade_no`（实际提交给渠道的商户订单号，历史单回填为主单号）与 `duplicate_of_order_no`（重复付款来源订单号），新增 `(pay_channel, channel_trade_no)` 唯一部分索引（迁移前置冲突检查）及检索部分索引。
+  2. 重复付款策略升级：取消跨渠道自动退款，改为按 `(pay_channel, channel_trade_no)` 幂等判重后锁原单复制生成一笔新的独立正式订单（清空优惠券绑定、按第二笔付款写入渠道/商户号/流水/金额），同样正常履约并回调业务子系统（载荷携带 `duplicateOfOrderNo`/`payMchId`/`channelOutTradeNo`），由后台按普通订单手动退款。
+  3. 网关抽象与安全加固：`paygateway.Gateway` 新增 `ExternalOrderNo`（微信 `W{seq}` / 支付宝 `A{seq}`）、`InternalOrderNo`、`EncodeCallbackContext`/`DecodeCallbackContext` 及统一 `RenderNotifyURL`；`AccountCredentials` 拆分为 `Alipay`/`Wechat` 子结构；微信回调新增 `Wechatpay-Timestamp`（±5 分钟）防重放与 `mchid`/`appid` 一致性校验；新增仅非生产环境生效的 `payment.wechat_api_base` 配置。
+  4. 退款链路与性能收敛：退款优先 `channel_trade_no` 兜底 `channel_out_trade_no`（均空则拒绝提示先同步状态）；微信 `CLOSED`/`ABNORMAL` 异步退款通知与 Worker 查单均自动原子回滚订单至已支付允许重退；Worker `ListProcessingBetween` 将 7 天窗口下推至 PostgreSQL 且校验 `MarkRefunded` 影响行数严格幂等；`api` 合并渠道拉起函数并改为定向查询 `oauth_apps` + 5 分钟 Redis 读缓存；`common` 抽离 `webhook_settle.go` 消除渠道重复逻辑；Admin 订单页新增实付商户单号/收款商户号/仅重复付款筛选与来源/衍生单跳转。
+  5. 并发与边界加固：`settleDuplicatePaymentTx` 在获取原单 `FOR UPDATE` 行锁后二次按 `(pay_channel, channel_trade_no)` 幂等查重，消除并发重复付款回调撞击唯一约束导致的 PostgreSQL 事务中止；`settleVerifiedRefund` 区分 `ErrOrderRefundNotFound`（返回 200 避免无效重试）与瞬时数据库故障（返回 500 触发渠道重试），且回滚告警日志记录实际派生订单号；`OrderUsecase` 构造期复用 `oauthx.SecretCipher`。
+- API/数据/权限/消息影响：产品子库新增 1 个版本化迁移；OpenAPI `AdminOrder` 新增 `payMchId`/`channelOutTradeNo`/`duplicateOfOrderNo`/`derivedOrderNos` 字段。
+- 验证：重新生成 Ent、Atlas 校验和、4 服务 Wire 与双端 `@project/api-client`，补齐防重放、`mchid` 校验、支付宝/微信子单号与 `REFUND.ABNORMAL` 失败回滚单测，运行全套后端门禁、`-race` 测试及双端前端构建。
+- 流程日志与性能影响：消除 `oauth_apps` 全表扫描与退款对账历史卡单饥饿问题；重复付款建单记录 `WARN` 日志 `order.duplicate_payment_order_created`。
+
+## [2026-12-28] 支付与公共网关 — 微信支付 APIv3 全链路接入与双验签模式支持
+
+- 需求/业务域编号：PAYMENT-WECHAT-V3-001（详见 `docs/features/wechat-payment.md`）。
+- 变更范围：
+  1. 共享模型与加解密扩展（0 DDL）：扩展 `server/model/payment_account.go`、`pkg/paygateway/gateway.go` 与 `crypto.go`，支持微信支付公钥 ID/密文、平台证书密文、公众号/小程序 Secret 密文、5 端形态校验（`jsapi`/`h5`/`miniapp`/`app`/`qr`）与 HMAC-SHA256 签名的收银台 OAuth `state` 编解码。
+  2. 原生微信 APIv3 网关驱动：新增 `server/pkg/paygateway/wechat/`（`client_cache.go`/`gateway.go`/`notify.go`/`openid.go`），零第三方后台协程泄漏，兼容新商户 `PUB_KEY_ID_` 微信支付公钥模式与老商户 `/v3/certificates` 平台证书自动拉取缓存模式，内置 `AEAD_AES_256_GCM` 通知解密、`EncodeOutTradeNo`/`DecodeOrderNo` 切端防单号冲突及 `8s` RPC 硬超时。
+  3. 四服务全链路与公共收银台：`services/common` 接入微信 JSON 协议支付/退款异步回调（新增无查询串 `POST /webhooks/:provider/refund-notify/:account_code/:product_id`）、激活 `GET /oauth/wechat/callback` 防开放重定向静默回跳桥并升级 `checkout.html` 支持微信内 `WeixinJSBridge` 与手机浏览器 `H5`；`services/api` 打通微信 5 端拉起、`openid` 换取（Secret 留空自动回退主库 `oauth_apps` 与已绑定 `user_oauth_bindings`）与子单号查单；`services/admin` 与 `services/worker` 注册微信驱动并补充 7 天异步退款对账下界。
+  4. OpenAPI 与管理后台：同步 `openapi.yaml` 并重新生成双端 `@project/api-client`；Admin `/payment-accounts` 开放微信支付账号双模式表单与产品级微信渠道设置，套餐表单升级微信收单账号下拉选择器。
+- API/数据/权限/消息影响：零新增数据库表与迁移；扩展 `AdminPaymentAccount`、`OrderCheckoutSummary`、`OrderPayInitiateResult` 响应字段及 `common` 退款回调路径段路由。
+- 验证：新增 `TestWechatGatewayFullLifecycleAndDualVerify` 本地 RSA/AEAD-GCM 全闭环单测，运行四服务 Wire 生成、全套后端静态/边界/注释/代码规模/契约/文档/密钥门禁、`-race` 单元测试及双端前端类型检查、Lint、单测与生产构建。
+- 流程日志与性能影响：微信凭据与平台证书按指纹有界缓存（128 上限 / 6 小时 TTL）与 8 秒硬超时；退款回调路径段携带 `:product_id` 实现零查表 O(1) 路由产品子库。
+
 ## [2026-12-28] 支付与公共网关 — common 架构治理、轻量公共收银台与支付宝全链路接入
 
 - 需求/业务域编号：PAYMENT-ALIPAY-COMMON-001（详见 `docs/features/alipay-payment.md`）。

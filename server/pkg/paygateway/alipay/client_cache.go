@@ -64,20 +64,24 @@ func buildSDKClient(creds *paygateway.AccountCredentials) (*sdk.Client, error) {
 	if err != nil {
 		return nil, fmt.Errorf("init alipay client: %w", err)
 	}
+	ali := creds.Alipay
+	if ali == nil {
+		ali = &paygateway.AlipayCredentials{}
+	}
 	switch creds.SignMode {
 	case sharedmodel.PaymentSignModeCert:
-		if err = client.LoadAppCertPublicKey(strings.TrimSpace(creds.AppCert)); err != nil {
+		if err = client.LoadAppCertPublicKey(strings.TrimSpace(ali.AppCert)); err != nil {
 			return nil, fmt.Errorf("load alipay app cert: %w", err)
 		}
-		if err = client.LoadAliPayRootCert(strings.TrimSpace(creds.AlipayRootCert)); err != nil {
+		if err = client.LoadAliPayRootCert(strings.TrimSpace(ali.RootCert)); err != nil {
 			return nil, fmt.Errorf("load alipay root cert: %w", err)
 		}
-		if err = client.LoadAliPayPublicCert(strings.TrimSpace(creds.AlipayPublicCert)); err != nil {
+		if err = client.LoadAliPayPublicCert(strings.TrimSpace(ali.PublicCert)); err != nil {
 			return nil, fmt.Errorf("load alipay public cert: %w", err)
 		}
 	default:
-		if strings.TrimSpace(creds.AlipayPublicKey) != "" {
-			if err = client.LoadAliPayPublicKey(strings.TrimSpace(creds.AlipayPublicKey)); err != nil {
+		if strings.TrimSpace(ali.PublicKey) != "" {
+			if err = client.LoadAliPayPublicKey(strings.TrimSpace(ali.PublicKey)); err != nil {
 				return nil, fmt.Errorf("load alipay public key: %w", err)
 			}
 		}
@@ -87,6 +91,10 @@ func buildSDKClient(creds *paygateway.AccountCredentials) (*sdk.Client, error) {
 
 // credentialsFingerprint 计算收单账号关键凭证的 SHA-256 指纹，确保后台变更密钥后自动切换新客户端。
 func credentialsFingerprint(creds *paygateway.AccountCredentials) string {
+	ali := creds.Alipay
+	if ali == nil {
+		ali = &paygateway.AlipayCredentials{}
+	}
 	h := sha256.New()
 	_, _ = fmt.Fprintf(h, "%d|%s|%d|%t|%s|%s|%s|%s|%s",
 		creds.AccountID,
@@ -94,10 +102,10 @@ func credentialsFingerprint(creds *paygateway.AccountCredentials) string {
 		creds.SignMode,
 		creds.IsSandbox,
 		strings.TrimSpace(creds.PrivateKey),
-		strings.TrimSpace(creds.AlipayPublicKey),
-		strings.TrimSpace(creds.AppCert),
-		strings.TrimSpace(creds.AlipayPublicCert),
-		strings.TrimSpace(creds.AlipayRootCert),
+		strings.TrimSpace(ali.PublicKey),
+		strings.TrimSpace(ali.AppCert),
+		strings.TrimSpace(ali.PublicCert),
+		strings.TrimSpace(ali.RootCert),
 	)
 	return hex.EncodeToString(h.Sum(nil))
 }

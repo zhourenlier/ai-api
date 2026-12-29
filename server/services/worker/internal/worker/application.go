@@ -17,6 +17,7 @@ import (
 	"project.com/pkg/observability"
 	"project.com/pkg/paygateway"
 	"project.com/pkg/paygateway/alipay"
+	"project.com/pkg/paygateway/wechat"
 	"project.com/pkg/redisx"
 	"project.com/pkg/sms"
 	"project.com/services/worker/consumer"
@@ -118,9 +119,13 @@ func NewApplicationFromDeps(deps Deps) (*Application, error) {
 			PaymentAccounts: deps.PaymentAccounts,
 			Manager:         deps.ProductDBs,
 			Publisher:       retryPublisher,
-			Gateways:        paygateway.NewRegistry(paygateway.NewCouponFreeGateway(), alipay.NewGateway()),
-			Cipher:          paygateway.NewSecretCipher(secret),
-			Logger:          logger,
+			Gateways: paygateway.NewRegistry(
+				paygateway.NewCouponFreeGateway(),
+				alipay.NewGateway(),
+				wechat.NewGatewayWithBaseURL(deps.Config.Payment.EffectiveWechatAPIBase(deps.Config.Server.Env)),
+			),
+			Cipher: paygateway.NewSecretCipher(secret),
+			Logger: logger,
 		})
 	}
 	logger.Info("worker dependencies ready",

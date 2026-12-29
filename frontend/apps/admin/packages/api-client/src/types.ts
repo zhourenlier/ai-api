@@ -257,6 +257,9 @@ export interface ListOrdersQuery {
   userId?: number;
   orderNo?: string;
   bizOrderNo?: string;
+  channelOutTradeNo?: string;
+  payMchId?: string;
+  onlyDuplicate?: string;
   planId?: number;
   payStatus?: number;
   fulfillStatus?: number;

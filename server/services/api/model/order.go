@@ -83,9 +83,8 @@ type ClientOrderView struct {
 type OrderPaidConfirmResult struct {
 	Order                 ClientOrderView
 	AlreadyPaid           bool
-	DuplicateCrossChannel bool
-	ExistingPayChannel    int
-	ExistingTradeNo       string
+	DuplicateOrderCreated bool
+	SourceOrderNo         string
 	SourceID              int
 	DeviceCode            string
 	DeviceOS              int
@@ -107,6 +106,8 @@ type OrderCheckoutSummary struct {
 	ChannelTradeNo    string     `json:"channelTradeNo,omitempty"`
 	CanFreePay        bool       `json:"canFreePay"`
 	AvailableChannels []string   `json:"availableChannels"`
+	WechatMpAppID     string     `json:"wechatMpAppId,omitempty"`
+	WechatOAuthURL    string     `json:"wechatOauthUrl,omitempty"`
 	ReturnURL         string     `json:"returnUrl,omitempty"`
 	ExpireAt          *time.Time `json:"expireAt,omitempty"`
 	PaidAt            *time.Time `json:"paidAt,omitempty"`
@@ -128,15 +129,16 @@ type OrderPayInitiateInput struct {
 
 // OrderPayInitiateResult 描述统一支付拉起入口的标准化返回结果（兼容免付/PC网页/H5/扫码/App/JSAPI）。
 type OrderPayInitiateResult struct {
-	Paid        bool             `json:"paid"`
-	Order       *ClientOrderView `json:"order,omitempty"`
-	Channel     int              `json:"channel"`
-	TradeType   string           `json:"tradeType"`
-	PayURL      string           `json:"payUrl,omitempty"`
-	QRCode      string           `json:"qrCode,omitempty"`
-	OrderStr    string           `json:"orderStr,omitempty"`
-	JSAPIParams map[string]any   `json:"jsapiParams,omitempty"`
-	ExpireAt    *time.Time       `json:"expireAt,omitempty"`
+	Paid         bool             `json:"paid"`
+	Order        *ClientOrderView `json:"order,omitempty"`
+	Channel      int              `json:"channel"`
+	TradeType    string           `json:"tradeType"`
+	PayURL       string           `json:"payUrl,omitempty"`
+	QRCode       string           `json:"qrCode,omitempty"`
+	OrderStr     string           `json:"orderStr,omitempty"`
+	JSAPIParams  map[string]any   `json:"jsapiParams,omitempty"`
+	ClientParams map[string]any   `json:"clientParams,omitempty"`
+	ExpireAt     *time.Time       `json:"expireAt,omitempty"`
 }
 
 // OrderPaySyncInput 描述公共收银台回跳或扫码轮询主动查单同步的业务入参。
@@ -154,6 +156,7 @@ type OrderPayContext struct {
 	PayAccountID   int
 	LastPayChannel int
 	LastTradeType  string
+	PaySeq         int
 	AlipayMchCode  string
 	WechatMchCode  string
 	SourceID       int
@@ -176,13 +179,25 @@ type PaymentAccountRecord struct {
 	UpdatedAt time.Time
 }
 
+// UpdatePayAttemptInput 描述持久化更新临时单最近一次支付拉起上下文与序号的入参。
+type UpdatePayAttemptInput struct {
+	ProductID    int
+	OrderNo      string
+	PayAccountID int
+	PayChannel   int
+	TradeType    string
+	PaySeq       int
+}
+
 // SettleOrderInput 描述业务层向仓储层发起统一临时单转正入账的纯领域参数。
 type SettleOrderInput struct {
-	OrderNo        string
-	PayChannel     int
-	PayAccountID   int
-	ChannelTradeNo string
-	PaidCents      int64
-	PaidAt         time.Time
-	PayNotifyRaw   map[string]any
+	OrderNo           string
+	PayChannel        int
+	PayAccountID      int
+	PayMchID          string
+	ChannelTradeNo    string
+	ChannelOutTradeNo string
+	PaidCents         int64
+	PaidAt            time.Time
+	PayNotifyRaw      map[string]any
 }

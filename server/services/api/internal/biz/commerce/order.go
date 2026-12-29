@@ -11,6 +11,7 @@ import (
 	"project.com/conf"
 	sharedmodel "project.com/model"
 	"project.com/pkg/messaging"
+	"project.com/pkg/oauthx"
 	"project.com/pkg/paygateway"
 	"project.com/pkg/redisx"
 	rediskeys "project.com/pkg/redisx/keys"
@@ -30,15 +31,16 @@ type OrderEventPublisher interface {
 
 // OrderUsecase 承载单套餐试算、创建临时订单（含防连点幂等与子系统改价/SSRF 防护）、统一收银台支付与主动查单业务逻辑。
 type OrderUsecase struct {
-	config    *conf.Configs
-	orders    repository.OrderRepository
-	gateways  *paygateway.Registry
-	cipher    *paygateway.SecretCipher
-	tokens    *paygateway.PayTokenCodec
-	publisher OrderEventPublisher
-	cache     *redisx.Cache
-	locker    *redisx.Locker
-	logger    *slog.Logger
+	config      *conf.Configs
+	orders      repository.OrderRepository
+	gateways    *paygateway.Registry
+	cipher      *paygateway.SecretCipher
+	oauthCipher *oauthx.SecretCipher
+	tokens      *paygateway.PayTokenCodec
+	publisher   OrderEventPublisher
+	cache       *redisx.Cache
+	locker      *redisx.Locker
+	logger      *slog.Logger
 }
 
 // NewOrderUsecase 创建用户端订单与统一支付业务用例。
@@ -53,16 +55,23 @@ func NewOrderUsecase(
 	locker *redisx.Locker,
 	logger *slog.Logger,
 ) *OrderUsecase {
+	var oauthCipher *oauthx.SecretCipher
+	if config != nil && strings.TrimSpace(config.OAuth.SecretKey) != "" {
+		if sc, err := oauthx.NewSecretCipher(strings.TrimSpace(config.OAuth.SecretKey)); err == nil {
+			oauthCipher = sc
+		}
+	}
 	return &OrderUsecase{
-		config:    config,
-		orders:    orders,
-		gateways:  gateways,
-		cipher:    cipher,
-		tokens:    tokens,
-		publisher: publisher,
-		cache:     cache,
-		locker:    locker,
-		logger:    logger,
+		config:      config,
+		orders:      orders,
+		gateways:    gateways,
+		cipher:      cipher,
+		oauthCipher: oauthCipher,
+		tokens:      tokens,
+		publisher:   publisher,
+		cache:       cache,
+		locker:      locker,
+		logger:      logger,
 	}
 }
 

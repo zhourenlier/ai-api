@@ -18,6 +18,7 @@ const {
   channelLoading,
   channelSaving,
   alipayOptions,
+  wechatOptions,
   channelView,
   channelForm,
   loadAccounts,
@@ -56,7 +57,7 @@ onMounted(() => {
           />
           <el-select v-model="providerFilter" placeholder="全部渠道" clearable style="width: 140px">
             <el-option label="支付宝" :value="3" />
-            <el-option label="微信支付（预留）" :value="2" />
+            <el-option label="微信支付" :value="2" />
           </el-select>
           <el-button type="primary" @click="loadAccounts">查询</el-button>
           <el-button type="success" @click="openCreate">新增支付账号</el-button>
@@ -141,6 +142,31 @@ onMounted(() => {
               渲染地址：{{ channelView.renderedAlipayNotifyUrl }}
             </div>
           </el-form-item>
+          <el-divider content-position="left">微信支付渠道设置</el-divider>
+          <el-form-item label="启用微信支付">
+            <el-switch v-model="channelForm.wechatEnabled" />
+          </el-form-item>
+          <el-form-item label="默认微信收单账号">
+            <el-select
+              v-model="channelForm.wechatDefaultCode"
+              placeholder="选择启用中的微信支付账号"
+              clearable
+              style="width: 100%"
+            >
+              <el-option
+                v-for="opt in wechatOptions"
+                :key="opt.code"
+                :label="`${opt.name} (${opt.code} / ${opt.mchId || opt.appId})`"
+                :value="opt.code"
+              />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="微信回调地址模板">
+            <el-input v-model="channelForm.wechatNotifyTemplate" />
+            <div v-if="channelView?.renderedWechatNotifyUrl" class="hint">
+              渲染地址：{{ channelView.renderedWechatNotifyUrl }}
+            </div>
+          </el-form-item>
           <el-form-item>
             <el-button type="primary" :loading="channelSaving" @click="saveProductChannels">
               保存产品支付渠道设置
@@ -159,7 +185,7 @@ onMounted(() => {
         <el-form-item label="渠道类型">
           <el-select v-model="form.provider" :disabled="Boolean(editingId)">
             <el-option label="支付宝" :value="3" />
-            <el-option label="微信支付（预留）" :value="2" />
+            <el-option label="微信支付" :value="2" />
           </el-select>
         </el-form-item>
         <el-form-item label="唯一编码 (code)">
@@ -176,8 +202,12 @@ onMounted(() => {
         </el-form-item>
         <el-form-item label="签名模式">
           <el-radio-group v-model="form.signMode">
-            <el-radio :value="1">普通公钥模式</el-radio>
-            <el-radio :value="2">公钥证书模式</el-radio>
+            <el-radio :value="1">
+              {{ form.provider === 2 ? '微信支付公钥模式（新商户推荐）' : '普通公钥模式' }}
+            </el-radio>
+            <el-radio :value="2">
+              {{ form.provider === 2 ? '平台证书模式（老商户兼容）' : '公钥证书模式' }}
+            </el-radio>
           </el-radio-group>
         </el-form-item>
         <el-form-item label="沙箱网关 / 状态">
@@ -191,7 +221,7 @@ onMounted(() => {
             style="margin-left: 24px"
           />
         </el-form-item>
-        <el-form-item label="应用私钥">
+        <el-form-item :label="form.provider === 2 ? '商户私钥 (apiclient_key)' : '应用私钥'">
           <el-input
             v-model="form.privateKey"
             type="textarea"
@@ -199,24 +229,97 @@ onMounted(() => {
             placeholder="编辑时留空则保留已加密存储的私钥"
           />
         </el-form-item>
-        <el-form-item v-if="form.signMode === 1" label="支付宝公钥">
-          <el-input v-model="form.alipayPublicKey" type="textarea" :rows="3" />
-        </el-form-item>
+        <template v-if="form.provider === 3">
+          <el-form-item v-if="form.signMode === 1" label="支付宝公钥">
+            <el-input v-model="form.alipayPublicKey" type="textarea" :rows="3" />
+          </el-form-item>
+          <template v-else>
+            <el-form-item label="应用公钥证书">
+              <el-input v-model="form.appCert" type="textarea" :rows="2" />
+            </el-form-item>
+            <el-form-item label="支付宝公钥证书">
+              <el-input v-model="form.alipayPublicCert" type="textarea" :rows="2" />
+            </el-form-item>
+            <el-form-item label="支付宝根证书">
+              <el-input v-model="form.alipayRootCert" type="textarea" :rows="2" />
+            </el-form-item>
+          </template>
+        </template>
         <template v-else>
-          <el-form-item label="应用公钥证书">
-            <el-input v-model="form.appCert" type="textarea" :rows="2" />
+          <el-form-item label="APIv3 密钥 (32位)">
+            <el-input
+              v-model="form.wechatApiV3Key"
+              show-password
+              placeholder="编辑时留空则保留原密文"
+            />
           </el-form-item>
-          <el-form-item label="支付宝公钥证书">
-            <el-input v-model="form.alipayPublicCert" type="textarea" :rows="2" />
+          <el-form-item label="商户证书序列号">
+            <el-input v-model="form.wechatSerialNo" placeholder="微信商户平台 API 证书序列号" />
           </el-form-item>
-          <el-form-item label="支付宝根证书">
-            <el-input v-model="form.alipayRootCert" type="textarea" :rows="2" />
+          <template v-if="form.signMode === 1">
+            <el-form-item label="微信支付公钥 ID">
+              <el-input v-model="form.wechatPublicKeyId" placeholder="PUB_KEY_ID_..." />
+            </el-form-item>
+            <el-form-item label="微信支付公钥 PEM">
+              <el-input
+                v-model="form.wechatPublicKey"
+                type="textarea"
+                :rows="3"
+                placeholder="编辑时留空则保留原密文"
+              />
+            </el-form-item>
+          </template>
+          <el-form-item v-else label="平台证书 PEM (选填)">
+            <el-input
+              v-model="form.wechatPlatformCert"
+              type="textarea"
+              :rows="3"
+              placeholder="留空时运行时自动调用 /v3/certificates 拉取并缓存"
+            />
+          </el-form-item>
+          <el-form-item label="服务号 / 小程序 AppID">
+            <el-row :gutter="8" style="width: 100%">
+              <el-col :span="12">
+                <el-input v-model="form.wechatAppIds!.mp" placeholder="服务号 MP AppID (JSAPI)" />
+              </el-col>
+              <el-col :span="12">
+                <el-input v-model="form.wechatAppIds!.miniapp" placeholder="微信小程序 AppID" />
+              </el-col>
+            </el-row>
+          </el-form-item>
+          <el-form-item label="App / Web AppID">
+            <el-row :gutter="8" style="width: 100%">
+              <el-col :span="12">
+                <el-input v-model="form.wechatAppIds!.app" placeholder="移动应用 AppID" />
+              </el-col>
+              <el-col :span="12">
+                <el-input v-model="form.wechatAppIds!.web" placeholder="开放平台网站 AppID" />
+              </el-col>
+            </el-row>
+          </el-form-item>
+          <el-form-item label="公众号/小程序 Secret">
+            <el-row :gutter="8" style="width: 100%">
+              <el-col :span="12">
+                <el-input
+                  v-model="form.wechatMpSecret"
+                  show-password
+                  placeholder="留空自动复用第三方登录池密钥"
+                />
+              </el-col>
+              <el-col :span="12">
+                <el-input
+                  v-model="form.wechatMiniAppSecret"
+                  show-password
+                  placeholder="小程序 Secret（选填）"
+                />
+              </el-col>
+            </el-row>
           </el-form-item>
         </template>
         <el-form-item label="回调覆盖 URL">
           <el-input
             v-model="form.notifyUrlOverride"
-            placeholder="留空默认使用 {common_url}/webhooks/alipay/notify/{account_code}"
+            placeholder="留空默认使用 {common_url}/webhooks/{provider}/notify/{account_code}"
           />
         </el-form-item>
         <el-form-item label="备注">

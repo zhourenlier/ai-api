@@ -15,6 +15,10 @@ common:
     host: 127.0.0.1
     port: 8002
     mode: debug
+
+payment:
+  # 仅开发/本地联调环境生效，用于将微信 APIv3 指向本地模拟桩服务；生产环境（prod/production）自动忽略
+  wechat_api_base: ""
 data:
   # 统一数据库前缀：主库为 <db_prefix>master（如 project_master），子产品库为 <db_prefix><product_key>（如 project_test）
   db_prefix: project_

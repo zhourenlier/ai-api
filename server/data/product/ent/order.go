@@ -57,8 +57,14 @@ type Order struct {
 	PayChannel int `json:"pay_channel,omitempty"`
 	// PayAccountID holds the value of the "pay_account_id" field.
 	PayAccountID int `json:"pay_account_id,omitempty"`
+	// PayMchID holds the value of the "pay_mch_id" field.
+	PayMchID string `json:"pay_mch_id,omitempty"`
 	// ChannelTradeNo holds the value of the "channel_trade_no" field.
 	ChannelTradeNo string `json:"channel_trade_no,omitempty"`
+	// ChannelOutTradeNo holds the value of the "channel_out_trade_no" field.
+	ChannelOutTradeNo string `json:"channel_out_trade_no,omitempty"`
+	// DuplicateOfOrderNo holds the value of the "duplicate_of_order_no" field.
+	DuplicateOfOrderNo string `json:"duplicate_of_order_no,omitempty"`
 	// PayStatus holds the value of the "pay_status" field.
 	PayStatus int `json:"pay_status,omitempty"`
 	// FulfillStatus holds the value of the "fulfill_status" field.
@@ -93,7 +99,7 @@ func (*Order) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullBool)
 		case order.FieldID, order.FieldUserID, order.FieldPlanID, order.FieldPlanType, order.FieldPlanPriceCents, order.FieldOrderAmountCents, order.FieldDiscountCents, order.FieldPaidCents, order.FieldRefundedCents, order.FieldUserCouponID, order.FieldCouponID, order.FieldPayChannel, order.FieldPayAccountID, order.FieldPayStatus, order.FieldFulfillStatus:
 			values[i] = new(sql.NullInt64)
-		case order.FieldOrderNo, order.FieldBizOrderNo, order.FieldSourceClient, order.FieldPlanName, order.FieldCurrency, order.FieldChannelTradeNo, order.FieldNotifyURL:
+		case order.FieldOrderNo, order.FieldBizOrderNo, order.FieldSourceClient, order.FieldPlanName, order.FieldCurrency, order.FieldPayMchID, order.FieldChannelTradeNo, order.FieldChannelOutTradeNo, order.FieldDuplicateOfOrderNo, order.FieldNotifyURL:
 			values[i] = new(sql.NullString)
 		case order.FieldOrderCreatedAt, order.FieldPaidAt, order.FieldFulfilledAt, order.FieldRefundedAt, order.FieldCreatedAt, order.FieldUpdatedAt:
 			values[i] = new(sql.NullTime)
@@ -234,11 +240,29 @@ func (_m *Order) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.PayAccountID = int(value.Int64)
 			}
+		case order.FieldPayMchID:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field pay_mch_id", values[i])
+			} else if value.Valid {
+				_m.PayMchID = value.String
+			}
 		case order.FieldChannelTradeNo:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field channel_trade_no", values[i])
 			} else if value.Valid {
 				_m.ChannelTradeNo = value.String
+			}
+		case order.FieldChannelOutTradeNo:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field channel_out_trade_no", values[i])
+			} else if value.Valid {
+				_m.ChannelOutTradeNo = value.String
+			}
+		case order.FieldDuplicateOfOrderNo:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field duplicate_of_order_no", values[i])
+			} else if value.Valid {
+				_m.DuplicateOfOrderNo = value.String
 			}
 		case order.FieldPayStatus:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
@@ -397,8 +421,17 @@ func (_m *Order) String() string {
 	builder.WriteString("pay_account_id=")
 	builder.WriteString(fmt.Sprintf("%v", _m.PayAccountID))
 	builder.WriteString(", ")
+	builder.WriteString("pay_mch_id=")
+	builder.WriteString(_m.PayMchID)
+	builder.WriteString(", ")
 	builder.WriteString("channel_trade_no=")
 	builder.WriteString(_m.ChannelTradeNo)
+	builder.WriteString(", ")
+	builder.WriteString("channel_out_trade_no=")
+	builder.WriteString(_m.ChannelOutTradeNo)
+	builder.WriteString(", ")
+	builder.WriteString("duplicate_of_order_no=")
+	builder.WriteString(_m.DuplicateOfOrderNo)
 	builder.WriteString(", ")
 	builder.WriteString("pay_status=")
 	builder.WriteString(fmt.Sprintf("%v", _m.PayStatus))

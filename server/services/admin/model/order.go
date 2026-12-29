@@ -8,36 +8,40 @@ import (
 
 // AdminOrder 表示管理端查看的正式订单核心领域对象。
 type AdminOrder struct {
-	ID               int
-	OrderNo          string
-	BizOrderNo       string
-	SourceClient     string
-	UserID           int
-	PlanID           int
-	PlanType         int
-	PlanName         string
-	PlanSnapshot     sharedmodel.OrderPlanSnapshot
-	Currency         string
-	IsCustomPrice    bool
-	PlanPriceCents   int64
-	OrderAmountCents int64
-	DiscountCents    int64
-	PaidCents        int64
-	RefundedCents    int64
-	UserCouponID     int
-	CouponID         int
-	PayChannel       int
-	PayAccountID     int
-	ChannelTradeNo   string
-	PayStatus        int
-	FulfillStatus    int
-	NotifyURL        string
-	Params           map[string]any
-	OrderCreatedAt   time.Time
-	PaidAt           time.Time
-	FulfilledAt      *time.Time
-	RefundedAt       *time.Time
-	Extra            *AdminOrderExtra
+	ID                 int
+	OrderNo            string
+	BizOrderNo         string
+	SourceClient       string
+	UserID             int
+	PlanID             int
+	PlanType           int
+	PlanName           string
+	PlanSnapshot       sharedmodel.OrderPlanSnapshot
+	Currency           string
+	IsCustomPrice      bool
+	PlanPriceCents     int64
+	OrderAmountCents   int64
+	DiscountCents      int64
+	PaidCents          int64
+	RefundedCents      int64
+	UserCouponID       int
+	CouponID           int
+	PayChannel         int
+	PayAccountID       int
+	PayMchID           string
+	ChannelTradeNo     string
+	ChannelOutTradeNo  string
+	DuplicateOfOrderNo string
+	DerivedOrderNos    []string
+	PayStatus          int
+	FulfillStatus      int
+	NotifyURL          string
+	Params             map[string]any
+	OrderCreatedAt     time.Time
+	PaidAt             time.Time
+	FulfilledAt        *time.Time
+	RefundedAt         *time.Time
+	Extra              *AdminOrderExtra
 }
 
 // AdminOrderExtra 表示正式订单 1:1 关联的归因环境与三方支付原始报文冷数据。
@@ -113,13 +117,16 @@ type AdminOrderCallback struct {
 
 // AdminOrderListFilter 描述后台分页检索正式订单的筛选条件。
 type AdminOrderListFilter struct {
-	UserID        *int
-	OrderNo       string
-	BizOrderNo    string
-	PlanID        *int
-	PayStatus     *int
-	FulfillStatus *int
-	PayChannel    *int
+	UserID            *int
+	OrderNo           string
+	BizOrderNo        string
+	ChannelOutTradeNo string
+	PayMchID          string
+	OnlyDuplicate     bool
+	PlanID            *int
+	PayStatus         *int
+	FulfillStatus     *int
+	PayChannel        *int
 }
 
 // AdminTempOrderListFilter 描述后台分页检索未支付临时订单的筛选条件。

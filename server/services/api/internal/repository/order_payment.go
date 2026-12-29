@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 	"time"
 
 	defaultent "project.com/data/default/ent"
@@ -126,6 +127,7 @@ func (r *orderRepository) GetOrderPayContext(ctx context.Context, productID int,
 		PayAccountID:   temp.PayAccountID,
 		LastPayChannel: temp.LastPayChannel,
 		LastTradeType:  temp.LastTradeType,
+		PaySeq:         temp.PaySeq,
 		AlipayMchCode:  temp.PlanSnapshot.PaymentConfig.AlipayMchID,
 		WechatMchCode:  temp.PlanSnapshot.PaymentConfig.WechatMchID,
 		SourceID:       temp.SourceID,
@@ -134,32 +136,34 @@ func (r *orderRepository) GetOrderPayContext(ctx context.Context, productID int,
 	}, nil
 }
 
-// UpdateTempOrderPayAttempt 更新临时订单最近一次拉起支付所绑定的收单账号、渠道与端形态。
-func (r *orderRepository) UpdateTempOrderPayAttempt(ctx context.Context, productID int, orderNo string, payAccountID, payChannel int, tradeType string) error {
-	db, err := openClientProductDB(ctx, r.manager, productID)
+// UpdateTempOrderPayAttempt 持久化更新临时订单最近一次拉起支付所绑定的收单账号、渠道、端形态与重拉序号。
+func (r *orderRepository) UpdateTempOrderPayAttempt(ctx context.Context, input model.UpdatePayAttemptInput) error {
+	db, err := openClientProductDB(ctx, r.manager, input.ProductID)
 	if err != nil {
 		return err
 	}
-	if err = db.TempOrders().UpdatePayAttempt(ctx, orderNo, payAccountID, payChannel, tradeType); err != nil {
+	if err = db.TempOrders().UpdatePayAttempt(ctx, input.OrderNo, input.PayAccountID, input.PayChannel, input.TradeType, input.PaySeq); err != nil {
 		return mapClientOrderError(err)
 	}
 	return nil
 }
 
-// SettleTempOrder 调用产品子库共享原子转正事务完成临时单入账，并回传是否命中同单幂等或跨渠道重复付款。
+// SettleTempOrder 调用产品子库共享原子转正事务完成临时单入账，并回传是否命中同流水幂等或重复付款复制建单。
 func (r *orderRepository) SettleTempOrder(ctx context.Context, productID int, input model.SettleOrderInput) (model.OrderPaidConfirmResult, error) {
 	db, err := openClientProductDB(ctx, r.manager, productID)
 	if err != nil {
 		return model.OrderPaidConfirmResult{}, err
 	}
 	res, err := db.SettleTempOrder(ctx, orderdata.SettleTempOrderInput{
-		OrderNo:        input.OrderNo,
-		PayChannel:     input.PayChannel,
-		PayAccountID:   input.PayAccountID,
-		ChannelTradeNo: input.ChannelTradeNo,
-		PaidCents:      input.PaidCents,
-		PaidAt:         input.PaidAt,
-		PayNotifyRaw:   input.PayNotifyRaw,
+		OrderNo:           input.OrderNo,
+		PayChannel:        input.PayChannel,
+		PayAccountID:      input.PayAccountID,
+		PayMchID:          input.PayMchID,
+		ChannelTradeNo:    input.ChannelTradeNo,
+		ChannelOutTradeNo: input.ChannelOutTradeNo,
+		PaidCents:         input.PaidCents,
+		PaidAt:            input.PaidAt,
+		PayNotifyRaw:      input.PayNotifyRaw,
 	})
 	if err != nil {
 		if errors.Is(err, orderdata.ErrTempOrderNotFound) {
@@ -175,9 +179,8 @@ func (r *orderRepository) SettleTempOrder(ctx context.Context, productID int, in
 	out := model.OrderPaidConfirmResult{
 		Order:                 view,
 		AlreadyPaid:           res.AlreadyPaid,
-		DuplicateCrossChannel: res.DuplicateCrossChannel,
-		ExistingPayChannel:    res.ExistingPayChannel,
-		ExistingTradeNo:       res.ExistingTradeNo,
+		DuplicateOrderCreated: res.DuplicateOrderCreated,
+		SourceOrderNo:         res.SourceOrderNo,
 	}
 	if extra, extraErr := db.OrderExtras().GetByOrderID(ctx, res.Order.ID); extraErr == nil && extra != nil {
 		out.SourceID = extra.SourceID
@@ -185,6 +188,57 @@ func (r *orderRepository) SettleTempOrder(ctx context.Context, productID int, in
 		out.DeviceOS = extra.DeviceOs
 	}
 	return out, nil
+}
+
+// GetWechatOAuthSecretCipherByAppID 按平台与 AppID 定向查询主库 oauth_apps 密钥密文（带 5 分钟 Redis 读缓存，避免全表扫描）。
+func (r *orderRepository) GetWechatOAuthSecretCipherByAppID(ctx context.Context, appID string) (string, error) {
+	target := strings.TrimSpace(appID)
+	if r.oauthApps == nil || target == "" {
+		return "", nil
+	}
+	cacheKey := rediskeys.OAuthAppSecretByAppID(sharedmodel.OAuthProviderWeChat, target)
+	if r.cache != nil {
+		if raw, err := r.cache.GetBytes(ctx, cacheKey); err == nil {
+			var cached string
+			if json.Unmarshal(raw, &cached) == nil {
+				return cached, nil
+			}
+		}
+	}
+	app, err := r.oauthApps.FindEnabledByProviderAndAppID(ctx, sharedmodel.OAuthProviderWeChat, target)
+	if err != nil {
+		if defaultent.IsNotFound(err) {
+			return "", nil
+		}
+		return "", err
+	}
+	secret := strings.TrimSpace(app.Config.SecretCipher)
+	if r.cache != nil && secret != "" {
+		_ = r.cache.SetJSON(ctx, cacheKey, secret, paymentConfigCacheTTL)
+	}
+	return secret, nil
+}
+
+// FindUserWechatOpenID 从产品子库 user_oauth_bindings 查询该用户已绑定同 AppID 的微信 OpenID。
+func (r *orderRepository) FindUserWechatOpenID(ctx context.Context, productID, userID int, appID string) (string, error) {
+	target := strings.TrimSpace(appID)
+	if userID <= 0 || target == "" {
+		return "", nil
+	}
+	db, err := openClientProductDB(ctx, r.manager, productID)
+	if err != nil {
+		return "", err
+	}
+	bindings, err := db.UserOAuthBindings().ListByUserAndProvider(ctx, userID, sharedmodel.OAuthProviderWeChat)
+	if err != nil {
+		return "", err
+	}
+	for _, b := range bindings {
+		if strings.TrimSpace(b.AppID) == target && strings.TrimSpace(b.OpenID) != "" {
+			return strings.TrimSpace(b.OpenID), nil
+		}
+	}
+	return "", nil
 }
 
 // toPaymentAccountRecord 将主库 Ent 支付账号实体映射为服务层领域记录。

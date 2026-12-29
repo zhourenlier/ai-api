@@ -360,32 +360,50 @@ func init() {
 	orderDescPayAccountID := orderFields[18].Descriptor()
 	// order.DefaultPayAccountID holds the default value on creation for the pay_account_id field.
 	order.DefaultPayAccountID = orderDescPayAccountID.Default.(int)
+	// orderDescPayMchID is the schema descriptor for pay_mch_id field.
+	orderDescPayMchID := orderFields[19].Descriptor()
+	// order.DefaultPayMchID holds the default value on creation for the pay_mch_id field.
+	order.DefaultPayMchID = orderDescPayMchID.Default.(string)
+	// order.PayMchIDValidator is a validator for the "pay_mch_id" field. It is called by the builders before save.
+	order.PayMchIDValidator = orderDescPayMchID.Validators[0].(func(string) error)
 	// orderDescChannelTradeNo is the schema descriptor for channel_trade_no field.
-	orderDescChannelTradeNo := orderFields[19].Descriptor()
+	orderDescChannelTradeNo := orderFields[20].Descriptor()
 	// order.DefaultChannelTradeNo holds the default value on creation for the channel_trade_no field.
 	order.DefaultChannelTradeNo = orderDescChannelTradeNo.Default.(string)
 	// order.ChannelTradeNoValidator is a validator for the "channel_trade_no" field. It is called by the builders before save.
 	order.ChannelTradeNoValidator = orderDescChannelTradeNo.Validators[0].(func(string) error)
+	// orderDescChannelOutTradeNo is the schema descriptor for channel_out_trade_no field.
+	orderDescChannelOutTradeNo := orderFields[21].Descriptor()
+	// order.DefaultChannelOutTradeNo holds the default value on creation for the channel_out_trade_no field.
+	order.DefaultChannelOutTradeNo = orderDescChannelOutTradeNo.Default.(string)
+	// order.ChannelOutTradeNoValidator is a validator for the "channel_out_trade_no" field. It is called by the builders before save.
+	order.ChannelOutTradeNoValidator = orderDescChannelOutTradeNo.Validators[0].(func(string) error)
+	// orderDescDuplicateOfOrderNo is the schema descriptor for duplicate_of_order_no field.
+	orderDescDuplicateOfOrderNo := orderFields[22].Descriptor()
+	// order.DefaultDuplicateOfOrderNo holds the default value on creation for the duplicate_of_order_no field.
+	order.DefaultDuplicateOfOrderNo = orderDescDuplicateOfOrderNo.Default.(string)
+	// order.DuplicateOfOrderNoValidator is a validator for the "duplicate_of_order_no" field. It is called by the builders before save.
+	order.DuplicateOfOrderNoValidator = orderDescDuplicateOfOrderNo.Validators[0].(func(string) error)
 	// orderDescPayStatus is the schema descriptor for pay_status field.
-	orderDescPayStatus := orderFields[20].Descriptor()
+	orderDescPayStatus := orderFields[23].Descriptor()
 	// order.DefaultPayStatus holds the default value on creation for the pay_status field.
 	order.DefaultPayStatus = orderDescPayStatus.Default.(int)
 	// orderDescFulfillStatus is the schema descriptor for fulfill_status field.
-	orderDescFulfillStatus := orderFields[21].Descriptor()
+	orderDescFulfillStatus := orderFields[24].Descriptor()
 	// order.DefaultFulfillStatus holds the default value on creation for the fulfill_status field.
 	order.DefaultFulfillStatus = orderDescFulfillStatus.Default.(int)
 	// orderDescNotifyURL is the schema descriptor for notify_url field.
-	orderDescNotifyURL := orderFields[22].Descriptor()
+	orderDescNotifyURL := orderFields[25].Descriptor()
 	// order.DefaultNotifyURL holds the default value on creation for the notify_url field.
 	order.DefaultNotifyURL = orderDescNotifyURL.Default.(string)
 	// order.NotifyURLValidator is a validator for the "notify_url" field. It is called by the builders before save.
 	order.NotifyURLValidator = orderDescNotifyURL.Validators[0].(func(string) error)
 	// orderDescCreatedAt is the schema descriptor for created_at field.
-	orderDescCreatedAt := orderFields[28].Descriptor()
+	orderDescCreatedAt := orderFields[31].Descriptor()
 	// order.DefaultCreatedAt holds the default value on creation for the created_at field.
 	order.DefaultCreatedAt = orderDescCreatedAt.Default.(func() time.Time)
 	// orderDescUpdatedAt is the schema descriptor for updated_at field.
-	orderDescUpdatedAt := orderFields[29].Descriptor()
+	orderDescUpdatedAt := orderFields[32].Descriptor()
 	// order.DefaultUpdatedAt holds the default value on creation for the updated_at field.
 	order.DefaultUpdatedAt = orderDescUpdatedAt.Default.(func() time.Time)
 	// order.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
@@ -954,44 +972,48 @@ func init() {
 	temporder.DefaultLastTradeType = temporderDescLastTradeType.Default.(string)
 	// temporder.LastTradeTypeValidator is a validator for the "last_trade_type" field. It is called by the builders before save.
 	temporder.LastTradeTypeValidator = temporderDescLastTradeType.Validators[0].(func(string) error)
+	// temporderDescPaySeq is the schema descriptor for pay_seq field.
+	temporderDescPaySeq := temporderFields[19].Descriptor()
+	// temporder.DefaultPaySeq holds the default value on creation for the pay_seq field.
+	temporder.DefaultPaySeq = temporderDescPaySeq.Default.(int)
 	// temporderDescNotifyURL is the schema descriptor for notify_url field.
-	temporderDescNotifyURL := temporderFields[19].Descriptor()
+	temporderDescNotifyURL := temporderFields[20].Descriptor()
 	// temporder.DefaultNotifyURL holds the default value on creation for the notify_url field.
 	temporder.DefaultNotifyURL = temporderDescNotifyURL.Default.(string)
 	// temporder.NotifyURLValidator is a validator for the "notify_url" field. It is called by the builders before save.
 	temporder.NotifyURLValidator = temporderDescNotifyURL.Validators[0].(func(string) error)
 	// temporderDescSourceID is the schema descriptor for source_id field.
-	temporderDescSourceID := temporderFields[21].Descriptor()
+	temporderDescSourceID := temporderFields[22].Descriptor()
 	// temporder.DefaultSourceID holds the default value on creation for the source_id field.
 	temporder.DefaultSourceID = temporderDescSourceID.Default.(int)
 	// temporderDescDeviceCode is the schema descriptor for device_code field.
-	temporderDescDeviceCode := temporderFields[22].Descriptor()
+	temporderDescDeviceCode := temporderFields[23].Descriptor()
 	// temporder.DefaultDeviceCode holds the default value on creation for the device_code field.
 	temporder.DefaultDeviceCode = temporderDescDeviceCode.Default.(string)
 	// temporder.DeviceCodeValidator is a validator for the "device_code" field. It is called by the builders before save.
 	temporder.DeviceCodeValidator = temporderDescDeviceCode.Validators[0].(func(string) error)
 	// temporderDescDeviceOs is the schema descriptor for device_os field.
-	temporderDescDeviceOs := temporderFields[23].Descriptor()
+	temporderDescDeviceOs := temporderFields[24].Descriptor()
 	// temporder.DefaultDeviceOs holds the default value on creation for the device_os field.
 	temporder.DefaultDeviceOs = temporderDescDeviceOs.Default.(int)
 	// temporderDescClientIP is the schema descriptor for client_ip field.
-	temporderDescClientIP := temporderFields[24].Descriptor()
+	temporderDescClientIP := temporderFields[25].Descriptor()
 	// temporder.DefaultClientIP holds the default value on creation for the client_ip field.
 	temporder.DefaultClientIP = temporderDescClientIP.Default.(string)
 	// temporder.ClientIPValidator is a validator for the "client_ip" field. It is called by the builders before save.
 	temporder.ClientIPValidator = temporderDescClientIP.Validators[0].(func(string) error)
 	// temporderDescUserAgent is the schema descriptor for user_agent field.
-	temporderDescUserAgent := temporderFields[25].Descriptor()
+	temporderDescUserAgent := temporderFields[26].Descriptor()
 	// temporder.DefaultUserAgent holds the default value on creation for the user_agent field.
 	temporder.DefaultUserAgent = temporderDescUserAgent.Default.(string)
 	// temporder.UserAgentValidator is a validator for the "user_agent" field. It is called by the builders before save.
 	temporder.UserAgentValidator = temporderDescUserAgent.Validators[0].(func(string) error)
 	// temporderDescCreatedAt is the schema descriptor for created_at field.
-	temporderDescCreatedAt := temporderFields[27].Descriptor()
+	temporderDescCreatedAt := temporderFields[28].Descriptor()
 	// temporder.DefaultCreatedAt holds the default value on creation for the created_at field.
 	temporder.DefaultCreatedAt = temporderDescCreatedAt.Default.(func() time.Time)
 	// temporderDescUpdatedAt is the schema descriptor for updated_at field.
-	temporderDescUpdatedAt := temporderFields[28].Descriptor()
+	temporderDescUpdatedAt := temporderFields[29].Descriptor()
 	// temporder.DefaultUpdatedAt holds the default value on creation for the updated_at field.
 	temporder.DefaultUpdatedAt = temporderDescUpdatedAt.Default.(func() time.Time)
 	// temporder.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.

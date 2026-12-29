@@ -14,42 +14,49 @@ import (
 
 // OrderCreateInput 描述从临时订单支付转正写入 orders 正式订单主表所需的全部字段。
 type OrderCreateInput struct {
-	OrderNo          string
-	BizOrderNo       string
-	SourceClient     string
-	UserID           int
-	PlanID           int
-	PlanType         int
-	PlanName         string
-	PlanSnapshot     sharedmodel.OrderPlanSnapshot
-	Currency         string
-	IsCustomPrice    bool
-	PlanPriceCents   int64
-	OrderAmountCents int64
-	DiscountCents    int64
-	PaidCents        int64
-	UserCouponID     int
-	CouponID         int
-	PayChannel       int
-	PayAccountID     int
-	ChannelTradeNo   string
-	NotifyURL        string
-	Params           map[string]any
-	OrderCreatedAt   time.Time
-	PaidAt           time.Time
+	OrderNo            string
+	BizOrderNo         string
+	SourceClient       string
+	UserID             int
+	PlanID             int
+	PlanType           int
+	PlanName           string
+	PlanSnapshot       sharedmodel.OrderPlanSnapshot
+	Currency           string
+	IsCustomPrice      bool
+	PlanPriceCents     int64
+	OrderAmountCents   int64
+	DiscountCents      int64
+	PaidCents          int64
+	UserCouponID       int
+	CouponID           int
+	PayChannel         int
+	PayAccountID       int
+	PayMchID           string
+	ChannelTradeNo     string
+	ChannelOutTradeNo  string
+	DuplicateOfOrderNo string
+	NotifyURL          string
+	Params             map[string]any
+	OrderCreatedAt     time.Time
+	PaidAt             time.Time
 }
 
 // OrderListFilter 描述管理后台或 C 端分页查询正式订单列表的过滤条件。
 type OrderListFilter struct {
-	UserID        *int
-	OrderNo       string
-	BizOrderNo    string
-	PlanID        *int
-	PayStatus     *int
-	FulfillStatus *int
-	PayChannel    *int
-	Offset        int
-	Limit         int
+	UserID             *int
+	OrderNo            string
+	BizOrderNo         string
+	ChannelOutTradeNo  string
+	PayMchID           string
+	DuplicateOfOrderNo string
+	OnlyDuplicate      bool
+	PlanID             *int
+	PayStatus          *int
+	FulfillStatus      *int
+	PayChannel         *int
+	Offset             int
+	Limit              int
 }
 
 // OrderProvider 封装 orders 正式订单主表的创建、检索、履约/退款状态更新与动态 params 增量合并能力。
@@ -88,7 +95,10 @@ func (p *OrderProvider) Create(ctx context.Context, input OrderCreateInput) (*en
 		SetCouponID(input.CouponID).
 		SetPayChannel(input.PayChannel).
 		SetPayAccountID(input.PayAccountID).
-		SetChannelTradeNo(input.ChannelTradeNo).
+		SetPayMchID(strings.TrimSpace(input.PayMchID)).
+		SetChannelTradeNo(strings.TrimSpace(input.ChannelTradeNo)).
+		SetChannelOutTradeNo(strings.TrimSpace(input.ChannelOutTradeNo)).
+		SetDuplicateOfOrderNo(strings.TrimSpace(input.DuplicateOfOrderNo)).
 		SetPayStatus(sharedmodel.OrderPayStatusPaid).
 		SetFulfillStatus(sharedmodel.OrderFulfillStatusPending).
 		SetNotifyURL(input.NotifyURL).
@@ -120,6 +130,34 @@ func (p *OrderProvider) GetByOrderNo(ctx context.Context, orderNo string) (*ent.
 		Only(ctx)
 }
 
+// GetByOrderNoForUpdate 在重复付款建单事务内加行级排他锁查询原正式订单，串行化同一订单的并发通知。
+func (p *OrderProvider) GetByOrderNoForUpdate(ctx context.Context, orderNo string) (*ent.Order, error) {
+	return p.client.Order.Query().
+		Where(
+			entorder.OrderNoEQ(orderNo),
+			predicate.Order(func(s *sql.Selector) { s.ForUpdate() }),
+		).
+		Only(ctx)
+}
+
+// GetByChannelTradeNo 按支付渠道与渠道交易流水号精确查询已入账正式订单（依赖 uq_orders_channel_trade 唯一索引实现 O(1) 幂等）。
+func (p *OrderProvider) GetByChannelTradeNo(ctx context.Context, payChannel int, channelTradeNo string) (*ent.Order, error) {
+	return p.client.Order.Query().
+		Where(
+			entorder.PayChannelEQ(payChannel),
+			entorder.ChannelTradeNoEQ(strings.TrimSpace(channelTradeNo)),
+		).
+		Only(ctx)
+}
+
+// ListByDuplicateOf 查询由指定原订单号衍生的全部重复付款正式订单。
+func (p *OrderProvider) ListByDuplicateOf(ctx context.Context, sourceOrderNo string) ([]*ent.Order, error) {
+	return p.client.Order.Query().
+		Where(entorder.DuplicateOfOrderNoEQ(strings.TrimSpace(sourceOrderNo))).
+		Order(ent.Asc(entorder.FieldID)).
+		All(ctx)
+}
+
 // GetByClientAndBizOrderNo 按子系统标识与外部业务单号查询已支付正式订单（防止子系统重复建单）。
 func (p *OrderProvider) GetByClientAndBizOrderNo(ctx context.Context, sourceClient, bizOrderNo string) (*ent.Order, error) {
 	return p.client.Order.Query().
@@ -141,6 +179,18 @@ func (p *OrderProvider) List(ctx context.Context, filter OrderListFilter) ([]*en
 	}
 	if kw := strings.TrimSpace(filter.BizOrderNo); kw != "" {
 		query = query.Where(entorder.BizOrderNoEQ(kw))
+	}
+	if kw := strings.TrimSpace(filter.ChannelOutTradeNo); kw != "" {
+		query = query.Where(entorder.ChannelOutTradeNoEQ(kw))
+	}
+	if kw := strings.TrimSpace(filter.PayMchID); kw != "" {
+		query = query.Where(entorder.PayMchIDEQ(kw))
+	}
+	if kw := strings.TrimSpace(filter.DuplicateOfOrderNo); kw != "" {
+		query = query.Where(entorder.DuplicateOfOrderNoEQ(kw))
+	}
+	if filter.OnlyDuplicate {
+		query = query.Where(entorder.DuplicateOfOrderNoNEQ(""))
 	}
 	if filter.PlanID != nil && *filter.PlanID > 0 {
 		query = query.Where(entorder.PlanIDEQ(*filter.PlanID))

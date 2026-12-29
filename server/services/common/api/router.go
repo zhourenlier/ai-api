@@ -25,8 +25,10 @@ func RegisterRoutes(router *gin.Engine, health *httpmw.Health, servers *v1.Serve
 		router.GET("/pay/:product_key/:order_no", servers.CheckoutPage.Render)
 	}
 	if servers.Webhook != nil {
+		router.POST("/webhooks/:provider/notify/:account_code/:product_id", servers.Webhook.PaymentNotify)
 		router.POST("/webhooks/:provider/notify/:account_code", servers.Webhook.PaymentNotify)
 		router.POST("/webhooks/:provider/notify", servers.Webhook.PaymentNotify)
+		router.POST("/webhooks/:provider/refund-notify/:account_code/:product_id", servers.Webhook.RefundNotify)
 		router.POST("/webhooks/:provider/refund-notify/:account_code", servers.Webhook.RefundNotify)
 		router.POST("/webhooks/:provider/refund-notify", servers.Webhook.RefundNotify)
 	}

@@ -25,24 +25,29 @@ type PaymentAccountService interface {
 }
 
 type paymentAccountSaveRequest struct {
-	Provider          int                                    `json:"provider"`
-	Code              string                                 `json:"code"`
-	Name              string                                 `json:"name"`
-	MchID             string                                 `json:"mchId"`
-	AppID             string                                 `json:"appId"`
-	SignMode          int                                    `json:"signMode"`
-	IsSandbox         bool                                   `json:"isSandbox"`
-	Status            int                                    `json:"status"`
-	Remark            string                                 `json:"remark"`
-	PrivateKey        string                                 `json:"privateKey"`
-	AlipayPublicKey   string                                 `json:"alipayPublicKey"`
-	AppCert           string                                 `json:"appCert"`
-	AlipayPublicCert  string                                 `json:"alipayPublicCert"`
-	AlipayRootCert    string                                 `json:"alipayRootCert"`
-	WechatAPIV3Key    string                                 `json:"wechatApiV3Key"`
-	WechatSerialNo    string                                 `json:"wechatSerialNo"`
-	WechatAppIDs      sharedmodel.PaymentAccountWechatAppIDs `json:"wechatAppIds"`
-	NotifyURLOverride string                                 `json:"notifyUrlOverride"`
+	Provider            int                                    `json:"provider"`
+	Code                string                                 `json:"code"`
+	Name                string                                 `json:"name"`
+	MchID               string                                 `json:"mchId"`
+	AppID               string                                 `json:"appId"`
+	SignMode            int                                    `json:"signMode"`
+	IsSandbox           bool                                   `json:"isSandbox"`
+	Status              int                                    `json:"status"`
+	Remark              string                                 `json:"remark"`
+	PrivateKey          string                                 `json:"privateKey"`
+	AlipayPublicKey     string                                 `json:"alipayPublicKey"`
+	AppCert             string                                 `json:"appCert"`
+	AlipayPublicCert    string                                 `json:"alipayPublicCert"`
+	AlipayRootCert      string                                 `json:"alipayRootCert"`
+	WechatAPIV3Key      string                                 `json:"wechatApiV3Key"`
+	WechatSerialNo      string                                 `json:"wechatSerialNo"`
+	WechatPublicKeyID   string                                 `json:"wechatPublicKeyId"`
+	WechatPublicKey     string                                 `json:"wechatPublicKey"`
+	WechatPlatformCert  string                                 `json:"wechatPlatformCert"`
+	WechatMPSecret      string                                 `json:"wechatMpSecret"`
+	WechatMiniAppSecret string                                 `json:"wechatMiniAppSecret"`
+	WechatAppIDs        sharedmodel.PaymentAccountWechatAppIDs `json:"wechatAppIds"`
+	NotifyURLOverride   string                                 `json:"notifyUrlOverride"`
 }
 
 // PaymentAccountServer 处理管理后台全局支付账号池 CRUD 与产品支付渠道配置 HTTP 接口。
@@ -186,23 +191,28 @@ func (s *PaymentAccountServer) UpdateProductChannels(ctx *gin.Context) {
 // toPaymentAccountSaveInput 将 HTTP 请求体转换为业务层保存入参。
 func toPaymentAccountSaveInput(body paymentAccountSaveRequest) model.AdminPaymentAccountSaveInput {
 	return model.AdminPaymentAccountSaveInput{
-		Provider:          body.Provider,
-		Code:              body.Code,
-		Name:              body.Name,
-		MchID:             body.MchID,
-		AppID:             body.AppID,
-		SignMode:          body.SignMode,
-		IsSandbox:         body.IsSandbox,
-		Status:            body.Status,
-		Remark:            body.Remark,
-		PrivateKey:        body.PrivateKey,
-		AlipayPublicKey:   body.AlipayPublicKey,
-		AppCert:           body.AppCert,
-		AlipayPublicCert:  body.AlipayPublicCert,
-		AlipayRootCert:    body.AlipayRootCert,
-		WechatAPIV3Key:    body.WechatAPIV3Key,
-		WechatSerialNo:    body.WechatSerialNo,
-		WechatAppIDs:      body.WechatAppIDs,
-		NotifyURLOverride: body.NotifyURLOverride,
+		Provider:            body.Provider,
+		Code:                body.Code,
+		Name:                body.Name,
+		MchID:               body.MchID,
+		AppID:               body.AppID,
+		SignMode:            body.SignMode,
+		IsSandbox:           body.IsSandbox,
+		Status:              body.Status,
+		Remark:              body.Remark,
+		PrivateKey:          body.PrivateKey,
+		AlipayPublicKey:     body.AlipayPublicKey,
+		AppCert:             body.AppCert,
+		AlipayPublicCert:    body.AlipayPublicCert,
+		AlipayRootCert:      body.AlipayRootCert,
+		WechatAPIV3Key:      body.WechatAPIV3Key,
+		WechatSerialNo:      body.WechatSerialNo,
+		WechatPublicKeyID:   body.WechatPublicKeyID,
+		WechatPublicKey:     body.WechatPublicKey,
+		WechatPlatformCert:  body.WechatPlatformCert,
+		WechatMPSecret:      body.WechatMPSecret,
+		WechatMiniAppSecret: body.WechatMiniAppSecret,
+		WechatAppIDs:        body.WechatAppIDs,
+		NotifyURLOverride:   body.NotifyURLOverride,
 	}
 }

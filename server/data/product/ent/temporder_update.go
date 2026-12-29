@@ -372,6 +372,27 @@ func (_u *TempOrderUpdate) SetNillableLastTradeType(v *string) *TempOrderUpdate 
 	return _u
 }
 
+// SetPaySeq sets the "pay_seq" field.
+func (_u *TempOrderUpdate) SetPaySeq(v int) *TempOrderUpdate {
+	_u.mutation.ResetPaySeq()
+	_u.mutation.SetPaySeq(v)
+	return _u
+}
+
+// SetNillablePaySeq sets the "pay_seq" field if the given value is not nil.
+func (_u *TempOrderUpdate) SetNillablePaySeq(v *int) *TempOrderUpdate {
+	if v != nil {
+		_u.SetPaySeq(*v)
+	}
+	return _u
+}
+
+// AddPaySeq adds value to the "pay_seq" field.
+func (_u *TempOrderUpdate) AddPaySeq(v int) *TempOrderUpdate {
+	_u.mutation.AddPaySeq(v)
+	return _u
+}
+
 // SetNotifyURL sets the "notify_url" field.
 func (_u *TempOrderUpdate) SetNotifyURL(v string) *TempOrderUpdate {
 	_u.mutation.SetNotifyURL(v)
@@ -709,6 +730,12 @@ func (_u *TempOrderUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.LastTradeType(); ok {
 		_spec.SetField(temporder.FieldLastTradeType, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.PaySeq(); ok {
+		_spec.SetField(temporder.FieldPaySeq, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedPaySeq(); ok {
+		_spec.AddField(temporder.FieldPaySeq, field.TypeInt, value)
 	}
 	if value, ok := _u.mutation.NotifyURL(); ok {
 		_spec.SetField(temporder.FieldNotifyURL, field.TypeString, value)
@@ -1109,6 +1136,27 @@ func (_u *TempOrderUpdateOne) SetNillableLastTradeType(v *string) *TempOrderUpda
 	return _u
 }
 
+// SetPaySeq sets the "pay_seq" field.
+func (_u *TempOrderUpdateOne) SetPaySeq(v int) *TempOrderUpdateOne {
+	_u.mutation.ResetPaySeq()
+	_u.mutation.SetPaySeq(v)
+	return _u
+}
+
+// SetNillablePaySeq sets the "pay_seq" field if the given value is not nil.
+func (_u *TempOrderUpdateOne) SetNillablePaySeq(v *int) *TempOrderUpdateOne {
+	if v != nil {
+		_u.SetPaySeq(*v)
+	}
+	return _u
+}
+
+// AddPaySeq adds value to the "pay_seq" field.
+func (_u *TempOrderUpdateOne) AddPaySeq(v int) *TempOrderUpdateOne {
+	_u.mutation.AddPaySeq(v)
+	return _u
+}
+
 // SetNotifyURL sets the "notify_url" field.
 func (_u *TempOrderUpdateOne) SetNotifyURL(v string) *TempOrderUpdateOne {
 	_u.mutation.SetNotifyURL(v)
@@ -1476,6 +1524,12 @@ func (_u *TempOrderUpdateOne) sqlSave(ctx context.Context) (_node *TempOrder, er
 	}
 	if value, ok := _u.mutation.LastTradeType(); ok {
 		_spec.SetField(temporder.FieldLastTradeType, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.PaySeq(); ok {
+		_spec.SetField(temporder.FieldPaySeq, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedPaySeq(); ok {
+		_spec.AddField(temporder.FieldPaySeq, field.TypeInt, value)
 	}
 	if value, ok := _u.mutation.NotifyURL(); ok {
 		_spec.SetField(temporder.FieldNotifyURL, field.TypeString, value)
