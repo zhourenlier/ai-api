@@ -1,6 +1,6 @@
 # 后端服务 (`server`)
 
-单一 Go Module，采用 **控制面主库 + 按产品独立分库（PostgreSQL）+ RabbitMQ 双队列 + 主库失败兜底 Outbox** 架构。开发前请先阅读根目录 `AGENTS.md`、`OPS_DEVELOPMENT_RULES.md` 以及本目录下 `docs/`（含 ADR 0001~0003）。
+单一 Go Module，采用 **控制面主库 + 按产品独立分库（PostgreSQL）+ RabbitMQ 双队列 + 主库失败兜底 Outbox** 架构。开发前请先阅读根目录 `AGENTS.md`、`OPS_DEVELOPMENT_RULES.md` 以及本目录下 `docs/`（含 ADR 0001~0008）。
 
 ## 进程与命令总览
 

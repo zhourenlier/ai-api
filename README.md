@@ -5,7 +5,7 @@
 ## 核心架构约定
 
 1. 开发前先阅读 `AGENTS.md`、`OPS_DEVELOPMENT_RULES.md` 及 `server/docs/`、`frontend/docs/`。
-2. 关系数据库统一使用外部运维提供的 **PostgreSQL**（`pgx/v5/stdlib` + Ent `dialect.Postgres`），缓存与分布式锁使用 **Redis**（经 `server/pkg/redisx` 统一封装），消息队列使用 **RabbitMQ**；仓库不包含 Docker/Compose 文件。
+2. 关系数据库统一使用外部运维提供的 **PostgreSQL**（`pgx/v5/stdlib` + Ent `dialect.Postgres`），缓存与分布式锁使用 **Redis**（经 `server/pkg/redisx` 统一封装），消息队列使用 **RabbitMQ**；上述基础设施全部由外部运维环境提供（仓库允许构建无状态应用容器镜像，但严禁编排基础设施容器、严禁容器启动自动迁移、严禁将真实配置与密钥打入镜像，详见 ADR 0008）。
 3. 数据库命名统一由 `data.db_prefix`（默认 `project_`）控制：主库为 `<db_prefix>master`（如 `project_master`），每个产品独立子库为 `<db_prefix><product_key>`（如 `project_test`）。
 4. 前端双应用（`frontend/apps/admin`、`frontend/apps/web`）完全隔离，分别安装依赖、生成各自私有 `@project/api-client` 并独立运行，禁止跨应用导入或手写 `fetch`/`axios`。
 5. 仓库不提交真实配置（`config.yaml`）、密钥、依赖目录或构建产物；核心变更必须同步文档、测试与 `docs/CHANGELOG.md`。

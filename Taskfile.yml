@@ -19,6 +19,7 @@ tasks:
       - go run ./tests/validation/check-business-comments.go
       - go run ./tests/validation/check-code-limits.go
       - go run ./tests/validation/check-import-boundaries.go
+      - go run ./tests/validation/check-handler-conventions.go
       - go run ./tests/validation/check-contract.go
       - node tests/validation/check-secrets.mjs
 
@@ -108,6 +109,7 @@ tasks:
     desc: 依次汇总两个完全隔离的前端应用检查与代码规模门禁
     cmds:
       - node server/tests/validation/check-frontend-limits.mjs
+      - node server/tests/validation/check-frontend-conventions.mjs
       - task: frontend:admin:check
       - task: frontend:web:check
 

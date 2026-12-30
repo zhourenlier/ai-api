@@ -3059,6 +3059,15 @@ components:
     Forbidden: { description: 权限不足、root 保护或产品不可用, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
     NotFound: { description: 资源或产品不存在, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
     Conflict: { description: 唯一键或状态机冲突, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+    TooManyRequests:
+      description: 请求触发限流（RATE_LIMITED）或配额超限（QUOTA_EXCEEDED）
+      headers:
+        Retry-After:
+          description: 建议客户端等待重试的秒数（正整数）
+          schema: { type: integer, minimum: 1 }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
     InternalError: { description: 内部依赖失败, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
     ServiceUnavailable: { description: 产品维护中（SERVICE_MAINTENANCE）或产品数据库不可用（PRODUCT_DB_UNAVAILABLE）, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
   schemas:

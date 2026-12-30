@@ -84,7 +84,7 @@ async function handleDelete(item: Source) {
     ElMessage.success('渠道已删除');
     await loadSources();
   } catch (err) {
-    if (err !== 'cancel') {
+    if (err !== 'cancel' && err !== 'close') {
       error.value = err;
     }
   }

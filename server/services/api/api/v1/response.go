@@ -8,6 +8,11 @@ import (
 	"project.com/services/api/model"
 )
 
+// WriteError 将用户端领域错误分类映射为标准 HTTP 状态码与统一响应信封。
+func WriteError(ctx *gin.Context, err error) {
+	writeError(ctx, err)
+}
+
 // writeError 将用户端领域错误分类映射为标准 HTTP 状态码与统一响应信封。
 func writeError(ctx *gin.Context, err error) {
 	typed, ok := model.AsError(err)
@@ -21,6 +26,7 @@ func writeError(ctx *gin.Context, err error) {
 		model.ErrorForbidden:    http.StatusForbidden,
 		model.ErrorNotFound:     http.StatusNotFound,
 		model.ErrorConflict:     http.StatusConflict,
+		model.ErrorRateLimited:  http.StatusTooManyRequests,
 		model.ErrorInternal:     http.StatusInternalServerError,
 		model.ErrorUnavailable:  http.StatusServiceUnavailable,
 	}[typed.Kind]

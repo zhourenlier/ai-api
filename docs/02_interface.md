@@ -40,5 +40,10 @@ ADMIN-001 与 FE-ARCH-001 的唯一 API 契约为 `server/third_party/openapi/op
 
 - OpenAPI 升级至 `0.3.0`，新增产品管理（`/admin/v1/products*`）、单产品维护通知（`/admin/v1/maintenance-notices*`）、管理端产品用户（`/admin/v1/product-users*`）及用户端注册/查询（`/api/v1/users*`）共 15 个接口。
 - 产品域与用户端业务接口强制在 Header 中传入 `X-Product-Key`（格式 `^[a-z][a-z0-9_]{1,31}$`）；Admin 新增 `system.product.*`、`system.maintenance.*`、`product.user.*` 权限码。
-- HTTP 状态码统一收敛为 `200/201/202/400/401/403/404/409/500/503`，业务响应码与消息队列错误码完整定义见 `server/docs/02-api-contract.md`。
+- HTTP 状态码统一收敛为 `200/201/202/400/401/403/404/409/429/500/503`，业务响应码与消息队列错误码完整定义见 `server/docs/02-api-contract.md`。
 - Admin 前端私有 `@project/api-client` 支持 `productScoped` 自动注入当前选中产品的 `X-Product-Key`；Web 前端私有 `@project/api-client` 强制注入 `VITE_PRODUCT_KEY` 并在捕获 `503 SERVICE_MAINTENANCE` 时统一渲染维护公告页。
+
+## RULES-UPDATE-001 状态码白名单扩展（`429` 限流与配额）
+
+- 在原 10 个标准状态码基础上新增 `429 Too Many Requests`，完整允许集合为 `200/201/202/400/401/403/404/409/429/500/503`（由 `server/tests/validation/check-contract.go` 自动校验）。
+- `429` 仅用于接口速率限制（业务码 `RATE_LIMITED`）与周期配额超限（业务码 `QUOTA_EXCEEDED`），触发时响应头携带整型秒数 `Retry-After`，响应体保持统一信封 `{ code, message, data, requestId }`，详见 `server/docs/adr/0006-rate-limiting.md`。

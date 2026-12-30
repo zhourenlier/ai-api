@@ -2,6 +2,31 @@
 
 本文件是项目唯一的核心业务更新日志。新增条目必须按日期倒序放在最前方，并使用规定标题和完整字段。
 
+## [2026-12-30] 工程治理与开发规则体系 — 全量开发规范升级、资金账务专项规则与前后端防漂移自动门禁落地
+
+- 需求/业务域编号：DEV-RULES-GOVERNANCE-001（覆盖顶层规范 `AGENTS.md` / `OPS_DEVELOPMENT_RULES.md`、踩坑库 `docs/AI_PITFALLS.md`、专项领域规则 `docs/rules/`、跨平台校验入口 `scripts/validate.{mjs,ps1}` 及前后端代码与门禁）。
+- 变更范围：
+  1. 规则文档解耦与全面升级：重构 `AGENTS.md` 为高密度红线总纲（完整保留外部托管基础设施、无状态应用镜像构建与 `429` 状态码约束）、升级 `OPS_DEVELOPMENT_RULES.md` 为阶段门禁与四服务（含 `common`）/五工作队列/Atlas 版本化迁移/路由授权信任边界/公共封装优先/异步自愈三件套/`local-e2e-audit` 真机联调细则真源，消除两份文档的历史重复与过时描述。
+  2. 专项领域规则与踩坑库扩充：新建 `docs/rules/README.md` 与 `docs/rules/payment-and-ledger.md`（固化定点整数金额与 `PointAmount`、两阶段资金状态机、幂等三件套与 `409 IDEMPOTENCY_KEY_CONFLICT`、`FOR UPDATE` 锁后二次查重、入站 Webhook `200`/`500` 二分与验签防重放、出站 Webhook SSRF 与禁 30x、密钥 `AES-256-GCM` + `hasXxx` 脱敏回显、异步三件套与高增长表分区/保留期治理）；在 `docs/AI_PITFALLS.md` 扩充第 9~14 条实战踩坑防呆铁律。
+  3. 遗留代码统一收敛与缺陷消缺：`pkg/httpx/bind.go` 新增 `RequirePositivePathID`、`services/admin/api/v1/httpkit` 新增 `PermissionContextKey`（并同步包 `README.md` 与 `phase1_refactor_test.go` 回归单测），将 `admin`（`auth.go`、`payment_account.go`、`oauth_app.go`）与 `api`（`coupon.go`、`plan.go`、`user.go`）剩余裸字符串上下文键及手写 `ctx.Param("id")` 全量收口至公共常量与封装；补齐 Admin `SourcesPage.vue` 与 `usePlanCrudPage.ts` 中 `ElMessageBox.confirm` 对右上角关闭 `'close'` 的静默忽略。
+  4. 新增两项自动化门禁与跨平台免 `task` 一键校验入口：新增作用域感知的 `server/tests/validation/check-handler-conventions.go`（拦截裸字符串上下文键、闭包与 Handler 手写 `:id`/`page`/`pageSize` 解析、API 单路由挂载 `requireAuth` 与 Admin 写路由漏挂 `auditAuth`）及花括号平衡解析的 `server/tests/validation/check-frontend-conventions.mjs`（拦截 `ElMessageBox` 漏包 `try/catch` 或漏静默处理 `'cancel'`/`'close'` 与产品作用域模块漏 `watch(currentProductKey)`），并接入 `Taskfile.yml`；新增 `scripts/validate.mjs`、`scripts/validate.ps1` 与 `.githooks/pre-commit` 自动回退逻辑，解决 Windows 开发机无 `go-task` CLI 时无法单命令执行全套门禁的痛点。
+- API/数据/权限/消息影响：无数据库表结构、OpenAPI 契约、HTTP 响应错误码文案、权限码或 MQ 拓扑变更。
+- 验证：直接运行新增的一键全量门禁 `powershell -ExecutionPolicy Bypass -File scripts/validate.ps1`（1:1 等效覆盖 `Taskfile.yml` 全部 `docs:check`、`server:check` 含新 `check-handler-conventions.go`、`wire:check`、`frontend:check` 含新 `check-frontend-conventions.mjs` 及双端格式/Lint/类型/契约/隔离/单测/构建、`go test -race -count=1 ./...`、`flow:check`、`perf:check`），全部通过。
+- 流程日志与性能影响：无运行时日志事件名与性能路径变化；编译期与提交前静态门禁在毫秒级自动阻断上下文键拼写漂移、分页截断不一致与前端交互/产品切换遗漏。
+- 风险和回滚：纯开发规范、门禁脚本与等价公共辅助函数收敛，运行时行为 100% 向后兼容；若需回滚可直接还原本次提交涉及的文档、脚本与微调代码文件，无任何外部状态依赖。
+
+## [2026-12-30] 规则与架构 — 放开应用容器镜像构建、HTTP 状态码白名单新增 `429` 与补充 ADR 0006~0008
+
+- 需求/业务域编号：RULES-UPDATE-001（阶段 0 商用化基线规则与架构决策冻结）。
+- 变更范围：
+  1. 规则与导航文档修订：更新 `AGENTS.md`、`OPS_DEVELOPMENT_RULES.md`、`README.md`、`server/README.md`、`server/deploy/README.md`、`server/docs/adr/README.md`、`docs/00_project_map.md`、`docs/AI_PITFALLS.md`、`docs/02_interface.md` 与 `server/docs/02-api-contract.md`；明确放开无状态前后端应用容器镜像构建与 Linux 测试服打包脚本，同时固化四条红线（PostgreSQL/Redis/RabbitMQ 全部外部托管严禁编排基础设施 Compose、严禁 MySQL 驱动、严禁进程或容器启动自动迁移、严禁真实 `config.yaml`/私钥入镜）；HTTP 状态码白名单正式扩展为 `200/201/202/400/401/403/404/409/429/500/503`（`429` 仅限 `RATE_LIMITED` / `QUOTA_EXCEEDED` 并携带 `Retry-After`）。
+  2. 新增 3 份架构决策记录：`server/docs/adr/0006-rate-limiting.md`（Redis 原子限流 + 有界本地降级 + `429` 契约）、`server/docs/adr/0007-observability.md`（Prometheus `/metrics` + OpenTelemetry 追踪 + 企业微信群机器人告警）、`server/docs/adr/0008-docker-image-build.md`（应用容器镜像构建规范、`worker`/`migrate` 内置 `atlas` CLI 与测试服纯打包脚本边界）。
+  3. 契约、门禁与 `429` 传输底座：`server/third_party/openapi/openapi.yaml` 新增 `components.responses.TooManyRequests`（含 `Retry-After` Header）并同步重生成 Admin / Web 双端 `generated.ts`；`server/tests/validation/check-postgres-architecture.mjs` 移出应用 `Dockerfile` 禁令并新增 Compose 编排拦截、Dockerfile 自动迁移/密钥拷贝检测与 `.dockerignore` 校验；`server/tests/validation/check-contract.go` 新增 OpenAPI 操作响应状态码白名单强校验；`server/pkg/httpx/response.go` 新增 `TooManyRequests` 辅助方法，`admin`/`api` 领域错误模型与传输层补充 `ErrorRateLimited -> 429` 映射及单元测试（`server/tests/unit/httpx_rate_limit_status_test.go`）。
+- API/数据/权限/消息影响：OpenAPI 新增可复用 `TooManyRequests` 响应组件并重生成双端 SDK 类型；无既有接口破坏性变更、无数据库迁移、无权限码或 MQ 拓扑变更。
+- 验证：本机未安装 `task` CLI，已逐项等效执行 `Taskfile.yml` 全部校验并全部通过——`check-docs`、`check-changelog`、`check-flow-logging`、`check-performance`、`check-go-format`、`go vet ./...`、`check-ent-schema`、`check-postgres-architecture`、`check-provider-boundaries`、`check-business-comments`、`check-code-limits`、`check-import-boundaries`、`check-contract`、`check-secrets`、`check-wire`、`go -C server test -race -count=1 ./tests/unit/... ./tests/contract/...`，以及 `check-frontend-limits` 与 Admin（60/60 单测）/ Web（46/46 单测）双端 `format:check`、`lint`、`typecheck`、`api:check`、`api:no-manual-request:check`、`isolation:check`、`test` 与 `build`。
+- 流程日志与性能影响：无运行时热路径变更，新增 `httpx.TooManyRequests` 保持统一响应信封与 `ResponseCodeKey` 写入。
+- 风险和回滚：本次仅更新规则、门禁、ADR 与 `429` 状态映射底座，未引入具体限流中间件或 Dockerfile，零业务回归风险；如需回滚可直接还原本次提交。
+
 ## [2026-12-30] 架构治理 — 全仓重度重复编码收敛与复制粘贴漂移缺陷修复（Phase 0~2 核心落地）
 
 - 需求/业务域编号：CODE-DEDUP-GOVERNANCE-001（覆盖后端 `admin`/`api`/`common`/`worker`/`pkg`/`data` 与前端 `apps/admin`/`apps/web` 双端隔离应用）。

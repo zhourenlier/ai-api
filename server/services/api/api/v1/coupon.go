@@ -3,8 +3,6 @@ package v1
 import (
 	"context"
 	"net/http"
-	"strconv"
-	"strings"
 
 	"github.com/gin-gonic/gin"
 	"project.com/pkg/httpmw"
@@ -58,9 +56,8 @@ func (s *CouponServer) Claim(ctx *gin.Context) {
 	if !ok {
 		return
 	}
-	couponID, err := strconv.Atoi(strings.TrimSpace(ctx.Param("id")))
-	if err != nil || couponID <= 0 {
-		httpx.Failure(ctx, http.StatusBadRequest, "INVALID_ARGUMENT", "优惠券 ID 必须为正整数")
+	couponID, ok := httpx.RequirePositivePathID(ctx, "INVALID_ARGUMENT", "优惠券 ID 必须为正整数")
+	if !ok {
 		return
 	}
 	claimed, err := s.coupons.Claim(ctx.Request.Context(), prod, couponID, principal.UserID)

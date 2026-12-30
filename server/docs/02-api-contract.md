@@ -14,12 +14,16 @@
 | `403 Forbidden` | `forbidden` | 无权限、root 保护、产品未就绪或已停用 |
 | `404 Not Found` | `not_found` | 资源或产品不存在 |
 | `409 Conflict` | `conflict` | 唯一键冲突、状态机不允许（如重复开启同产品维护通知） |
+| `429 Too Many Requests` | `rate_limited` | 请求触发速率限制（`RATE_LIMITED`）或配额超限（`QUOTA_EXCEEDED`），响应头携带 `Retry-After`（秒） |
 | `500 Internal Server Error` | `internal` | 内部依赖故障或未预期错误（触发告警） |
 | `503 Service Unavailable` | `unavailable` | 单产品维护中（`SERVICE_MAINTENANCE`）或产品数据库不可用（`PRODUCT_DB_UNAVAILABLE`） |
 
 ## 2. API 业务响应码字典（`code`）
 
 - **成功**：`OK`
+- **限流与配额域（ADR 0006）**：
+  - `RATE_LIMITED`（429）：请求频率超出限流阈值（响应头含 `Retry-After` 建议等待秒数）
+  - `QUOTA_EXCEEDED`（429）：周期调用配额或业务额度已耗尽（响应头含 `Retry-After` 重置秒数）
 - **通用与鉴权（兼容既有）**：`INVALID_REQUEST`、`INVALID_CREDENTIALS`、`UNAUTHORIZED`、`FORBIDDEN`、`ROOT_PROTECTED`、`NOT_FOUND`、`CONFLICT`、`INTERNAL_ERROR`、`ADMIN_EXISTS`、`ADMIN_GROUP_EXISTS`、`INVALID_ADMIN`、`INVALID_GROUP`、`INVALID_GROUP_REFERENCE`、`INVALID_PASSWORD`、`INVALID_PERMISSION`、`INVALID_STATUS`、`ROOT_GROUP_CONFLICT`、`SESSION_CONFLICT`、`PASSWORD_HASH_FAILED`、`SESSION_ID_FAILED`、`TOKEN_ISSUE_FAILED`
 - **维护通知域**：
   - `SERVICE_MAINTENANCE`（503）：当前产品维护中（`message` 为维护文案，`data` 携带 `{ title, content, startAt, endAt }`）

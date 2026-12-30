@@ -4930,6 +4930,17 @@ export interface components {
         'application/json': components['schemas']['ErrorResponse'];
       };
     };
+    /** @description 请求触发限流（RATE_LIMITED）或配额超限（QUOTA_EXCEEDED） */
+    TooManyRequests: {
+      headers: {
+        /** @description 建议客户端等待重试的秒数（正整数） */
+        'Retry-After'?: number;
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['ErrorResponse'];
+      };
+    };
     /** @description 内部依赖失败 */
     InternalError: {
       headers: {

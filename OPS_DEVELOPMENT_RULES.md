@@ -1,55 +1,60 @@
-# OPS 开发规则
+# OPS 工程开发规则与阶段门禁细则
 
-## 阶段门禁
+本文件是仓库工程实施、架构分层、数据库迁移、异步消息与交付验证的**完整细则真源**（与 `AGENTS.md` 红线总纲、`docs/AI_PITFALLS.md` 踩坑库及 `docs/rules/payment-and-ledger.md` 专项规则配套使用）。
+
+## 1. 阶段门禁
 
 | 阶段 | 必需产物 | 通过标准 |
 | --- | --- | --- |
-| 需求确认 | 本地功能需求文档（`docs/features/<domain>.md` + 索引） | 目标、已确认业务决策、边界、角色权限、单产品/平台归属、失败路径和验收标准持久化落盘，供后续新会话 AI 直接读取 |
-| 架构与接口 | ADR、OpenAPI、接口文档、计划 | 版本、鉴权、错误码、状态码、分页、分库边界和依赖方向明确 |
-| 实现 | 模块化分层代码、中文备注、目录 README | 通过单向依赖、模块化封装、全量中文注释与双库边界校验 |
-| 测试联调 | 单元/集成测试、流程日志、性能分析 | 代码、契约、成功/拒绝/异常日志、Outbox 与多库连接池容量门禁通过 |
-| Review | 更新日志、风险、回滚、验证证据 | 计划、实现、验证和回滚说明一致 |
+| 需求确认 | 本地功能需求文档（`docs/features/<domain>.md` + 索引） | 目标、已确认业务决策、边界、角色权限、主库/产品子库归属、高增长表容量方案、失败补偿路径和验收标准持久化落盘 |
+| 架构与接口 | ADR、OpenAPI、接口与业务域文档 | 路由授权信任分组、鉴权、错误码、状态码（含 `429` 限流）、分页（`<=100`）、分库边界、异步自愈三件套和依赖方向明确 |
+| 实现 | 模块化分层代码、公共封装复用、中文备注、目录 README | 通过单向依赖、上下文常量化、公共封装、全量中文注释、代码规模与双库/Atlas 迁移边界校验 |
+| 测试联调 | 单元/契约测试、真机 E2E 审计、流程日志、性能分析 | `task validate`（或 `node scripts/validate.mjs`）全绿；涉及迁移/资金/积分/MQ 的改动通过 `local-e2e-audit` 真机验证 |
+| Review | `docs/CHANGELOG.md`、`docs/00_project_map.md`、风险与回滚 | 计划、实现、验证证据和纯代码/配置级无损回滚方案一致 |
 
-## 服务架构、模块化封装与 AI 开发边界
+## 2. 四服务架构、路由信任边界与公共封装细则
 
-- HTTP 服务依赖只能沿 `cmd → internal/server → api/router → api/v1 → internal/biz → internal/repository → data/pkg` 向下流动；`pkg`、`services/common` 不得依赖业务服务、数据层或 Ent；Worker 消费/补发/清理模块（`consumer`、`relay`、`purge`）禁止依赖 Ent、Data 或 HTTP，持久化经窄接口注入。
-- `internal/server` 只创建 Gin engine、挂载中间件并调用路由注册；`api/router.go` 只组织路径、路由组和中间件；`api/v1` 只做 HTTP 绑定、上下文读取与响应转换，三者不得调用数据 Provider 或 Ent。
-- 中间件必须单一职责分离：
-  - `Authenticate` 只验证 Bearer JWT 与会话并写入 Principal；
-  - `Authorize(permission)` 只读取 Principal 并校验权限码；
-  - `ResolveProduct` 只读取 `X-Product-Key`、校验产品 `ready` 状态并将含整数 `ID` 的 `ProductContext` 写入上下文；
-  - `CheckProductMaintenance` 只按 `ProductContext.ID` 校验该产品是否开启维护通知，开启则返回 `503 SERVICE_MAINTENANCE` 且不连接产品子库。
-- `biz` 按业务模块定义 `XxxUsecase`，只依赖本服务 Repository；`repository` 按模块定义 `XxxRepository`，只组合表级 Provider 或 Operate Provider。各层 `provider.go` 只允许聚合 Wire ProviderSet。
-- 共享 HTTP 服务能力必须放入 `server/services/common` 并经 ProviderSet 注入；禁止保留 `internal/service`、单体 `Handler`、单体 `Service`、跨模块万能 Repository 或废弃空壳目录。
-- **模块化封装**：每个功能域按职责拆分为清晰子目录（子包）或独立单文件，避免巨石文件与职责混杂；重构时应同步清理历史冗余目录与死代码。
-- **全量中文备注与模块介绍**：
-  - 每个非空源码目录必须维护中文 `README.md`（写明职责、对外接口、依赖边界与禁止事项）；
-  - 每个手写 Go 包顶部必须提供中文包级介绍注释（`// Package xxx ...`），前端核心 `.ts` 模块文件顶部须有中文模块说明；
-  - 后端 `conf`、`pkg`、`data/default`、`data/product`、`services/*`、`cmd` 下**所有手写函数与方法**（排除 `ent/` 生成目录、`wire*.go` 与 `*_test.go`）以及前端导出函数/方法，必须紧邻声明提供清晰的中文职责备注；涉及认证、授权、产品解析、维护拦截、连接池、事务、审计、Outbox、建库 DDL、幂等或错误映射时必须说明关键约束，由 AST/Lint 校验阻断缺失或空泛备注。
-- **代码规模、复杂度与高内聚拆分红线**（由 `check-code-limits.go` 与 `check-frontend-limits.mjs` 自动化门禁强制校验）：
-  - **服务端 Go**（豁免 `ent/`、`wire_gen.go`、`tests/`、`*_test.go`）：单文件 **≤ 700 行**且严格遵循**单文件独立业务原则**（单文件只承载单一独立业务聚合/职责，禁止跨业务混写）；单函数/方法 **≤ 120 行**；普通函数参数 **≤ 6 个**（超过必须封装 `XxxInput`/`XxxRequest` 结构体）、`New*` 构造函数 **≤ 12 个**；控制流嵌套（`if`/`for`/`switch`/`select`）**≤ 4 层**；单目录手写 `.go` 文件 **≤ 20 个**。
-  - **前端 Vue 3 + TS**（豁免 `generated/`、`*.d.ts`、`*.spec.ts`）：单 `.vue` 文件 **≤ 1000 行**（`<script>` **≤ 350 行**、`<style>` **≤ 250 行**）；单 `.ts` 文件 **≤ 800 行**；普通函数 **≤ 120 行**（`use*`/`create*` 顶层组装函数 **≤ 300 行**）；函数参数 **≤ 5 个**；控制流嵌套 **≤ 4 层**。
-  - **防杂物桶与反绕过**：禁止创建 `utils.go`、`helpers.go`、`misc.go`、`utils.ts`、`helpers.ts`、`misc.ts` 等万能杂物文件；`.vue` 中 `<script setup>` 超过 150 行须按“导入 → 类型/Props/Emits → 状态 → 计算属性 → 方法 → 生命周期”分区组织；严禁以压单行或删减中文注释方式规避行数校验。
+- **四常驻进程职责与单向依赖**：
+  - `services/api`（默认 `:8000` 用户端业务 API）、`services/admin`（默认 `:8001` 管理后台 API）、`services/common`（默认 `:8002` 跨产品轻量收银台与第三方 Webhook/OAuth 回跳网关）均严格遵循 `cmd → internal/server → api/router → api/v1 → internal/biz → internal/repository → data/pkg` 单向依赖；
+  - `server/model` 仅依赖 Go 标准库；`server/pkg`（含跨服务 HTTP 中间件库 `server/pkg/httpmw`）不得依赖业务服务、`data/*` 或 Ent；
+  - `services/worker` 的消费/补发/清理引擎（`consumer`、`relay`、`purge`）禁止直接依赖 `data/*`、Ent 或 HTTP，持久化一律经 `internal/worker/adapter_*.go` 窄接口注入；
+  - Repository 向 `biz` 返回的数据必须转换为领域结构体或只读 Record，严禁跨层返回 `*ent.*` 指针。
+- **传输层与路由授权信任分组**（由 `check-contract.go` 与 `check-handler-conventions.go` 双重门禁校验）：
+  - `internal/server` 只装配 Gin Engine 与进程生命周期（统一经 `pkg/app.RunWithSignal` 启动并保障 `defer cleanup()` 释放连接池）；`api/router.go` 只按信任边界分组并挂载中间件；`api/v1` 只做参数绑定、上下文读取与响应转换。
+  - `services/api/api/router.go` 固定拆分为四层：`registerSystemPublicRoutes`（健康检查、加密公钥）→ `registerPublicRoutes`（挂载 `InternalOnlyHandler` 零 IO 忽略残留 Bearer Token）→ `registerOptionalAuthRoutes` → `registerRequiredAuthRoutes`（组级统一将 `RequireUserAuth` 置于 `CryptoTransport` 之前拦截未授权大包体，严禁单条路由手挂 `requireAuth`；未登录登录与已登录绑定必须拆为独立路由）。
+  - `services/admin/api/router.go` 固定拆分为三层：`registerPublicRoutes` → `registerPlatformAuthRoutes`（主库域，不受单产品维护拦截）→ `registerProductScopedAuthRoutes`（挂载 `ResolveProduct`）；所有管理端业务写路由（`POST`/`PATCH`/`DELETE`）必须统一使用 `middlewares.auditAuth(permission, action, targetType, handler)...` 单点绑定权限码与审计，高危动作（如积分核减、订单退款）独立设权限码。
+  - `services/common/api/router.go` 固定拆分为 `registerHealthRoutes`、`registerPublicPageRoutes`、`registerWebhookRoutes` 三类无会话外部边界。
+- **强制复用的前后端公共封装清单**（严禁复制粘贴手写变体）：
+  - **跨包标识常量化与时区统一**：`gin.Context` 读写严禁传字符串字面量，统一引用 `httpx.RequestIDKey`、`httpx.ResponseCodeKey`、`httpkit.AuditTargetIDKey`、`httpkit.PermissionContextKey` 等唯一常量；`context.WithValue` 统一使用包私有自定义 key 类型（禁止裸字符串）；生产代码严禁直接使用 `time.Local`，统一通过 `conf.Analytics.Location()` 获取业务时区（见 ADR 0004）；
+  - **HTTP 绑定与校验**：路径 `:id` 统一用 `httpx.ParsePathID` / `httpx.RequirePositivePathID`；标准分页统一用 `httpx.ParsePage`（内置 `pageSize > 100` 截断为 `100`）与 `httpx.PageResponse[T]`；产品与登录主体提取统一用 `httpmw.RequireProductContext`、`httpmw.RequireUserPrincipal(WithMessage)`；管理端错误映射与审计目标写入统一用 `services/admin/api/v1/httpkit`；
+  - **数据与 Worker 底座**：产品 `settings` JSONB 读写统一用泛型 `getJSONSetting[T]` / `saveJSONSetting`；各服务仓储打开产品库统一走包内唯一 `OpenProductDB`；Worker 跨产品巡检/清理统一走 `forEachReadyProductDB` 与 `runBatchLoop`；
+  - **前端公共约定**：Admin 确认弹窗优先复用 `src/shared/useConfirmMutation.ts`（`runWithConfirm` / `runWithPrompt`），直调 `ElMessageBox` 必须同时静默忽略 `'cancel'` 与 `'close'`；产品作用域模块必须挂载 `ProductContextBanner` 并 `watch(currentProductKey)` 联动刷新；金额展示复用 `formatMoneyCents` / `centsToYuan`；Web PC 与 Mobile 页面必须共享同一 `useXxx.ts` 业务 Composable，防止单端漏接能力。
+- **全量中文文档注释与代码规模红线**：
+  - 每个非空目录维护中文 `README.md`；每个手写 Go 包与前端核心 `.ts` 文件顶部提供中文模块说明；所有手写 Go 函数/方法及前端导出函数紧邻声明提供具体中文职责备注（严禁“处理逻辑”、“TODO”等套话）。
+  - **Go 规模上限**（豁免 `ent/`、`wire_gen.go`、`tests/`、`*_test.go`）：单文件 ≤ 700 行（严格单文件单一独立业务）、单函数 ≤ 120 行、普通函数参数 ≤ 6 个（`New*` ≤ 12 个）、控制流嵌套 ≤ 4 层、单目录手写 `.go` ≤ 20 个（临近上限时按 `commerce/` 等垂直子域拆分子包）。
+  - **前端规模上限**（豁免 `generated/`、`*.d.ts`、`*.spec.ts`）：单 `.vue` ≤ 1000 行（`<script>` ≤ 350 行、`<style>` ≤ 250 行）、单 `.ts` ≤ 800 行、普通函数 ≤ 120 行（`use*`/`create*` ≤ 300 行）、参数 ≤ 5 个、嵌套 ≤ 4 层；禁建 `utils/helpers/misc` 杂物桶文件。
 
-## 双库、契约与基础设施
+## 3. 双库架构、Atlas 版本化迁移与 Redis/MQ 基础设施
 
-- OpenAPI（`server/third_party/openapi/openapi.yaml`）是前后端唯一契约来源；所有响应使用统一 `code`、`message`、`data`、`requestId` 结构。HTTP 状态码仅限 `200/201/202/400/401/403/404/409/500/503`，业务码与消息错误码统一采用 `UPPER_SNAKE_CASE` 语义码。
-- PostgreSQL（`pgx/v5/stdlib`）、Redis（经 `pkg/redisx` 统一封装）和 RabbitMQ 由外部运维环境提供。本仓库不包含 Docker、Docker Compose 或环境构建脚本。
-- **Redis 缓存与分布式锁边界**：全仓库仅允许 `pkg/redisx` 直接导入 `github.com/redis/go-redis/v9`（由 `check-import-boundaries.go` 强校验）；所有缓存 Key 与锁 Key 必须经 `pkg/redisx/keys/` 子包按业务域统一构造并自动附加全局 `data.redis.prefix`；高频读（产品解析、单产品维护状态、热点用户）走防穿透/防击穿泛型缓存并在写操作后主动失效；高并发写（创建产品、重触发建库、单产品维护启停、用户注册防重、Worker 建库）走 `redisx.Locker` 分布式锁（Lua 原子解锁 + 长任务 Watchdog 续期）。
-- **双库与受控迁移边界**（见 ADR 0002）：
-  - 主库模型位于 `server/data/default/ent/schema/`，迁移仅由 `task migration:run -- --scope=master` 显式执行，服务启动严禁自动迁移；
-  - 产品子库模型位于 `server/data/product/ent/schema/`，建库与公共结构迁移仅允许由 `data/product.Provisioner` 在 Worker 异步建库流程或 `task migration:run -- --scope=products` 中受控执行；
-  - 已建库成功过的产品（`last_migrated_at` 非空）只允许升级表结构，找不到库时直接报错，严禁在新实例自动建空库；严禁执行 `DROP DATABASE`；
-  - 产品独立数据库配置完全由配置文件 `data.product.overrides` 按 `product_key` 决定，主库 `products` 表不存连接地址与密码；产品库连接一律经 `ProductDBManager` 按整数 `productId` 复用连接池（带空闲超时与 LRU 回收）。
-- **单产品维护通知**：主库 `maintenance_notices` 按整数 `product_id` 关联，同一产品同一时刻最多开启 1 条（冲突返回 `409 MAINTENANCE_ALREADY_ACTIVE`，开启中禁止删除返回 `409 MAINTENANCE_ACTIVE_PROTECTED`）；用户端 `/api/v1/*` 业务接口挂载 `ResolveProduct → CheckProductMaintenance`（优先 Redis 共享缓存：维护中 30 秒、非维护空值 5 秒且写后主动失效；未配 Redis 回退本地 3 秒内存缓存），放行健康检查与管理后台。
-- **消息队列与失败兜底 Outbox**（见 ADR 0003）：
-  - 单一 topic exchange `{prefix}.events`，划分 `platform` 与 `product` 两个共用队列（路由键 `platform.<实体>.<动作>`、`product.shared.<key>.<实体>.<动作>`，预留 `product.dedicated.<key>.<实体>.<动作>`），每个工作队列拥有独立 `.retry` 和 `.dead` 队列并通过默认交换机直达；
-  - 业务事务提交后统一经 `messaging.Publisher` 直连发布并等待 publisher confirm（禁止绕过直连底层 Transport）；发布失败或消费者投递重试队列失败时自动写入主库唯一 `outbox_events`（以整数 `product_id` 关联），不得回滚已提交事务或伪造客户端失败；
-  - Worker 内置 `Relay` 扫描主库 Outbox 补发（两阶段短事务 `FOR UPDATE SKIP LOCKED` + 指数退避，超上限标记 `dead`），内置 `PurgeScheduler` 每周一 03:00 经 PostgreSQL 咨询锁分批清理超过保留期的 `sent` 记录（保留 `pending` 与 `dead`）；
-  - 消费者按事件类型分发，产品消息按 `productId` 连接对应产品库并在同库事务内写入 `processed_messages` 幂等记录后 ACK。
+- **契约与状态码**：`server/third_party/openapi/openapi.yaml` 是唯一契约真源（仅用 `GET`/`POST`/`PATCH`/`DELETE`，路径参数仅限 `:id` 对应 `{id}`，特例仅限 `common` 无契约外部回调网关）；响应信封固定 `{ code, message, data, requestId }`，HTTP 状态码仅限 `200/201/202/400/401/403/404/409/429/500/503`（`429` 仅限 `RATE_LIMITED` / `QUOTA_EXCEEDED` 并按需带 `Retry-After`，见 ADR 0006；下游/缓存/鉴权存储不可用统一映射 `503` 而非 `500`）。
+- **外部托管基础设施与应用镜像边界**（见 ADR 0008）：PostgreSQL（`pgx/v5/stdlib`）、Redis、RabbitMQ 均由外部环境提供；允许维护前后端无状态应用镜像构建与测试服打包脚本，但严禁编排数据库/Redis/MQ 容器、严禁服务启动时自动迁移、严禁将真实配置或密钥打入镜像。
+- **Redis 缓存、锁与跨版本兼容**：
+  - 全仓仅 `pkg/redisx` 可直接导入 `go-redis/v9`；所有 Key 经 `pkg/redisx/keys/` 统一构造；
+  - 读多写少配置/列表优先使用 `redisx.GetOrLoad`（内置 singleflight 防击穿与故障降级回源），写后使用 `DeleteDetached` 主动失效；**修改或停用主库全局资源池（如 `oauth_apps`、`payment_accounts`）时，必须反查所有引用它的 `product_id` 并级联失效产品级缓存**；
+  - Lua 脚本严禁使用 `KEEPTTL`、`GETDEL` 等 Redis 6+ 指令（统一用 `PTTL + SET ... PX`、`GET + DEL` 兼容 Redis 5.x）；一次性票据（滑块、OAuth `state`）必须同时绑定并核验 `productId + deviceCode`（已登录再绑 `userId`）。
+- **双库隔离、Atlas 版本化迁移与分区治理**（见 ADR 0002、0005）：
+  - 主库模型位于 `server/data/default/ent/schema/`，产品子库模型位于 `server/data/product/ent/schema/`；Ent 仅作类型安全 CRUD 查询层，**所有 DDL 完全收口至 `server/migrations/{master,product}/` 并由 `pkg/atlasmigrate` 调用 `atlas CLI` 受控执行**；
+  - 新增或修改表/列/索引：同步更新 Ent Schema（重生成 `ent`）+ 新增版本化 `.sql` 迁移文件 +（产品库改动时）同步更新 `model.ProductSchemaVersion` + 执行 `task atlas:hash` 与 `task atlas:validate`；在存量表上新增唯一索引/约束前，迁移 SQL 必须包含前置重复数据冲突检查；
+  - 已建库产品（`last_migrated_at` 非空）仅允许升级表结构，找不到目标库直接报错，严禁在新实例自动建空库；严禁执行 `DROP DATABASE` 或在回滚时物理删表；
+  - **高增长表容量前置**：新增日志、流水、异步操作单等高增长表，必须在创建时选定分区方案（如按月 `RANGE (created_at)` 带 `_default` 分区、按年顶层独立物理表 `user_point_logs_<YYYY>`，或按 `user_id` Hash 20 分区），并配套 Worker 分区预建与超保留期清理任务（整月分区优先 `DETACH PARTITION CONCURRENTLY + DROP TABLE`，行级清理走部分索引 + `runBatchLoop` 分批删除并保护活跃/欠额锚点行）。
+- **消息队列、Outbox 与异步自愈三件套**（见 ADR 0003）：
+  - 常规交换机 `{prefix}.events` 与延迟交换机 `{prefix}.events.delayed`，下设 5 个共用工作队列（`platform`、`product`、`sms`、`email`、`points`），各自配独立 `.retry` / `.dead` 队列直达投递；
+  - 业务事务提交后统一经 `messaging.Publisher` 发布并等待 confirm，失败自动落主库 `outbox_events`（按整数 `product_id` 关联）由 Worker `Relay` 补发；消费端在目标库同一事务内完成业务写入与 `processed_messages` 幂等落库（由 Housekeeping 定期清理 30 天前记录）；
+  - **凡“先落库、后异步队列/回调推进”的业务链路**（如订单履约、外部回调、三方退款、积分异步扣退），设计阶段必须同步交付：**① Worker 定时扫描滞留单自愈协程** + **② Admin 监控排障列表与手动重推接口** + **③ `pkg/observability` 关键指标埋点**。
 
-## 质量、日志与更新记录
+## 4. 质量验证、真机审计与更新记录
 
-- 业务流程日志必须为 JSON，至少包含时间、级别、服务、追踪 ID、业务动作、结果、错误码和耗时（产品/消息链路补充 `product_id`、`message_id`、`attempt`）；管理端关键写操作另记审计日志。
-- 本地 Hook 与 CI 都调用 `task validate`。集成测试仅在 `RUN_INTEGRATION=1` 且外部依赖地址完整时执行，否则安全跳过。
-- 每次核心变更必须新增或更新 `docs/CHANGELOG.md` 的带日期条目：`## [YYYY-MM-DD] 业务域 — 标题`，按日期倒序维护，并写明需求编号、范围、影响、验证、流程/性能、风险和回滚；凡涉及重要功能性需求的新增或变更，必须同步在 `docs/features/<domain>.md`（及 `docs/features/README.md`、`docs/01_requirements.md`、前后端 `docs/domains/<domain>/README.md`）留存完整本地规格文档，严禁仅留在会话临时上下文中。
+- **结构化日志与审计**：业务流程日志统一为 JSON（含时间、级别、服务、`request_id`、业务动作、结果、错误码、耗时，产品/消息链路含 `product_id`、`message_id`、`attempt`），严禁打印 `AppSecret`、`session_key`、私钥或支付凭证原文；Admin 写操作经 `auditAuth` 全量落审计表（新建接口须调用 `httpkit.SetAuditTargetID` 回填主键）。
+- **跨平台一键门禁**：提交前执行 `task validate`；若本地未安装 `go-task` CLI（如 Windows 开发机），直接执行 1:1 等效的 **`node scripts/validate.mjs`** 或 **`powershell -ExecutionPolicy Bypass -File scripts/validate.ps1`**（禁止手写零散命令漏跑检查项）。
+- **本地真机 E2E 强制门禁**：凡涉及 Atlas 数据库迁移、订单/支付/退款/优惠券/会员积分账务状态机、RabbitMQ 消费与定时清理任务的变更，交付前必须按 `.agents/skills/local-e2e-audit/SKILL.md` 执行本地真实 PostgreSQL / Redis / RabbitMQ 迁移与全链路验证；仅当外部基础设施客观不可达时，方可跳过并在 `docs/CHANGELOG.md` 显式披露未执行原因与上线前补偿步骤。
+- **核心变更同步清单**：每次核心变更必须在同一提交更新 `docs/CHANGELOG.md`（倒序 `## [YYYY-MM-DD] 业务域 — 标题`，写明需求编号、变更范围、API/数据/权限/消息影响、验证、流程日志与性能影响、风险和回滚），并按需同步 `docs/features/<domain>.md`、`docs/00_project_map.md` 与前后端业务域 README。

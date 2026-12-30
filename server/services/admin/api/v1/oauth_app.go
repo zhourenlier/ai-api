@@ -301,12 +301,7 @@ func (s *OAuthAppServer) UpdateProductSetting(ctx *gin.Context) {
 
 // parseOAuthIDParam 解析路径参数 :id 并校验其为正整数。
 func parseOAuthIDParam(ctx *gin.Context) (int, bool) {
-	id, err := strconv.Atoi(strings.TrimSpace(ctx.Param("id")))
-	if err != nil || id <= 0 {
-		httpx.Failure(ctx, http.StatusBadRequest, "INVALID_ID", "id 参数必须为正整数")
-		return 0, false
-	}
-	return id, true
+	return httpx.RequirePositivePathID(ctx, "INVALID_ID", "id 参数必须为正整数")
 }
 
 // parseOptionalQueryInt 解析可选整数查询参数，空字符串返回 (0, false, nil)。

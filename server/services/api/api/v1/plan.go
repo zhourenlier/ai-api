@@ -96,9 +96,8 @@ func (s *PlanServer) Get(ctx *gin.Context) {
 	if !ok {
 		return
 	}
-	planID, err := strconv.Atoi(strings.TrimSpace(ctx.Param("id")))
-	if err != nil || planID <= 0 {
-		httpx.Failure(ctx, http.StatusBadRequest, "INVALID_ARGUMENT", "套餐 ID 必须为正整数")
+	planID, ok := httpx.RequirePositivePathID(ctx, "INVALID_ARGUMENT", "套餐 ID 必须为正整数")
+	if !ok {
 		return
 	}
 	item, err := s.plans.GetByID(ctx.Request.Context(), model.ProductTarget{

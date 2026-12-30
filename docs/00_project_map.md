@@ -12,12 +12,12 @@
 
 | 路径 | 职责说明 |
 | --- | --- |
-| `AGENTS.md` | AI 开发强制约束（分层、单文件职责、规模门禁、双库、MQ/Outbox、变更同步） |
-| `OPS_DEVELOPMENT_RULES.md` | 工程开发规范与运维基线 |
-| `Taskfile.yml` | 统一任务入口（`task validate`、`task server:check`、`task migration:run` 等） |
-| `docs/` | 跨前后端全局文档（本架构地图、需求基线、踩坑防呆库 `AI_PITFALLS.md`、接口、实施、测试与唯一更新日志 `CHANGELOG.md`） |
+| `AGENTS.md` | AI 开发强制约束总纲（高密度红线摘要，指向 OPS 与专项规则） |
+| `OPS_DEVELOPMENT_RULES.md` | 工程开发规范、阶段门禁与架构/基础设施细则真源 |
+| `Taskfile.yml` & `scripts/` | 统一任务入口（`task validate`；未安装 `task` 的 Windows/跨平台环境直接运行等效 `node scripts/validate.mjs` 或 `scripts/validate.ps1`） |
+| `docs/` | 跨前后端全局文档（本架构地图、需求基线、踩坑防呆库 `AI_PITFALLS.md`、专项领域规则 `docs/rules/`、接口、实施、测试与唯一更新日志 `CHANGELOG.md`） |
 | `docs/features/` | **重要功能性需求本地归档中心**（`README.md` 为 AI 新会话必读索引，各业务域持久化规格文档如 `user-auth-sms-captcha-oauth.md`） |
-| `server/` | Go 后端 Monorepo（3 个常驻服务 + 3 个 CLI + 双库数据层 + 公共包 + 全量门禁/测试） |
+| `server/` | Go 后端 Monorepo（4 个常驻服务 + 5 个 CLI + 双库数据层 + 公共包 + 全量门禁/测试） |
 | `frontend/` | Vue 3 + TypeScript 双应用物理隔离前端（`apps/admin` 管理后台、`apps/web` 用户端） |
 
 ---
@@ -108,7 +108,7 @@ cmd → internal/server → api/router → api/v1 → internal/biz → internal/
 | `server/pkg/storage/` | 多云对象存储统一接口 `Storage`（阿里云 OSS SDK v2 驱动、预留字节火山 TOS 槽位、`NoopStorage` 降级驱动与统一 `BuildObjectKey`） |
 | `server/pkg/internalauth/` | 内部子系统 `sysKey` 短时效 HS256 JWT 签发/验签、IP/CIDR 白名单与禁止路由黑名单匹配 |
 | `server/pkg/cryptox/` | 客户端传输层混合加解密（`RSA-OAEP-2048 + AES-256-GCM`）与请求/响应信封编解码 |
-| `server/pkg/httpx/` | 统一响应信封 `{ code, message, data, requestId }`、状态码映射、纯 HTTP 参数/分页绑定（`bind.go`）与 Batch 子请求上下文 |
+| `server/pkg/httpx/` | 统一响应信封 `{ code, message, data, requestId }`、状态码映射（含 `429 TooManyRequests` + `Retry-After`）、纯 HTTP 参数/分页绑定（`bind.go`）与 Batch 子请求上下文 |
 | `server/pkg/logging/logging.go` | 结构化 `slog` 日志配置与脱敏 |
 | `server/pkg/messaging/` | RabbitMQ 拓扑（`topology.go`）、路由键（`routing.go`）、8 通道 Confirm 池与延迟交换机发布（`transport.go`）、统一发布与 Outbox 兜底（`publisher.go`）、事件信封（`event.go`） |
 | `server/pkg/observability/metrics.go` | 内存/Prometheus 风格关键业务指标（发布、Outbox、消费、Token 无效计数等） |
@@ -149,7 +149,8 @@ cmd → internal/server → api/router → api/v1 → internal/biz → internal/
 | `server/third_party/openapi/openapi.yaml` | **唯一 API 契约真源**（Admin + API 全部接口、Header 与整型状态/事件枚举） |
 | `server/tests/unit/` | 后端单元测试（按单领域拆分：`admin_http`、`batch_query`、`housekeeping`、`messaging_routing`、`outbox`、`product_*`、`redisx`、`source_analytics`、`status_model`、`repository_mapping` 等） |
 | `server/tests/contract/` | OpenAPI 与路由/错误信封契约测试 |
-| `server/tests/validation/` | 全量自动门禁脚本（Go 格式、Ent 校验、PostgreSQL 架构、导入边界、全仓中文注释、代码规模与嵌套深度、OpenAPI 契约、Wire 校验、密钥扫描、目录 README、CHANGELOG、流程日志与性能文档、前端规模门禁） |
+| `server/docs/adr/` | 架构决策记录（ADR `0001~0008`：分层与消息、双库隔离、Outbox、分析 UV 时区、Atlas 版本化迁移、Redis 限流与 `429`、可观测与企微告警、应用容器镜像构建规范） |
+| `server/tests/validation/` | 全量自动门禁脚本（Go 格式、Ent 校验、PostgreSQL 与外部托管基础设施/容器镜像安全校验、导入边界、全仓中文注释、代码规模与嵌套深度、上下文键常量化与 Handler/路由约定 `check-handler-conventions.go`、OpenAPI 契约与状态码白名单、Wire 校验、密钥扫描、目录 README、CHANGELOG、流程日志与性能文档、前端规模门禁、前端交互与产品作用域刷新约定 `check-frontend-conventions.mjs`） |
 
 ---
 
@@ -193,8 +194,8 @@ cmd → internal/server → api/router → api/v1 → internal/biz → internal/
 
 | 任务类型 | 必改核心位置 | 同步动作 |
 | --- | --- | --- |
-| **新增/修改状态或枚举值** | `server/model/<实体>.go` → `server/data/*/ent/schema/` → 服务 `model` 重导出 → `openapi.yaml` → `frontend/apps/admin/src/shared/status.ts` | 重新生成 Ent 与双端 `api-client`；存量列变类型须补 `premigrate.go` |
-| **新增主库或产品库表** | `server/data/{default,product}/ent/schema/` → `data/{default,product}/<表>.go` → 产品库同步升 `ProductSchemaVersion` | `go generate ./data/*/ent`，更新本文件与 `CHANGELOG.md` |
+| **新增/修改状态或枚举值** | `server/model/<实体>.go` → `server/data/*/ent/schema/` → 服务 `model` 重导出 → `openapi.yaml` → `frontend/apps/admin/src/shared/status.ts` | 重新生成 Ent 与双端 `api-client`；如涉 DDL 约束同步新增 Atlas `.sql` 迁移与 `atlas:hash` |
+| **新增主库或产品库表/索引** | `server/data/{default,product}/ent/schema/` → `server/migrations/{master,product}/<版本>.sql` → `data/{default,product}/<表>.go` → 产品库同步升 `ProductSchemaVersion` | `go generate ./data/*/ent` + `task atlas:hash` & `atlas:validate`（存量表补唯一索引先做冲突预检），更新本文件与 `CHANGELOG.md` |
 | **新增后端 HTTP 接口** | `openapi.yaml` → `services/{admin,api}/model/` → `repository/` → `biz/` → `api/v1/` → `api/router.go` → `cmd/server/wire.go` | 重新生成 Wire 与前端 `api-client`；如涉权限码同步更新 `cmd/seed` |
 | **新增异步 MQ 事件或延迟事件** | `server/pkg/messaging/{event,routing}.go` → 发布端调用 `Publisher.PublishWithOptions` / `PublishDelayed` → `services/worker/consumer/handlers/<事件>.go` → `internal/worker/application.go` 注册 | 如需按事件配置延迟，配在 `analytics.event_delays` 或对应业务配置 |
 | **新增定时清理任务** | `services/worker/internal/worker/purge_*.go` 实现 `purge.Task` → `application.go` 注册到 `PurgeScheduler` → `conf/config.go` 增加启停/保留期字段 | 补充 `server/tests/unit/housekeeping_test.go` |
@@ -205,8 +206,9 @@ cmd → internal/server → api/router → api/v1 → internal/biz → internal/
 ## 6. 常用命令速查
 
 ```bash
-# 全量前后端门禁、单测、契约、构建校验（提交前必跑）
+# 全量前后端门禁、单测、契约、构建校验（提交前必跑；未装 task CLI 的环境直接用 node scripts/validate.mjs）
 task validate
+node scripts/validate.mjs
 
 # 仅跑后端静态门禁 + -race 单测与契约测试
 task server:check

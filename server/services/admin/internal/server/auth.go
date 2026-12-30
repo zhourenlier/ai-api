@@ -87,7 +87,7 @@ func (m *AuthMiddleware) Authorize(permission string) gin.HandlerFunc {
 			ctx.Abort()
 			return
 		}
-		ctx.Set("admin_permission", permission)
+		ctx.Set(httpkit.PermissionContextKey, permission)
 		ctx.Next()
 	}
 }

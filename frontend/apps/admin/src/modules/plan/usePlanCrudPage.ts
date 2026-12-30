@@ -255,7 +255,7 @@ export function usePlanCrudPage<TRow extends PlanRowBase, TInfoForm, TCreateInpu
       ElMessage.success(`${options.label}已删除`);
       await loadPlans();
     } catch (err) {
-      if (err !== 'cancel') {
+      if (err !== 'cancel' && err !== 'close') {
         error.value = err;
       }
     }

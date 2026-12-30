@@ -2,6 +2,7 @@ package httpx
 
 import (
 	"errors"
+	"net/http"
 	"strconv"
 	"strings"
 
@@ -27,6 +28,16 @@ func RequestID(ctx *gin.Context) string {
 func ParsePathID(ctx *gin.Context) int {
 	value, _ := strconv.Atoi(ctx.Param("id"))
 	return value
+}
+
+// RequirePositivePathID 解析路由路径参数 :id 为正整数；非法时按调用方给定的业务码与文案写入 400 响应并返回 false，供各 Handler 保留既有错误语义。
+func RequirePositivePathID(ctx *gin.Context, code, message string) (int, bool) {
+	value, err := strconv.Atoi(strings.TrimSpace(ctx.Param("id")))
+	if err != nil || value <= 0 {
+		Failure(ctx, http.StatusBadRequest, code, message)
+		return 0, false
+	}
+	return value, true
 }
 
 // ParsePage 解析并归一化标准分页查询参数（默认 page=1, pageSize=20，超过 100 自动截断为 100）。

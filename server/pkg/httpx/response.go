@@ -3,6 +3,7 @@ package httpx
 
 import (
 	"net/http"
+	"strconv"
 
 	"github.com/gin-gonic/gin"
 )
@@ -42,6 +43,14 @@ func Accepted(ctx *gin.Context, data any, message string) {
 // Failure 输出不携带额外数据的错误响应与统一信封。
 func Failure(ctx *gin.Context, status int, code, message string) {
 	FailureWithData(ctx, status, code, message, nil)
+}
+
+// TooManyRequests 输出 HTTP 429 限流或配额超限响应信封，并在 retryAfterSeconds 大于 0 时写入 Retry-After 响应头。
+func TooManyRequests(ctx *gin.Context, code, message string, retryAfterSeconds int) {
+	if retryAfterSeconds > 0 {
+		ctx.Header("Retry-After", strconv.Itoa(retryAfterSeconds))
+	}
+	Failure(ctx, http.StatusTooManyRequests, code, message)
 }
 
 // FailureWithData 输出可携带结构化详情（如维护公告信息）的错误响应与统一信封。

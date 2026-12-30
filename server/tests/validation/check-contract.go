@@ -239,6 +239,20 @@ func compare(routes []route, contract document) []string {
 		if value, ok := operation.Responses["500"]; !ok || !hasSchema(value) {
 			violations = append(violations, key+" 缺少 500 响应 Schema")
 		}
+		allowedStatuses := map[string]bool{
+			"200": true, "201": true, "202": true,
+			"400": true, "401": true, "403": true, "404": true, "409": true, "429": true,
+			"500": true, "503": true,
+		}
+		for statusCode, value := range operation.Responses {
+			if !allowedStatuses[statusCode] {
+				violations = append(violations, key+" 声明了不在允许白名单内的 HTTP 状态码 "+statusCode)
+				continue
+			}
+			if statusCode == "429" && !hasSchema(value) {
+				violations = append(violations, key+" 缺少 429 响应 Schema")
+			}
+		}
 	}
 	for path, item := range contract.Paths {
 		for _, name := range []string{"get", "post", "patch", "delete"} {

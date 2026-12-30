@@ -116,9 +116,8 @@ func (s *PaymentAccountServer) CreateAccount(ctx *gin.Context) {
 
 // UpdateAccount 更新指定 ID 的全局支付账号。
 func (s *PaymentAccountServer) UpdateAccount(ctx *gin.Context) {
-	id, err := strconv.Atoi(ctx.Param("id"))
-	if err != nil || id <= 0 {
-		httpx.Failure(ctx, http.StatusBadRequest, "INVALID_ARGUMENT", "支付账号 ID 必须为正整数")
+	id, ok := httpx.RequirePositivePathID(ctx, "INVALID_ARGUMENT", "支付账号 ID 必须为正整数")
+	if !ok {
 		return
 	}
 	var body paymentAccountSaveRequest
@@ -136,9 +135,8 @@ func (s *PaymentAccountServer) UpdateAccount(ctx *gin.Context) {
 
 // DeleteAccount 删除指定 ID 的全局支付账号。
 func (s *PaymentAccountServer) DeleteAccount(ctx *gin.Context) {
-	id, err := strconv.Atoi(ctx.Param("id"))
-	if err != nil || id <= 0 {
-		httpx.Failure(ctx, http.StatusBadRequest, "INVALID_ARGUMENT", "支付账号 ID 必须为正整数")
+	id, ok := httpx.RequirePositivePathID(ctx, "INVALID_ARGUMENT", "支付账号 ID 必须为正整数")
+	if !ok {
 		return
 	}
 	if err := s.service.DeleteAccount(ctx.Request.Context(), id); err != nil {

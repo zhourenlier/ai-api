@@ -12,6 +12,7 @@ const (
 	ErrorForbidden       ErrorKind = "forbidden"
 	ErrorNotFound        ErrorKind = "not_found"
 	ErrorConflict        ErrorKind = "conflict"
+	ErrorRateLimited     ErrorKind = "rate_limited"
 	ErrorInternal        ErrorKind = "internal"
 	ErrorUnavailable     ErrorKind = "unavailable"
 )

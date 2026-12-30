@@ -2,7 +2,6 @@ package v1
 
 import (
 	"net/http"
-	"strconv"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -427,7 +426,7 @@ func (s *UserServer) Get(ctx *gin.Context) {
 	if !ok {
 		return
 	}
-	userID, _ := strconv.Atoi(ctx.Param("id"))
+	userID := httpx.ParsePathID(ctx)
 	if userID != principal.UserID {
 		httpx.Failure(ctx, http.StatusForbidden, "FORBIDDEN", "无权访问其他用户资料")
 		return

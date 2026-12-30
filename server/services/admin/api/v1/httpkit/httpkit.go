@@ -15,6 +15,9 @@ import (
 // AuditTargetIDKey 是管理端写接口向审计中间件传递新建目标 ID 的唯一上下文键名。
 const AuditTargetIDKey = "admin_audit_target_id"
 
+// PermissionContextKey 是授权中间件向下游写入本次命中路由权限码的唯一上下文键名。
+const PermissionContextKey = "admin_permission"
+
 // SetAuditTargetID 将写操作生成的目标主键写入 Gin 上下文，供审计中间件落盘记录。
 func SetAuditTargetID(ctx *gin.Context, targetID int) {
 	ctx.Set(AuditTargetIDKey, strconv.Itoa(targetID))
@@ -33,6 +36,7 @@ func WriteError(ctx *gin.Context, err error) {
 		model.ErrorForbidden:       http.StatusForbidden,
 		model.ErrorNotFound:        http.StatusNotFound,
 		model.ErrorConflict:        http.StatusConflict,
+		model.ErrorRateLimited:     http.StatusTooManyRequests,
 		model.ErrorUnavailable:     http.StatusServiceUnavailable,
 		model.ErrorInternal:        http.StatusInternalServerError,
 	}[typed.Kind]

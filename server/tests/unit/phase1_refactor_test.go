@@ -82,6 +82,9 @@ func TestAdminHttpkitAuditKeyAndErrorMapping(t *testing.T) {
 	if httpkit.AuditTargetIDKey != "admin_audit_target_id" {
 		t.Fatalf("AuditTargetIDKey = %q, want admin_audit_target_id", httpkit.AuditTargetIDKey)
 	}
+	if httpkit.PermissionContextKey != "admin_permission" {
+		t.Fatalf("PermissionContextKey = %q, want admin_permission", httpkit.PermissionContextKey)
+	}
 
 	router := requestIDRouter()
 	router.GET("/unavailable", func(ctx *gin.Context) {
@@ -159,6 +162,13 @@ func TestHttpxBindAndHttpmwRequireContext(t *testing.T) {
 		}
 		httpx.Success(ctx, nil, "ok")
 	})
+	router.GET("/positive/:id", func(ctx *gin.Context) {
+		id, ok := httpx.RequirePositivePathID(ctx, "INVALID_ID", "id 参数必须为正整数")
+		if !ok {
+			return
+		}
+		httpx.Success(ctx, map[string]int{"id": id}, "ok")
+	})
 
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/items/99?page=3&pageSize=200&status=1", nil))
@@ -199,6 +209,23 @@ func TestHttpxBindAndHttpmwRequireContext(t *testing.T) {
 	}
 	if rec.Code != http.StatusUnauthorized || msgEnv.Message != "请先登录后再操作" {
 		t.Fatalf("custom message status=%d message=%q", rec.Code, msgEnv.Message)
+	}
+
+	for _, badID := range []string{"0", "-5", "abc"} {
+		rec = httptest.NewRecorder()
+		router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/positive/"+badID, nil))
+		var idEnv httpx.Response
+		if err := json.Unmarshal(rec.Body.Bytes(), &idEnv); err != nil {
+			t.Fatal(err)
+		}
+		if rec.Code != http.StatusBadRequest || idEnv.Code != "INVALID_ID" || idEnv.Message != "id 参数必须为正整数" {
+			t.Fatalf("badID=%s got status=%d code=%q msg=%q", badID, rec.Code, idEnv.Code, idEnv.Message)
+		}
+	}
+	rec = httptest.NewRecorder()
+	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/positive/18", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("positive id status = %d, want 200", rec.Code)
 	}
 }
 
