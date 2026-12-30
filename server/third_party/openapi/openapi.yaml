@@ -2657,6 +2657,319 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/InternalError' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /admin/v1/product-settings/points:
+    get:
+      tags: [AdminPoints]
+      operationId: getAdminPointsSetting
+      summary: 获取当前产品活动积分上限与有效天数设置
+      x-permission: product.setting.read
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/AdminPointSettingEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    patch:
+      tags: [AdminPoints]
+      operationId: updateAdminPointsSetting
+      summary: 更新当前产品活动积分上限（兼容 2 位小数）与有效天数设置
+      x-permission: product.setting.update
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/AdminPointSetting' } } }
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/AdminPointSettingEnvelope' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /admin/v1/product-users/{id}/points:
+    get:
+      tags: [AdminPoints]
+      operationId: getAdminUserPoints
+      summary: 查询指定用户在当前产品下的实时积分汇总与分页批次记录
+      x-permission: product.points.read
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+        - { $ref: '#/components/parameters/ResourceID' }
+        - { name: includeInactive, in: query, schema: { type: boolean, default: false } }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/AdminUserPointsDetailEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /admin/v1/point-grants:
+    post:
+      tags: [AdminPoints]
+      operationId: grantAdminUserPoints
+      summary: 管理员手动向指定用户发放永久、临时或活动积分（支持 2 位小数）
+      x-permission: product.points.grant
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/AdminPointGrantRequest' } } }
+      responses:
+        '201': { description: created, content: { application/json: { schema: { $ref: '#/components/schemas/AdminPointGrantResultEnvelope' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /admin/v1/point-deductions:
+    post:
+      tags: [AdminPoints]
+      operationId: deductAdminUserPoints
+      summary: 管理员手动核减或冲正指定用户积分（默认余额不足拦截，支持可选扣尽剩余可用积分）
+      x-permission: product.points.deduct
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/AdminPointDeductRequest' } } }
+      responses:
+        '201': { description: created, content: { application/json: { schema: { $ref: '#/components/schemas/AdminPointDeductResultEnvelope' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /admin/v1/point-ops:
+    get:
+      tags: [AdminPoints]
+      operationId: listAdminPointOps
+      summary: 管理端分页检索积分操作凭证（排查 Pending 滞留、Failed 失败原因与 Frozen 预冻结单）
+      x-permission: product.points.read
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - { name: userId, in: query, schema: { type: integer, minimum: 1 } }
+        - { name: opType, in: query, schema: { type: integer, enum: [1, 2, 3, 4, 5, 6] } }
+        - { name: bizType, in: query, schema: { type: integer, minimum: 1 } }
+        - { name: status, in: query, schema: { type: integer, enum: [1, 2, 3, 4, 5] } }
+        - { name: idempotencyKey, in: query, schema: { type: string } }
+        - { name: refIdempotencyKey, in: query, schema: { type: string } }
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/AdminPointOpListEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /admin/v1/point-ops/{id}/requeue:
+    post:
+      tags: [AdminPoints]
+      operationId: requeueAdminPointOp
+      summary: 管理端手动重推滞留处理中的异步积分操作单至队列
+      x-permission: product.points.grant
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+        - { $ref: '#/components/parameters/ResourceID' }
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/AdminPointOpEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /admin/v1/point-logs:
+    get:
+      tags: [AdminPoints]
+      operationId: listAdminPointLogs
+      summary: 管理端按年份分表检索当前产品积分变动记录
+      x-permission: product.points.read
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - { name: userId, in: query, schema: { type: integer, minimum: 1 } }
+        - { name: year, in: query, schema: { type: integer, minimum: 2000, maximum: 2100 } }
+        - { name: bizType, in: query, schema: { type: integer, minimum: 1 } }
+        - { name: direction, in: query, schema: { type: integer, enum: [1, 2] } }
+        - { name: idempotencyKey, in: query, schema: { type: string } }
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/AdminPointLogListEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /api/v1/users/me/points:
+    get:
+      tags: [ClientPoints]
+      operationId: getMyClientPoints
+      summary: 获取当前登录用户实时积分汇总（总可用、永久、临时、活动积分及最近即将到期）
+      security: [{ bearerAuth: [] }, { sysKeyAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/ClientPointSummaryEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /api/v1/users/me/point-logs:
+    get:
+      tags: [ClientPoints]
+      operationId: listMyClientPointLogs
+      summary: 按年份分页查询当前登录用户的积分变动流水记录
+      security: [{ bearerAuth: [] }, { sysKeyAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - { name: year, in: query, schema: { type: integer, minimum: 2000, maximum: 2100 } }
+        - { name: bizType, in: query, schema: { type: integer, minimum: 1 } }
+        - { name: direction, in: query, schema: { type: integer, enum: [1, 2] } }
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/ClientPointLogListEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /api/v1/points/deduct:
+    post:
+      tags: [ClientPoints]
+      operationId: deductClientPoints
+      summary: 内部子系统幂等扣减积分（仅限 sysKey，优先扣临时积分按到期排序再扣永久积分，推独立队列处理）
+      security: [{ sysKeyAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PointDeductRequest' } } }
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/PointOpBriefEnvelope' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /api/v1/points/refund:
+    post:
+      tags: [ClientPoints]
+      operationId: refundClientPoints
+      summary: 内部子系统幂等原路回退积分（仅限 sysKey，按原扣费拆桶精准退回对应记录）
+      security: [{ sysKeyAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PointRefundRequest' } } }
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/PointOpBriefEnvelope' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /api/v1/points/grant:
+    post:
+      tags: [ClientPoints]
+      operationId: grantClientPoints
+      summary: 内部子系统幂等发放积分（仅限 sysKey，支持活动积分上限与续期、临时或永久积分）
+      security: [{ sysKeyAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PointGrantRequest' } } }
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/PointOpBriefEnvelope' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /api/v1/points/freeze:
+    post:
+      tags: [ClientPoints]
+      operationId: freezeClientPoints
+      summary: 内部子系统两阶段桶级预冻结积分（仅限 sysKey，不写消费流水，支持全表唯一幂等）
+      security: [{ sysKeyAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PointFreezeRequest' } } }
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/PointOpBriefEnvelope' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /api/v1/points/settle:
+    post:
+      tags: [ClientPoints]
+      operationId: settleClientPointFreeze
+      summary: 内部子系统按实消耗确认结算预冻结积分（仅限 sysKey，允许 0 消耗释放，未用差额自动解冻）
+      security: [{ sysKeyAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PointSettleRequest' } } }
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/PointOpBriefEnvelope' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /api/v1/points/unfreeze:
+    post:
+      tags: [ClientPoints]
+      operationId: unfreezeClientPoints
+      summary: 内部子系统全额取消解冻预冻结单（仅限 sysKey，零消费流水污染）
+      security: [{ sysKeyAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PointUnfreezeRequest' } } }
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/PointOpBriefEnvelope' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /api/v1/points/ops:
+    get:
+      tags: [ClientPoints]
+      operationId: getClientPointOp
+      summary: 内部子系统按全表唯一 idempotencyKey（及可选 opType）查询单笔积分操作最终状态（仅限 sysKey）
+      security: [{ sysKeyAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+        - { name: opType, in: query, required: false, schema: { type: integer, enum: [1, 2, 3, 4, 5, 6] } }
+        - { name: idempotencyKey, in: query, required: true, schema: { type: string } }
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/PointOpBriefEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
 components:
   securitySchemes:
     bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
@@ -4085,15 +4398,16 @@ components:
         level: { type: integer, minimum: 1, default: 1 }
         durationUnit: { $ref: '#/components/schemas/PlanDurationUnit' }
         durationValue: { type: integer, minimum: 0 }
-        bonusPoints: { type: integer, format: int64, minimum: 0 }
+        bonusPoints: { type: number, minimum: 0, description: '赠送积分数（兼容最多 2 位小数）' }
     PointsPlanInfo:
       type: object
       additionalProperties: false
       required: [points, bonusPoints, expireDays]
       properties:
-        points: { type: integer, format: int64, minimum: 1 }
-        bonusPoints: { type: integer, format: int64, minimum: 0 }
-        expireDays: { type: integer, minimum: 0 }
+        points: { type: number, minimum: 0.01, description: '基础积分数（兼容最多 2 位小数）' }
+        bonusPoints: { type: number, minimum: 0, description: '额外赠送积分数（兼容最多 2 位小数）' }
+        expireDays: { type: integer, minimum: 0, description: '基础积分有效天数（0 表示永久有效）' }
+        bonusExpireDays: { type: integer, minimum: 0, nullable: true, description: '赠送积分独立有效天数（未传或 null 时跟随 expireDays；0 表示永久有效，>0 表示独立临时批次）' }
     AdminMembershipPlan:
       type: object
       required: [id, planType, code, name, subtitle, badge, currency, priceCents, originalPriceCents, status, sortOrder, paymentConfig, planInfo, params, remark, createdAt, updatedAt]
@@ -5072,3 +5386,313 @@ components:
       properties:
         orderNo: { type: string }
         payToken: { type: string }
+    AdminPointSetting:
+      type: object
+      required: [activityMaxPoints, activityExpireDays]
+      properties:
+        activityMaxPoints: { type: number, minimum: 0, description: '活动积分持有上限（支持最多 2 位小数）' }
+        activityExpireDays: { type: integer, minimum: 1, maximum: 3650, description: '每次活动积分增加后刷新的有效天数' }
+    AdminPointSettingEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/AdminPointSetting' } }
+    AdminUserPointBucket:
+      type: object
+      required: [id, userId, pointType, pointTypeLabel, bizType, bizTypeLabel, totalPoints, balance, frozen, status, createdAt, updatedAt]
+      properties:
+        id: { type: integer }
+        userId: { type: integer }
+        pointType: { type: integer, enum: [1, 2] }
+        pointTypeLabel: { type: string }
+        bizType: { type: integer }
+        bizTypeLabel: { type: string }
+        totalPoints: { type: number }
+        balance: { type: number }
+        frozen: { type: number }
+        expireAt: { type: string, format: date-time }
+        status: { type: integer }
+        sourceRef: { type: string }
+        remark: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    AdminUserPointsDetail:
+      type: object
+      required: [userId, availableBalance, permanentBalance, temporaryBalance, activityBalance, frozenBalance, pendingDeduct, nearestExpirePoints, bucketTotal, bucketPage, bucketPageSize, buckets]
+      properties:
+        userId: { type: integer }
+        availableBalance: { type: number }
+        permanentBalance: { type: number }
+        temporaryBalance: { type: number }
+        activityBalance: { type: number }
+        frozenBalance: { type: number }
+        pendingDeduct: { type: number }
+        nearestExpireAt: { type: string, format: date-time }
+        nearestExpirePoints: { type: number }
+        bucketTotal: { type: integer }
+        bucketPage: { type: integer }
+        bucketPageSize: { type: integer }
+        buckets: { type: array, items: { $ref: '#/components/schemas/AdminUserPointBucket' } }
+    AdminUserPointsDetailEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/AdminUserPointsDetail' } }
+    AdminPointGrantRequest:
+      type: object
+      required: [userId, pointType, points]
+      properties:
+        userId: { type: integer, minimum: 1 }
+        pointType: { type: integer, enum: [1, 2] }
+        bizType: { type: integer, enum: [1, 2, 3, 4], default: 3 }
+        points: { type: number, minimum: 0.01 }
+        expireDays: { type: integer, minimum: 0 }
+        remark: { type: string, maxLength: 255 }
+    AdminPointGrantResultEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties:
+            data:
+              type: object
+              required: [actualPoints, userPoints]
+              properties:
+                actualPoints: { type: number }
+                userPoints: { $ref: '#/components/schemas/AdminUserPointsDetail' }
+    AdminPointDeductRequest:
+      type: object
+      required: [userId, points, remark]
+      properties:
+        userId: { type: integer, minimum: 1 }
+        points: { type: number, minimum: 0.01 }
+        allowPartial: { type: boolean, default: false, description: '为 true 时若余额不足则扣尽当前净可用积分至 0；默认 false 严格拦截' }
+        remark: { type: string, minLength: 1, maxLength: 255 }
+    AdminPointDeductResultEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties:
+            data:
+              type: object
+              required: [opNo, requestedPoints, actualPoints, userPoints]
+              properties:
+                opNo: { type: string }
+                requestedPoints: { type: number }
+                actualPoints: { type: number }
+                userPoints: { $ref: '#/components/schemas/AdminUserPointsDetail' }
+    AdminPointOpAllocation:
+      type: object
+      required: [bucketId, pointType, pointTypeLabel, bizType, bizTypeLabel, points]
+      properties:
+        bucketId: { type: integer }
+        pointType: { type: integer }
+        pointTypeLabel: { type: string }
+        bizType: { type: integer }
+        bizTypeLabel: { type: string }
+        points: { type: number }
+    AdminPointOpItem:
+      type: object
+      required: [id, opNo, userId, opType, opTypeName, bizType, bizTypeLabel, idempotencyKey, points, actualPoints, refundedPoints, status, statusLabel, allocations, operatorType, operatorId, createdAt]
+      properties:
+        id: { type: integer }
+        opNo: { type: string }
+        userId: { type: integer }
+        opType: { type: integer, enum: [1, 2, 3, 4, 5, 6] }
+        opTypeName: { type: string }
+        bizType: { type: integer }
+        bizTypeLabel: { type: string }
+        idempotencyKey: { type: string }
+        refIdempotencyKey: { type: string }
+        points: { type: number }
+        actualPoints: { type: number }
+        refundedPoints: { type: number }
+        status: { type: integer, enum: [1, 2, 3, 4, 5] }
+        statusLabel: { type: string }
+        allocations: { type: array, items: { $ref: '#/components/schemas/AdminPointOpAllocation' } }
+        scene: { type: string }
+        remark: { type: string }
+        operatorType: { type: integer }
+        operatorId: { type: integer }
+        createdAt: { type: string, format: date-time }
+        completedAt: { type: string, format: date-time }
+    AdminPointOpEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/AdminPointOpItem' } }
+    AdminPointOpListEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties:
+            data:
+              type: object
+              required: [items, total, page, pageSize]
+              properties:
+                items: { type: array, items: { $ref: '#/components/schemas/AdminPointOpItem' } }
+                total: { type: integer }
+                page: { type: integer }
+                pageSize: { type: integer }
+    AdminPointLogItem:
+      type: object
+      required: [year, id, userId, opId, bucketId, pointType, pointTypeLabel, bizType, bizTypeLabel, direction, points, bucketBalanceAfter, operatorType, operatorId, createdAt]
+      properties:
+        year: { type: integer }
+        id: { type: integer }
+        userId: { type: integer }
+        opId: { type: integer }
+        bucketId: { type: integer }
+        pointType: { type: integer }
+        pointTypeLabel: { type: string }
+        bizType: { type: integer }
+        bizTypeLabel: { type: string }
+        direction: { type: integer, enum: [1, 2] }
+        points: { type: number }
+        bucketBalanceAfter: { type: number }
+        idempotencyKey: { type: string }
+        scene: { type: string }
+        remark: { type: string }
+        operatorType: { type: integer }
+        operatorId: { type: integer }
+        createdAt: { type: string, format: date-time }
+    AdminPointLogListEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties:
+            data:
+              type: object
+              required: [items, total, page, pageSize]
+              properties:
+                items: { type: array, items: { $ref: '#/components/schemas/AdminPointLogItem' } }
+                total: { type: integer }
+                page: { type: integer }
+                pageSize: { type: integer }
+    ClientPointSummary:
+      type: object
+      required: [availableBalance, permanentBalance, temporaryBalance, activityBalance, frozenBalance, pendingDeduct, nearestExpirePoints]
+      properties:
+        availableBalance: { type: number }
+        permanentBalance: { type: number }
+        temporaryBalance: { type: number }
+        activityBalance: { type: number }
+        frozenBalance: { type: number }
+        pendingDeduct: { type: number }
+        nearestExpireAt: { type: string, format: date-time }
+        nearestExpirePoints: { type: number }
+    ClientPointSummaryEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/ClientPointSummary' } }
+    ClientPointLogItem:
+      type: object
+      required: [year, id, bucketId, pointType, pointTypeLabel, bizType, bizTypeLabel, direction, points, bucketBalanceAfter, createdAt]
+      properties:
+        year: { type: integer }
+        id: { type: integer }
+        bucketId: { type: integer }
+        pointType: { type: integer }
+        pointTypeLabel: { type: string }
+        bizType: { type: integer }
+        bizTypeLabel: { type: string }
+        direction: { type: integer, enum: [1, 2] }
+        points: { type: number }
+        bucketBalanceAfter: { type: number }
+        idempotencyKey: { type: string }
+        scene: { type: string }
+        remark: { type: string }
+        createdAt: { type: string, format: date-time }
+    ClientPointLogListEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties:
+            data:
+              type: object
+              required: [items, total, page, pageSize, resolvedYear, prevYearAvailable]
+              properties:
+                items: { type: array, items: { $ref: '#/components/schemas/ClientPointLogItem' } }
+                total: { type: integer }
+                page: { type: integer }
+                pageSize: { type: integer }
+                resolvedYear: { type: integer }
+                prevYearAvailable: { type: boolean }
+    PointDeductRequest:
+      type: object
+      required: [idempotencyKey, points]
+      properties:
+        idempotencyKey: { type: string, minLength: 1, maxLength: 128 }
+        points: { type: number, minimum: 0.01 }
+        scene: { type: string, maxLength: 64 }
+        remark: { type: string, maxLength: 255 }
+    PointRefundRequest:
+      type: object
+      required: [idempotencyKey, deductIdempotencyKey]
+      properties:
+        idempotencyKey: { type: string, minLength: 1, maxLength: 128 }
+        deductIdempotencyKey: { type: string, minLength: 1, maxLength: 128 }
+        points: { type: number, minimum: 0 }
+        remark: { type: string, maxLength: 255 }
+    PointGrantRequest:
+      type: object
+      required: [idempotencyKey, pointType, bizType, points]
+      properties:
+        idempotencyKey: { type: string, minLength: 1, maxLength: 128 }
+        pointType: { type: integer, enum: [1, 2] }
+        bizType: { type: integer, enum: [1, 2, 3, 4] }
+        points: { type: number, minimum: 0.01 }
+        expireDays: { type: integer, minimum: 0 }
+        scene: { type: string, maxLength: 64 }
+        remark: { type: string, maxLength: 255 }
+    PointFreezeRequest:
+      type: object
+      required: [idempotencyKey, points]
+      properties:
+        idempotencyKey: { type: string, minLength: 1, maxLength: 128 }
+        points: { type: number, minimum: 0.01 }
+        scene: { type: string, maxLength: 64 }
+        remark: { type: string, maxLength: 255 }
+    PointSettleRequest:
+      type: object
+      required: [idempotencyKey, freezeIdempotencyKey, points]
+      properties:
+        idempotencyKey: { type: string, minLength: 1, maxLength: 128 }
+        freezeIdempotencyKey: { type: string, minLength: 1, maxLength: 128 }
+        points: { type: number, minimum: 0 }
+        scene: { type: string, maxLength: 64 }
+        remark: { type: string, maxLength: 255 }
+    PointUnfreezeRequest:
+      type: object
+      required: [idempotencyKey, freezeIdempotencyKey]
+      properties:
+        idempotencyKey: { type: string, minLength: 1, maxLength: 128 }
+        freezeIdempotencyKey: { type: string, minLength: 1, maxLength: 128 }
+        remark: { type: string, maxLength: 255 }
+    PointOpBrief:
+      type: object
+      required: [opNo, idempotencyKey, opType, points, actualPoints, availableBalance, frozenBalance, status]
+      properties:
+        opNo: { type: string }
+        idempotencyKey: { type: string }
+        opType: { type: string }
+        points: { type: number }
+        actualPoints: { type: number }
+        availableBalance: { type: number }
+        frozenBalance: { type: number }
+        status: { type: integer, enum: [1, 2, 3, 4, 5] }
+    PointOpBriefEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/PointOpBrief' } }

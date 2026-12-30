@@ -52,6 +52,10 @@ type Tx struct {
 	UserOAuthBinding *UserOAuthBindingClient
 	// UserOperationLog is the client for interacting with the UserOperationLog builders.
 	UserOperationLog *UserOperationLogClient
+	// UserPoint is the client for interacting with the UserPoint builders.
+	UserPoint *UserPointClient
+	// UserPointOp is the client for interacting with the UserPointOp builders.
+	UserPointOp *UserPointOpClient
 	// UserSession is the client for interacting with the UserSession builders.
 	UserSession *UserSessionClient
 
@@ -204,6 +208,8 @@ func (tx *Tx) init() {
 	tx.UserMembership = NewUserMembershipClient(tx.config)
 	tx.UserOAuthBinding = NewUserOAuthBindingClient(tx.config)
 	tx.UserOperationLog = NewUserOperationLogClient(tx.config)
+	tx.UserPoint = NewUserPointClient(tx.config)
+	tx.UserPointOp = NewUserPointOpClient(tx.config)
 	tx.UserSession = NewUserSessionClient(tx.config)
 }
 

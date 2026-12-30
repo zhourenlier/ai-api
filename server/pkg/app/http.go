@@ -5,8 +5,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"log/slog"
 	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -59,5 +63,20 @@ func (application *HTTPApplication) Run(ctx context.Context) error {
 		defer cancel()
 		application.logger.Info("http server stopping")
 		return application.server.Shutdown(shutdownContext)
+	}
+}
+
+// RunWithSignal 统一执行 HTTP 应用装配、SIGINT/SIGTERM 信号监听与优雅关闭，退出前始终执行 cleanup 释放连接池资源。
+func RunWithSignal(serviceName string, build func() (*HTTPApplication, func(), error)) {
+	application, cleanup, err := build()
+	if err != nil {
+		log.Fatalf("build %s application: %v", serviceName, err)
+	}
+	defer cleanup()
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	if err := application.Run(ctx); err != nil {
+		log.Printf("%s server stopped: %v", serviceName, err)
 	}
 }

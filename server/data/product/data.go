@@ -4,11 +4,13 @@ package product
 import (
 	"context"
 	stdsql "database/sql"
+	"time"
 
 	"project.com/data/product/coupon"
 	"project.com/data/product/ent"
 	"project.com/data/product/membership"
 	"project.com/data/product/order"
+	"project.com/data/product/point"
 	sharedmodel "project.com/model"
 )
 
@@ -78,7 +80,7 @@ func (d *ProductData) UserOAuthBindings() *UserOAuthBindingProvider {
 
 // ProcessedMessages 返回当前产品子库 processed_messages 幂等表级 Provider。
 func (d *ProductData) ProcessedMessages() *ProcessedMessageProvider {
-	return &ProcessedMessageProvider{client: d.client}
+	return &ProcessedMessageProvider{client: d.client, sqlDB: d.sqlDB}
 }
 
 // Sources 返回当前产品子库 sources 推广渠道表级 Provider。
@@ -149,6 +151,92 @@ func (d *ProductData) OrderRefunds() *order.OrderRefundProvider {
 // OrderCallbacks 返回当前产品子库 order_callbacks 订单异步回调通知表级 Provider。
 func (d *ProductData) OrderCallbacks() *order.OrderCallbackProvider {
 	return order.NewOrderCallbackProvider(d.client)
+}
+
+// UserPoints 返回当前产品子库 user_points 会员积分批次（20 Hash 分区）表级 Provider。
+func (d *ProductData) UserPoints() *point.UserPointProvider {
+	return point.NewUserPointProvider(d.client, d.sqlDB)
+}
+
+// UserPointOps 返回当前产品子库 user_point_ops 积分幂等操作凭证表级 Provider。
+func (d *ProductData) UserPointOps() *point.UserPointOpProvider {
+	return point.NewUserPointOpProvider(d.client)
+}
+
+// UserPointLogs 返回当前产品子库 user_point_logs_<YYYY> 按年独立物理分表积分记录 Provider。
+func (d *ProductData) UserPointLogs() *point.UserPointLogProvider {
+	return point.NewUserPointLogProvider(d.client, d.sqlDB)
+}
+
+// ExecutePointOpTx 在当前产品子库事务内执行单笔积分操作凭证落账（按需懒加载活动积分配置）。
+func (d *ProductData) ExecutePointOpTx(ctx context.Context, opID int, loadActivitySetting point.ActivitySettingLoader, now time.Time) (point.ExecuteResult, error) {
+	return point.ExecuteOpTx(ctx, d.client, d.sqlDB, opID, loadActivitySetting, now)
+}
+
+// GrantPointDirectTx 在当前产品子库事务内直接入账积分（供订单履约与后台手工发放复用）。
+func (d *ProductData) GrantPointDirectTx(ctx context.Context, input point.DirectGrantInput) (int, int64, error) {
+	if input.SQLDB == nil {
+		input.SQLDB = d.sqlDB
+	}
+	return point.GrantDirectTx(ctx, d.client, input)
+}
+
+// RevokePointByOrderRefundTx 在当前产品子库事务内按订单退款规则回收积分（最多扣至 0 不出负分）。
+func (d *ProductData) RevokePointByOrderRefundTx(ctx context.Context, input point.OrderRefundRevokeInput) (int64, error) {
+	if input.SQLDB == nil {
+		input.SQLDB = d.sqlDB
+	}
+	return point.RevokeByOrderRefundTx(ctx, d.client, input)
+}
+
+// AdminDeductPointDirectTx 在当前产品子库事务内执行管理员手动核减积分（避让冻结与在途预占，支持可选部分扣尽）。
+func (d *ProductData) AdminDeductPointDirectTx(ctx context.Context, input point.AdminDeductInput) (point.AdminDeductResult, error) {
+	if input.SQLDB == nil {
+		input.SQLDB = d.sqlDB
+	}
+	return point.AdminDeductDirectTx(ctx, d.client, input)
+}
+
+// FreezePointTx 在当前产品子库事务内执行两阶段桶级预冻结积分。
+func (d *ProductData) FreezePointTx(ctx context.Context, input point.FreezeInput) (point.FreezeOpResult, error) {
+	if input.SQLDB == nil {
+		input.SQLDB = d.sqlDB
+	}
+	return point.FreezeTx(ctx, d.client, input)
+}
+
+// SettlePointFreezeTx 在当前产品子库事务内按实消耗结算两阶段预冻结积分并释放剩余差额。
+func (d *ProductData) SettlePointFreezeTx(ctx context.Context, input point.SettleFreezeInput) (point.FreezeOpResult, error) {
+	if input.SQLDB == nil {
+		input.SQLDB = d.sqlDB
+	}
+	return point.SettleFreezeTx(ctx, d.client, input)
+}
+
+// UnfreezePointTx 在当前产品子库事务内取消解冻两阶段预冻结积分。
+func (d *ProductData) UnfreezePointTx(ctx context.Context, input point.UnfreezeInput) (point.FreezeOpResult, error) {
+	if input.SQLDB == nil {
+		input.SQLDB = d.sqlDB
+	}
+	return point.UnfreezeTx(ctx, d.client, input)
+}
+
+// ReleaseExpiredPointFreezesBatch 在当前产品子库事务内分批自动解冻超时僵尸预冻结单。
+func (d *ProductData) ReleaseExpiredPointFreezesBatch(ctx context.Context, cutoff, now time.Time, limit int) (int64, []int, error) {
+	return point.ReleaseExpiredFreezesBatch(ctx, d.client, d.sqlDB, cutoff, now, limit)
+}
+
+// PurgePointHistoryBatch 在当前产品子库分批物理清理超保留期的终态积分操作单与死批次。
+func (d *ProductData) PurgePointHistoryBatch(ctx context.Context, cutoff time.Time, limit int) (point.HistoryPurgeResult, error) {
+	deletedOps, err := point.PurgeExpiredOpsBatch(ctx, d.sqlDB, cutoff, limit)
+	if err != nil {
+		return point.HistoryPurgeResult{}, err
+	}
+	deletedBuckets, err := point.PurgeInactiveTempBucketsBatch(ctx, d.sqlDB, cutoff, limit)
+	if err != nil {
+		return point.HistoryPurgeResult{DeletedOps: deletedOps}, err
+	}
+	return point.HistoryPurgeResult{DeletedOps: deletedOps, DeletedBuckets: deletedBuckets}, nil
 }
 
 // WithTx 在当前产品子库的单一事务内执行多步读写操作，回调失败自动回滚。

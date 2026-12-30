@@ -376,6 +376,11 @@ var (
 				Unique:  true,
 				Columns: []*schema.Column{ProcessedMessagesColumns[1], ProcessedMessagesColumns[2]},
 			},
+			{
+				Name:    "processedmessage_processed_at",
+				Unique:  false,
+				Columns: []*schema.Column{ProcessedMessagesColumns[3]},
+			},
 		},
 	}
 	// ProductsColumns holds the columns for the "products" table.

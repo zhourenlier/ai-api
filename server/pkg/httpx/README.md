@@ -1,3 +1,5 @@
-# HTTP 响应工具
+# HTTP 响应与参数绑定工具 (`server/pkg/httpx`)
 
-定义统一响应封装和请求上下文键。业务错误码、分页和认证失败响应在首个业务域接口契约确定后扩展。
+- `response.go`：统一响应信封 `{ code, message, data, requestId }`、状态码输出与上下文键。
+- `bind.go`：领域无关的纯 HTTP 参数解析（`RequestID`、`ParsePathID`、`ParsePage`、`ParseOptNonNegativeInt`、`ParseOptBool`）与泛型分页响应结构 `PageResponse[T]`。
+- `subrequest.go`：内存聚合查询子请求的已验主体复用上下文。

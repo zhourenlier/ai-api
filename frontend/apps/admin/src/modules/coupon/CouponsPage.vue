@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ProductContextBanner from '../../shared/ProductContextBanner.vue';
 import RequestErrorAlert from '../../shared/RequestErrorAlert.vue';
 import { formatCouponDiscount, useCouponsPage } from './useCouponsPage';
 
@@ -62,13 +63,7 @@ const USER_COUPON_STATUS_LABELS: Record<number, string> = {
       </div>
     </div>
 
-    <el-alert
-      v-if="!productStore.currentProductKey"
-      type="warning"
-      :closable="false"
-      title="请先在顶部产品切换器中选择一个已就绪的产品。"
-      style="margin-bottom: 16px"
-    />
+    <ProductContextBanner />
     <RequestErrorAlert :error="error" />
 
     <el-tabs v-model="activeTab">

@@ -35,9 +35,8 @@ func NewEmailServer(email EmailService) *EmailServer {
 
 // Send 校验邮箱、业务场景与滑动拼图票据，将验证码推送至独立 email 队列并返回受理信息（HTTP 202）。
 func (s *EmailServer) Send(ctx *gin.Context) {
-	prod, ok := httpmw.GetProductContext(ctx)
+	prod, ok := httpmw.RequireProductContext(ctx)
 	if !ok {
-		httpx.Failure(ctx, http.StatusBadRequest, "PRODUCT_KEY_REQUIRED", "请求头缺少产品标识 X-Product-Key")
 		return
 	}
 	var body emailSendRequest
@@ -45,8 +44,7 @@ func (s *EmailServer) Send(ctx *gin.Context) {
 		httpx.Failure(ctx, http.StatusBadRequest, "INVALID_REQUEST", "请求参数格式错误")
 		return
 	}
-	requestID, _ := ctx.Get(httpx.RequestIDKey)
-	requestIDValue, _ := requestID.(string)
+	requestIDValue := httpx.RequestID(ctx)
 	userID := 0
 	skipCaptcha := false
 	if principal, authed := httpmw.GetUserPrincipal(ctx); authed {

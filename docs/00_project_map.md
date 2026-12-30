@@ -28,7 +28,7 @@
   - `admin`（默认 `:8001`）：平台管理后台 API（RBAC、管理员/组、审计日志、产品管理、维护通知、全局支付账号池、产品用户管理、推广渠道与统计查询）。
   - `api`（默认 `:8000`）：C 端业务 API（用户注册/登录/个人资料、套餐优惠券订单、统一收银台查单与全渠道支付拉起、推广渠道闭环事件异步上报、批量只读查询）。
   - `common`（默认 `:8002`）：跨产品公共支付页（Go `embed.FS` 轻量模板 `GET /pay/:product_key/:order_no`）与第三方异步 Webhook 网关（`POST /webhooks/:provider/notify/:account_code`、`refund-notify` 及预留 OAuth 回跳桥）。
-  - `worker`：公用多队列消费引擎（`-queue=platform|product|sms|all` 或逗号组合）+ Outbox 补发（`Relay`）+ 公共串行定时清理（`PurgeScheduler`）+ 订单履约/回调/三方退款对账自愈（`orderReconciler`）。
+  - `worker`：公用多队列消费引擎（`-queue=platform|product|sms|email|points|all` 或逗号组合）+ Outbox 补发（`Relay`）+ 公共串行定时清理（`PurgeScheduler`，含按月/按年分区预建与临时积分每日到期归零）+ 订单履约/回调/三方退款/滞留积分单自愈（`orderReconciler`）。
 - **5 个运维与调试 CLI**：
   - `server/cmd/migrate`：受控显式迁移主库（`--scope=master`）与产品子库（`--scope=products` / `all`）。
   - `server/cmd/seed`：幂等同步 RBAC 权限目录、根超级管理员及开发环境默认 `test` 产品（支持 `--root-only`）。
@@ -40,7 +40,7 @@
   - **Redis（统一经 `pkg/redisx`）**：高频查询缓存与分布式锁（读异常自动降级回源数据库；事件 UV 统计走数据库行锁，不强依赖 Redis）。
   - **RabbitMQ + 延迟交换机 + Outbox 兜底**：
     - 常规交换机 `{prefix}.events`（`topic`）+ 延迟交换机 `{prefix}.events.delayed`（`x-delayed-message` / `x-delayed-type: topic`）。
-    - 三共用工作队列：`{prefix}.platform.worker`、`{prefix}.product.worker`、`{prefix}.sms.worker`，各自配备独立 `.retry`（TTL 队列）与 `.dead`（DLQ）。
+    - 五共用工作队列：`{prefix}.platform.worker`、`{prefix}.product.worker`、`{prefix}.sms.worker`、`{prefix}.email.worker`、`{prefix}.points.worker`（绑定 `points.shared.#`），各自配备独立 `.retry`（TTL 队列）与 `.dead`（DLQ）。
     - 发布或重试投递失败自动写入主库 `outbox_events` 表，由 Worker `Relay` 指数退避补发。
 
 ### 分层依赖铁律（由 `check-import-boundaries.go` 自动阻断）
@@ -66,7 +66,8 @@ cmd → internal/server → api/router → api/v1 → internal/biz → internal/
 | --- | --- | --- |
 | `server/model/admin.go` | `admins` | `AdminStatus*`（`0=停用, 1=启用, 2=已删除`）及校验/中英文映射 |
 | `server/model/user.go` & `user_rules.go` & `user_log.go` & `user_session.go` & `product_setting.go` & `sms.go` & `email.go` & `oauth.go` | `users` / `settings` / `user_sessions` / `user_operation_logs` / `user_oauth_bindings` / `oauth_*` | `UserStatus*`、`UserRegisterWay*`（含手机号/邮箱/微信/QQ/抖音/快手/小程序/公众号H5）、`UserOp*`（含绑定邮箱与绑定/解绑第三方）、`SessionRevokeReason*`、`AuthSetting`、`SmsScene*`、`EmailScene*`、`OAuthProvider*`/`OAuthAppType*`/`OAuthAppConfig` |
-| `server/model/product.go` | `products` | `ProductStatus*`（`0=停用, 1=待建库, 2=建库中, 3=已就绪, 4=失败`）、`ProductQueueMode*`、`ProductSchemaVersion = "20261228000002"` |
+| `server/model/product.go` | `products` | `ProductStatus*`（`0=停用, 1=待建库, 2=建库中, 3=已就绪, 4=失败`）、`ProductQueueMode*`、`ProductSchemaVersion = "20261230000001"` |
+| `server/model/point.go` | `user_points` / `user_point_ops` / `user_point_logs` | `PointAmount`（`BIGINT × 100` 兼容 2 位小数零浮点误差）、永久单行/活动单行封顶续期/临时多批及 FEFO 扣退规则 |
 | `server/model/payment_account.go` | `payment_accounts` | `PaymentAccountStatus*`、`PaymentSignMode*`、`PaymentAccountConfig`（支付宝双模式与微信一商户多 AppID）、`PayTradeType*` |
 | `server/model/plan.go` & `coupon.go` & `membership.go` & `order.go` | `plans` / `coupons` / `user_memberships` / `orders` 等 | `PlanType*`、`allow_custom_price`、优惠券范围与折扣计算、会员永久/定期双态与 `1~4` 数字版本重算引擎、订单/退款/回调枚举与 16KB `params` 合并护栏 |
 | `server/model/maintenance_notice.go` | `maintenance_notices` | `MaintenanceStatus*`（`0=关闭, 1=维护中`）及校验/映射 |
@@ -86,12 +87,12 @@ cmd → internal/server → api/router → api/v1 → internal/biz → internal/
 
 | 目录 / 文件 | 核心职责 |
 | --- | --- |
-| `server/atlas.hcl` & `server/migrations/{master,product}/` | **Atlas 版本化 SQL 迁移真相源**：内嵌主库（15 表）与产品子库（9 表，含 `source_event_logs`、`user_operation_logs` 按月范围分区表）的 `.sql` 与 `atlas.sum` 校验和 |
+| `server/atlas.hcl` & `server/migrations/{master,product}/` | **Atlas 版本化 SQL 迁移真相源**：内嵌主库（15 表，含 `processed_messages` 保留期索引）与产品子库（22 固定表 + `user_point_logs_<YYYY>` 按年独立物理分表；其中 `source_event_logs`、`user_operation_logs` 按月范围分区，`user_points`、`user_coupons` 各按 `user_id` Hash 20 分区）的 `.sql` 与 `atlas.sum` 校验和 |
 | `server/data/default/ent/schema/` | **主库 13 张 Ent Schema**（仅作 CRUD 查询模型）：`admin`、`admin_group`、`admin_session`、`permission`、`admin_login_log`、`admin_operation_log`、`product`、`maintenance_notice`、`outbox_event`、`processed_message`、`oauth_subject`、`oauth_app`、`product_oauth_app` |
 | `server/data/default/data.go` | 主库连接池初始化与受控 `Migrate()`（经 `pkg/atlasmigrate` 调用 `atlas CLI` 执行版本化 SQL 迁移） |
-| `server/data/default/*.go` & `operate/*.go` | 主库单表 DAO 与跨表事务操作（如管理员/组原子写、单产品维护通知互斥开启、第三方主体/账号池/产品映射） |
-| `server/data/product/ent/schema/` | **产品子库 20 张 Ent Schema**（仅作 CRUD 查询模型）：原有 10 表（`user`、`user_oauth_binding`、`setting`、`user_session`、`user_operation_log`、`source`、`source_event_log`、`source_daily_stat`、`processed_message`、`plan` 含 `allow_custom_price`）+ 新增商业化 10 表（`coupon`、`user_coupon`、`coupon_usage`、`user_membership`、`membership_grant`、`temp_order`、`order`、`order_extra`、`order_refund`、`order_callback`） |
-| `server/data/product/{coupon,membership,order}/` | 产品子库商业化三大数据访问子包（优惠券、会员授权、订单/归因/退款/回调 DAO，规避单目录 20 文件上限） |
+| `server/data/default/*.go` & `operate/*.go` | 主库单表 DAO 与跨表事务操作（如管理员/组原子写、单产品维护通知互斥开启、第三方主体/账号池/产品映射、30 天消费幂等清理） |
+| `server/data/product/ent/schema/` | **产品子库 22 张固定表 Ent Schema**（仅作 CRUD 查询模型）：基础 10 表（`user`、`user_oauth_binding`、`setting`、`user_session`、`user_operation_log`、`source`、`source_event_log`、`source_daily_stat`、`processed_message`、`plan` 含 `allow_custom_price`）+ 商业化 12 表（`coupon`、`user_coupon`、`coupon_usage`、`user_membership`、`membership_grant`、`temp_order`、`order`、`order_extra`、`order_refund`、`order_callback`、`user_point`、`user_point_op`；另由 `data/product/point` 动态管理按年独立物理表 `user_point_logs_<YYYY>`） |
+| `server/data/product/{coupon,membership,order,point}/` | 产品子库商业化四大数据访问子包（优惠券、会员授权、订单/归因/退款/回调、会员积分批次/幂等操作/按年分区流水 DAO） |
 | `server/data/product/manager.go` | `ProductDBManager`：按整数 `productId` 复用连接池、有界 LRU 与延迟关闭宽限期、跨进程停用感知 |
 | `server/data/product/provisioner.go` & `partitions.go` | 受控建库与 Atlas 版本化表结构升级、按月分区自动预建与过期整月分区 `DETACH CONCURRENTLY + DROP`、幂等初始化 `default` 渠道与默认 `auth` 设置 |
 | `server/data/product/*.go` | 产品子库各表 DAO 与同事务写方法（`user.go`、`user_write_tx.go`、`setting.go`、`user_session.go`、`user_session_tx.go`、`user_operation_log.go`、`errors.go`、`source.go`、`source_event_log.go`、`source_daily_stat.go`、`processed_message.go`） |
@@ -101,13 +102,13 @@ cmd → internal/server → api/router → api/v1 → internal/biz → internal/
 
 | 目录 / 核心文件 | 核心职责 |
 | --- | --- |
-| `server/pkg/app/http.go` | HTTP 服务生命周期与优雅停机封装 |
+| `server/pkg/app/http.go` | HTTP 服务生命周期、`RunWithSignal` 信号启动与优雅停机封装 |
 | `server/pkg/atlasmigrate/` | 基于官方 `atlasexec` SDK 的外部 `atlas CLI` 受控迁移执行器（释放内嵌 `server/migrations` 并执行 `atlas migrate apply`） |
 | `server/pkg/auth/jwt.go` & `refresh_token.go` | Admin JWT 与 Client `UserClaims`（携带 `uid`/`pid`/`sid`/`gen`/`dc`）签发验签，及 `<sid>.<secret>` 刷新凭证生成、解析与 SHA-256 摘要 |
 | `server/pkg/storage/` | 多云对象存储统一接口 `Storage`（阿里云 OSS SDK v2 驱动、预留字节火山 TOS 槽位、`NoopStorage` 降级驱动与统一 `BuildObjectKey`） |
 | `server/pkg/internalauth/` | 内部子系统 `sysKey` 短时效 HS256 JWT 签发/验签、IP/CIDR 白名单与禁止路由黑名单匹配 |
 | `server/pkg/cryptox/` | 客户端传输层混合加解密（`RSA-OAEP-2048 + AES-256-GCM`）与请求/响应信封编解码 |
-| `server/pkg/httpx/` | 统一响应信封 `{ code, message, data, requestId }`、状态码映射与 Batch 子请求上下文 |
+| `server/pkg/httpx/` | 统一响应信封 `{ code, message, data, requestId }`、状态码映射、纯 HTTP 参数/分页绑定（`bind.go`）与 Batch 子请求上下文 |
 | `server/pkg/logging/logging.go` | 结构化 `slog` 日志配置与脱敏 |
 | `server/pkg/messaging/` | RabbitMQ 拓扑（`topology.go`）、路由键（`routing.go`）、8 通道 Confirm 池与延迟交换机发布（`transport.go`）、统一发布与 Outbox 兜底（`publisher.go`）、事件信封（`event.go`） |
 | `server/pkg/observability/metrics.go` | 内存/Prometheus 风格关键业务指标（发布、Outbox、消费、Token 无效计数等） |
@@ -136,7 +137,7 @@ cmd → internal/server → api/router → api/v1 → internal/biz → internal/
 
 | 服务 | 核心入口与目录 | 核心职责 |
 | --- | --- | --- |
-| **Admin** | `services/admin/cmd/server/{main.go,wire.go}`<br>`services/admin/api/{router.go,v1/*.go}`<br>`services/admin/internal/{biz,repository,server}/`<br>`services/admin/model/*.go` | 路由按 `Public / PlatformAuth / ProductScopedAuth` 三层组织（写操作统一经 `auditAuth` 绑定唯一权限码）；承载后台 RBAC、管理员/组、审计日志、产品与维护通知、全局 OAuth/支付账号池、产品用户/设置、渠道统计及套餐/优惠券/会员/订单管理 |
+| **Admin** | `services/admin/cmd/server/{main.go,wire.go}`<br>`services/admin/api/{router.go,v1/*.go,v1/httpkit/}`<br>`services/admin/internal/{biz,repository,server}/`<br>`services/admin/model/*.go` | 路由按 `Public / PlatformAuth / ProductScopedAuth` 三层组织（写操作统一经 `auditAuth` 绑定唯一权限码，共享 `v1/httpkit` 审计键与领域错误映射）；承载后台 RBAC、管理员/组、审计日志、产品与维护通知、全局 OAuth/支付账号池、产品用户/设置、渠道统计及套餐/优惠券/会员/订单管理 |
 | **API** | `services/api/cmd/server/{main.go,wire.go}`<br>`services/api/api/{router.go,v1/*.go}`<br>`services/api/internal/{biz,repository,server}/`<br>`services/api/model/*.go` | 路由按 `SystemPublic / Public / OptionalAuth / RequiredAuth` 四层授权边界组织；承载用户注册/多方式登录/双 Token、滑块与短信/邮件队列验证码、个人资料与第三方绑定、套餐/领券/会员查询、统一收银台全渠道支付与渠道事件上报 |
 | **Common** | `services/common/cmd/server/{main.go,wire.go}`<br>`services/common/api/{router.go,v1/*.go}`<br>`services/common/internal/{biz,repository,server}/`<br>`services/common/templates/` | 路由按 `Health / PublicPage / Webhook` 三类无会话外部信任边界组织；承载跨产品轻量公共支付页（`GET /pay/:product_key/:order_no`）、OAuth 静默回跳桥（`GET /oauth/:provider/callback`）与第三方支付/退款异步签名回调网关 |
 | **Worker** | `services/worker/cmd/worker/{main.go,wire.go}`<br>`services/worker/consumer/`（通用引擎）<br>`services/worker/consumer/handlers/`（单事件单文件）<br>`services/worker/relay/relay.go`（Outbox 补发）<br>`services/worker/purge/`（串行清理调度器）<br>`services/worker/internal/worker/`（装配与单领域适配器） | 消费建库、用户注册、渠道事件 PV/UV、独立短信/邮件发送及订单支付/退款/外部回调队列；Relay 指数退避补发主库 Outbox；PurgeScheduler 串行定时清理与分区维护；`orderReconciler` 定时对账自愈 |
@@ -158,7 +159,7 @@ cmd → internal/server → api/router → api/v1 → internal/biz → internal/
 
 | 路径 | 核心职责 |
 | --- | --- |
-| `packages/api-client/` | Admin 私有模块化 SDK（`modules/{system,product,product-user,analytics,plan,coupon,membership,order}` + `enums/` + `generated.ts`，零框架依赖，经 `check-sdk.mjs` 守卫） |
+| `packages/api-client/` | Admin 私有模块化 SDK（`modules/{system,product,product-user,analytics,plan,coupon,membership,order,point,oauth,payment-account,crypto}` + `enums/` + `generated.ts`，零框架依赖，经 `check-sdk.mjs` 守卫） |
 | `src/shared/status.ts` | 管理员/产品/维护通知/产品用户的整型状态常量、中文名称与 Element Plus Tag 样式映射 |
 | `src/navigation/` & `src/router/` | 路由清单、权限菜单与路由守卫 |
 | `src/modules/auth/` | 登录页与会话 Store（`session.ts`） |
@@ -167,10 +168,11 @@ cmd → internal/server → api/router → api/v1 → internal/biz → internal/
 | `src/modules/maintenance/` | 单产品维护通知管理（`MaintenanceNoticesPage.vue`） |
 | `src/modules/product-user/` | 当前产品子库用户全生命周期管理（`ProductUsersPage.vue` + `useProductUsersPage.ts`：新建/编辑/重置密码/注销/操作日志/在线设备强制下线及注册与设备上限设置） |
 | `src/modules/source/` | 推广渠道管理（`SourcesPage.vue`）、事件统计与游标分页轨迹（`SourceAnalyticsPage.vue`）、事件/平台常量（`event-types.ts`） |
-| `src/modules/plan/` | 套餐管理独立分组双菜单：会员套餐（`MembershipPlansPage.vue` + `useMembershipPlansPage.ts`，含 `allowCustomPrice` 与数字版本 `1~4`）、积分套餐（`PointsPlansPage.vue` + `usePointsPlansPage.ts`）及公共表单分片组件 |
+| `src/modules/plan/` | 套餐管理独立分组双菜单：公共列表与弹窗壳组件（`PlanCrudPageShell.vue`）、会员套餐（`MembershipPlansPage.vue` + `useMembershipPlansPage.ts`，含 `allowCustomPrice` 与数字版本 `1~4`）、积分套餐（`PointsPlansPage.vue` + `usePointsPlansPage.ts`）及公共表单分片组件 |
 | `src/modules/coupon/` | 优惠券管理（`CouponsPage.vue` + `useCouponsPage.ts`：模板 CRUD、统计、定向派发、持券作废与核销退回记录） |
 | `src/modules/membership/` | 会员授权管理（`MembershipGrantsPage.vue` + `useMembershipGrantsPage.ts`：用户实时双态查询、手动授 1~4 版本与撤销重算） |
 | `src/modules/order/` | 订单与异步回调管理（`OrdersPage.vue` + `useOrdersPage.ts`：正式单/归因/`params` 详情、3 天临时单、整单退款、滞留单重推履约、全局脱敏回调配置与回调任务重推） |
+| `src/modules/point/` | 会员积分管理（`PointsPage.vue`、`PointUserDetailCard.vue`、`PointOpsPanel.vue`、`usePointsPage.ts`、`usePointOpsTab.ts`：分页批次查询、手动发放与核减、操作单监控重推、活动规则设置、按年流水筛选及用户页 `?userId=` 联动） |
 | `src/modules/oauth/` | 第三方登录账号池（`OAuthAppsPage.vue` + `useOAuthAppsPage.ts`：主体与账号池管理）与产品第三方登录选用配置（`ProductOAuthSettingsPage.vue`） |
 | `src/modules/audit/` | 操作日志与登录日志（`AuditLogList.vue` + `useAuditLogList.ts`） |
 
@@ -178,12 +180,12 @@ cmd → internal/server → api/router → api/v1 → internal/biz → internal/
 
 | 路径 | 核心职责 |
 | --- | --- |
-| `packages/api-client/` | 可直接移植的零框架 Web 客户端 SDK（`platform/{types,browser,memory}`、`core/`、`session/`、`modules/{auth,user,event,plan,coupon,membership,order,system}`、`enums/`；自管按产品隔离的双 Token、设备码、提前/单飞刷新与 503 维护回调；支持 `npm run sdk:build` 独立构建，经 `check-sdk.mjs` 守卫） |
+| `packages/api-client/` | 可直接移植的零框架 Web 客户端 SDK（`platform/{types,browser,memory}`、`core/`、`session/`、`modules/{auth,user,event,plan,coupon,membership,order,point,system}`、`enums/`；自管按产品隔离的双 Token、设备码、提前/单飞刷新与 503 维护回调；支持 `npm run sdk:build` 独立构建，经 `check-sdk.mjs` 守卫） |
 | `src/app/dev-gate.ts` & `AppRoot.vue` | **仅限 dev/test 环境访问门禁**（生产模式默认拦截渲染 403 提示页，不发起 API 请求；测试构建可用 `npm run build:test` 或 `VITE_ENABLE_DEV_WEB=true`）；同时承载支持一键切换健康子产品的单产品 `503` 维护遮罩 |
 | `src/shared/product/` | 多子产品上下文与浏览器持久化缓存（`product-context.ts`、`useProductSwitcher.ts`）：按 `URL ?product_key → localStorage 缓存 → 默认 test` 解析；URL 接收一次合法 `product_key` 即缓存供后续所有页面直接使用，并按产品隔离登录 Token |
 | `src/shared/device/` & `src/shared/captcha/` | PC / Mobile 响应式路由视图切换与设备检测；基于 `go-captcha-vue` 封装的滑动拼图验证弹窗 `SlideCaptchaModal.vue` |
 | `src/modules/home/` & `src/layouts/` | PC / Mobile 双套布局（顶栏含环境徽标与无刷新子产品切换器）与联调沙盒视图（服务健康、设备码换新、当前子产品用户注册/登录/个人资料与事件上报） |
-| `src/modules/commerce/` | PC / Mobile 双视图商业化联调沙盒（路由 `/commerce`：公开领券、口令兑券、实时会员双态、单套餐试算、创临时单与 0 元/优惠券免付确认） |
+| `src/modules/commerce/` | PC / Mobile 双视图商业化联调沙盒（路由 `/commerce`：公开领券、口令兑券、实时会员双态、单套餐试算、创临时单、0 元免付确认与个人积分及跨年流水看板 `PointsSandboxCard.vue`） |
 
 ---
 

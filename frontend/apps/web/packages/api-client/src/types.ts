@@ -103,6 +103,15 @@ export interface ClientOrderCreateInput {
 }
 
 /** 单产品 503 维护公告详情。 */
+export type ClientPointSummary = components['schemas']['ClientPointSummary'];
+export type ClientPointLogItem = components['schemas']['ClientPointLogItem'];
+export type ClientPointLogPage = components['schemas']['ClientPointLogListEnvelope']['data'];
+export interface ListMyPointLogsQuery extends PageQuery {
+  year?: number;
+  bizType?: number;
+  direction?: number;
+}
+
 export interface MaintenanceBannerInfo {
   title: string;
   content: string;

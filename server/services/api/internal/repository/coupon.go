@@ -170,24 +170,6 @@ func claimCouponTx(
 	return out, err
 }
 
-// openClientProductDB 统一经 ProductDBManager 获取产品子库连接池并转换连接状态错误。
-func openClientProductDB(ctx context.Context, manager *productdata.ProductDBManager, productID int) (*productdata.ProductData, error) {
-	db, err := manager.Get(ctx, productID)
-	if err == nil {
-		return db, nil
-	}
-	switch {
-	case errors.Is(err, productdata.ErrProductNotFound):
-		return nil, model.NewError(model.ErrorNotFound, "PRODUCT_NOT_FOUND", "指定产品不存在")
-	case errors.Is(err, productdata.ErrProductNotReady):
-		return nil, model.NewError(model.ErrorForbidden, "PRODUCT_UNAVAILABLE", "指定产品尚未就绪或已停用")
-	case errors.Is(err, productdata.ErrProductDBUnavailable):
-		return nil, model.WrapError(model.ErrorUnavailable, "PRODUCT_DB_UNAVAILABLE", "目标产品数据库暂不可用", err)
-	default:
-		return nil, model.WrapError(model.ErrorInternal, "INTERNAL_ERROR", "服务暂时不可用", err)
-	}
-}
-
 // toClientCouponModel 将优惠券模板实体转换为 C 端公开领券 DTO。
 func toClientCouponModel(row *productent.Coupon) model.ClientCoupon {
 	planTypes := row.PlanTypes

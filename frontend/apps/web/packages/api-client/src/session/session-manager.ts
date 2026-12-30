@@ -94,6 +94,29 @@ export class SessionManager {
     this.emitChange(session, key);
   }
 
+  /** 将登录接口返回的双 Token 响应统一落盘到当前产品（或指定产品）会话存储。 */
+  async saveLoginSession(
+    data: {
+      accessToken?: string;
+      token?: string;
+      accessExpiresAt?: string;
+      refreshToken?: string;
+      refreshExpiresAt?: string;
+    },
+    productKey?: string,
+  ): Promise<void> {
+    const resolvedKey = productKey?.trim() || this.getProductKey();
+    await this.setSession(
+      {
+        accessToken: data.accessToken || data.token || '',
+        accessExpiresAt: data.accessExpiresAt,
+        refreshToken: data.refreshToken,
+        refreshExpiresAt: data.refreshExpiresAt,
+      },
+      resolvedKey,
+    );
+  }
+
   /** 清除指定产品的本地登录会话。 */
   async clear(productKey = this.getProductKey()): Promise<void> {
     await this.setSession(null, productKey);

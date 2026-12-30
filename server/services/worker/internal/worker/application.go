@@ -201,6 +201,10 @@ func buildUnifiedRegistry(input unifiedRegistryInput) (*consumer.Registry, error
 	orderPaidHandler := handlers.NewOrderPaidHandler(orderStore, input.Publisher, input.Logger)
 	orderRefundedHandler := handlers.NewOrderRefundedHandler(orderStore, input.Publisher, input.Logger)
 	orderCallbackHandler := handlers.NewOrderCallbackHandler(orderStore, input.Publisher, input.Logger)
+	pointOpHandler := handlers.NewPointOperationHandler(
+		&productPointOperationStoreAdapter{products: input.Products, manager: input.Manager, cache: input.Cache, metrics: input.Metrics, logger: input.Logger},
+		input.Logger,
+	)
 	return consumer.NewRegistry(
 		platformHandler,
 		userHandler,
@@ -210,6 +214,7 @@ func buildUnifiedRegistry(input unifiedRegistryInput) (*consumer.Registry, error
 		orderPaidHandler,
 		orderRefundedHandler,
 		orderCallbackHandler,
+		pointOpHandler,
 	)
 }
 
@@ -301,6 +306,38 @@ func buildHousekeepingScheduler(deps Deps, location *time.Location, logger *slog
 			hk.BatchSize,
 			logger,
 		))
+	}
+	if hk.Tasks.PointExpiration.IsEnabled() {
+		scheduler.AddTask(newPointExpirationPurgeTask(
+			deps.Products,
+			deps.ProductDBs,
+			deps.RedisCache,
+			hk.BatchSize,
+			logger,
+		))
+	}
+	if hk.Tasks.PointHistory.IsEnabled() {
+		scheduler.AddTask(newPointHistoryPurgeTask(pointHistoryPurgeInput{
+			Products:           deps.Products,
+			Manager:            deps.ProductDBs,
+			Cache:              deps.RedisCache,
+			Metrics:            deps.Metrics,
+			RetentionDays:      hk.Tasks.PointHistory.RetentionDays,
+			FreezeTimeoutHours: hk.Tasks.PointHistory.FreezeTimeoutHours,
+			BatchSize:          hk.BatchSize,
+			Logger:             logger,
+		}))
+	}
+	if hk.Tasks.ProcessedMessages.IsEnabled() {
+		scheduler.AddTask(newProcessedMessagesPurgeTask(processedMessagesPurgeInput{
+			MasterProcessed: deps.Processed,
+			Products:        deps.Products,
+			Manager:         deps.ProductDBs,
+			Location:        location,
+			RetentionDays:   hk.Tasks.ProcessedMessages.RetentionDays,
+			BatchSize:       hk.BatchSize,
+			Logger:          logger,
+		}))
 	}
 	return scheduler
 }

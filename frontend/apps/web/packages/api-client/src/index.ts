@@ -37,6 +37,7 @@ export type { EventModule } from './modules/event';
 export type { PlanModule } from './modules/plan';
 export type { CouponModule } from './modules/coupon';
 export type { MembershipModule } from './modules/membership';
+export type { PointModule } from './modules/point';
 export type { OrderModule } from './modules/order';
 export type { SystemModule } from './modules/system';
 export {
@@ -112,6 +113,10 @@ export type {
   ClientMembershipSummary,
   ClientMembershipGrant,
   ClientMembershipGrantPage,
+  ClientPointSummary,
+  ClientPointLogItem,
+  ClientPointLogPage,
+  ListMyPointLogsQuery,
   ClientOrderPreview,
   ClientOrderView,
   ClientOrderPage,

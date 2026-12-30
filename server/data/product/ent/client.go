@@ -33,6 +33,8 @@ import (
 	"project.com/data/product/ent/usermembership"
 	"project.com/data/product/ent/useroauthbinding"
 	"project.com/data/product/ent/useroperationlog"
+	"project.com/data/product/ent/userpoint"
+	"project.com/data/product/ent/userpointop"
 	"project.com/data/product/ent/usersession"
 
 	stdsql "database/sql"
@@ -81,6 +83,10 @@ type Client struct {
 	UserOAuthBinding *UserOAuthBindingClient
 	// UserOperationLog is the client for interacting with the UserOperationLog builders.
 	UserOperationLog *UserOperationLogClient
+	// UserPoint is the client for interacting with the UserPoint builders.
+	UserPoint *UserPointClient
+	// UserPointOp is the client for interacting with the UserPointOp builders.
+	UserPointOp *UserPointOpClient
 	// UserSession is the client for interacting with the UserSession builders.
 	UserSession *UserSessionClient
 }
@@ -113,6 +119,8 @@ func (c *Client) init() {
 	c.UserMembership = NewUserMembershipClient(c.config)
 	c.UserOAuthBinding = NewUserOAuthBindingClient(c.config)
 	c.UserOperationLog = NewUserOperationLogClient(c.config)
+	c.UserPoint = NewUserPointClient(c.config)
+	c.UserPointOp = NewUserPointOpClient(c.config)
 	c.UserSession = NewUserSessionClient(c.config)
 }
 
@@ -225,6 +233,8 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		UserMembership:   NewUserMembershipClient(cfg),
 		UserOAuthBinding: NewUserOAuthBindingClient(cfg),
 		UserOperationLog: NewUserOperationLogClient(cfg),
+		UserPoint:        NewUserPointClient(cfg),
+		UserPointOp:      NewUserPointOpClient(cfg),
 		UserSession:      NewUserSessionClient(cfg),
 	}, nil
 }
@@ -264,6 +274,8 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		UserMembership:   NewUserMembershipClient(cfg),
 		UserOAuthBinding: NewUserOAuthBindingClient(cfg),
 		UserOperationLog: NewUserOperationLogClient(cfg),
+		UserPoint:        NewUserPointClient(cfg),
+		UserPointOp:      NewUserPointOpClient(cfg),
 		UserSession:      NewUserSessionClient(cfg),
 	}, nil
 }
@@ -297,7 +309,8 @@ func (c *Client) Use(hooks ...Hook) {
 		c.Coupon, c.CouponUsage, c.MembershipGrant, c.Order, c.OrderCallback,
 		c.OrderExtra, c.OrderRefund, c.Plan, c.ProcessedMessage, c.Setting, c.Source,
 		c.SourceDailyStat, c.SourceEventLog, c.TempOrder, c.User, c.UserCoupon,
-		c.UserMembership, c.UserOAuthBinding, c.UserOperationLog, c.UserSession,
+		c.UserMembership, c.UserOAuthBinding, c.UserOperationLog, c.UserPoint,
+		c.UserPointOp, c.UserSession,
 	} {
 		n.Use(hooks...)
 	}
@@ -310,7 +323,8 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.Coupon, c.CouponUsage, c.MembershipGrant, c.Order, c.OrderCallback,
 		c.OrderExtra, c.OrderRefund, c.Plan, c.ProcessedMessage, c.Setting, c.Source,
 		c.SourceDailyStat, c.SourceEventLog, c.TempOrder, c.User, c.UserCoupon,
-		c.UserMembership, c.UserOAuthBinding, c.UserOperationLog, c.UserSession,
+		c.UserMembership, c.UserOAuthBinding, c.UserOperationLog, c.UserPoint,
+		c.UserPointOp, c.UserSession,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -357,6 +371,10 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.UserOAuthBinding.mutate(ctx, m)
 	case *UserOperationLogMutation:
 		return c.UserOperationLog.mutate(ctx, m)
+	case *UserPointMutation:
+		return c.UserPoint.mutate(ctx, m)
+	case *UserPointOpMutation:
+		return c.UserPointOp.mutate(ctx, m)
 	case *UserSessionMutation:
 		return c.UserSession.mutate(ctx, m)
 	default:
@@ -2891,6 +2909,272 @@ func (c *UserOperationLogClient) mutate(ctx context.Context, m *UserOperationLog
 	}
 }
 
+// UserPointClient is a client for the UserPoint schema.
+type UserPointClient struct {
+	config
+}
+
+// NewUserPointClient returns a client for the UserPoint from the given config.
+func NewUserPointClient(c config) *UserPointClient {
+	return &UserPointClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `userpoint.Hooks(f(g(h())))`.
+func (c *UserPointClient) Use(hooks ...Hook) {
+	c.hooks.UserPoint = append(c.hooks.UserPoint, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `userpoint.Intercept(f(g(h())))`.
+func (c *UserPointClient) Intercept(interceptors ...Interceptor) {
+	c.inters.UserPoint = append(c.inters.UserPoint, interceptors...)
+}
+
+// Create returns a builder for creating a UserPoint entity.
+func (c *UserPointClient) Create() *UserPointCreate {
+	mutation := newUserPointMutation(c.config, OpCreate)
+	return &UserPointCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of UserPoint entities.
+func (c *UserPointClient) CreateBulk(builders ...*UserPointCreate) *UserPointCreateBulk {
+	return &UserPointCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *UserPointClient) MapCreateBulk(slice any, setFunc func(*UserPointCreate, int)) *UserPointCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &UserPointCreateBulk{err: fmt.Errorf("calling to UserPointClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*UserPointCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &UserPointCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for UserPoint.
+func (c *UserPointClient) Update() *UserPointUpdate {
+	mutation := newUserPointMutation(c.config, OpUpdate)
+	return &UserPointUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *UserPointClient) UpdateOne(_m *UserPoint) *UserPointUpdateOne {
+	mutation := newUserPointMutation(c.config, OpUpdateOne, withUserPoint(_m))
+	return &UserPointUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *UserPointClient) UpdateOneID(id int) *UserPointUpdateOne {
+	mutation := newUserPointMutation(c.config, OpUpdateOne, withUserPointID(id))
+	return &UserPointUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for UserPoint.
+func (c *UserPointClient) Delete() *UserPointDelete {
+	mutation := newUserPointMutation(c.config, OpDelete)
+	return &UserPointDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *UserPointClient) DeleteOne(_m *UserPoint) *UserPointDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *UserPointClient) DeleteOneID(id int) *UserPointDeleteOne {
+	builder := c.Delete().Where(userpoint.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &UserPointDeleteOne{builder}
+}
+
+// Query returns a query builder for UserPoint.
+func (c *UserPointClient) Query() *UserPointQuery {
+	return &UserPointQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeUserPoint},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a UserPoint entity by its id.
+func (c *UserPointClient) Get(ctx context.Context, id int) (*UserPoint, error) {
+	return c.Query().Where(userpoint.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *UserPointClient) GetX(ctx context.Context, id int) *UserPoint {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *UserPointClient) Hooks() []Hook {
+	return c.hooks.UserPoint
+}
+
+// Interceptors returns the client interceptors.
+func (c *UserPointClient) Interceptors() []Interceptor {
+	return c.inters.UserPoint
+}
+
+func (c *UserPointClient) mutate(ctx context.Context, m *UserPointMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&UserPointCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&UserPointUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&UserPointUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&UserPointDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown UserPoint mutation op: %q", m.Op())
+	}
+}
+
+// UserPointOpClient is a client for the UserPointOp schema.
+type UserPointOpClient struct {
+	config
+}
+
+// NewUserPointOpClient returns a client for the UserPointOp from the given config.
+func NewUserPointOpClient(c config) *UserPointOpClient {
+	return &UserPointOpClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `userpointop.Hooks(f(g(h())))`.
+func (c *UserPointOpClient) Use(hooks ...Hook) {
+	c.hooks.UserPointOp = append(c.hooks.UserPointOp, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `userpointop.Intercept(f(g(h())))`.
+func (c *UserPointOpClient) Intercept(interceptors ...Interceptor) {
+	c.inters.UserPointOp = append(c.inters.UserPointOp, interceptors...)
+}
+
+// Create returns a builder for creating a UserPointOp entity.
+func (c *UserPointOpClient) Create() *UserPointOpCreate {
+	mutation := newUserPointOpMutation(c.config, OpCreate)
+	return &UserPointOpCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of UserPointOp entities.
+func (c *UserPointOpClient) CreateBulk(builders ...*UserPointOpCreate) *UserPointOpCreateBulk {
+	return &UserPointOpCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *UserPointOpClient) MapCreateBulk(slice any, setFunc func(*UserPointOpCreate, int)) *UserPointOpCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &UserPointOpCreateBulk{err: fmt.Errorf("calling to UserPointOpClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*UserPointOpCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &UserPointOpCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for UserPointOp.
+func (c *UserPointOpClient) Update() *UserPointOpUpdate {
+	mutation := newUserPointOpMutation(c.config, OpUpdate)
+	return &UserPointOpUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *UserPointOpClient) UpdateOne(_m *UserPointOp) *UserPointOpUpdateOne {
+	mutation := newUserPointOpMutation(c.config, OpUpdateOne, withUserPointOp(_m))
+	return &UserPointOpUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *UserPointOpClient) UpdateOneID(id int) *UserPointOpUpdateOne {
+	mutation := newUserPointOpMutation(c.config, OpUpdateOne, withUserPointOpID(id))
+	return &UserPointOpUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for UserPointOp.
+func (c *UserPointOpClient) Delete() *UserPointOpDelete {
+	mutation := newUserPointOpMutation(c.config, OpDelete)
+	return &UserPointOpDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *UserPointOpClient) DeleteOne(_m *UserPointOp) *UserPointOpDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *UserPointOpClient) DeleteOneID(id int) *UserPointOpDeleteOne {
+	builder := c.Delete().Where(userpointop.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &UserPointOpDeleteOne{builder}
+}
+
+// Query returns a query builder for UserPointOp.
+func (c *UserPointOpClient) Query() *UserPointOpQuery {
+	return &UserPointOpQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeUserPointOp},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a UserPointOp entity by its id.
+func (c *UserPointOpClient) Get(ctx context.Context, id int) (*UserPointOp, error) {
+	return c.Query().Where(userpointop.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *UserPointOpClient) GetX(ctx context.Context, id int) *UserPointOp {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *UserPointOpClient) Hooks() []Hook {
+	return c.hooks.UserPointOp
+}
+
+// Interceptors returns the client interceptors.
+func (c *UserPointOpClient) Interceptors() []Interceptor {
+	return c.inters.UserPointOp
+}
+
+func (c *UserPointOpClient) mutate(ctx context.Context, m *UserPointOpMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&UserPointOpCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&UserPointOpUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&UserPointOpUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&UserPointOpDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown UserPointOp mutation op: %q", m.Op())
+	}
+}
+
 // UserSessionClient is a client for the UserSession schema.
 type UserSessionClient struct {
 	config
@@ -3030,13 +3314,13 @@ type (
 		Coupon, CouponUsage, MembershipGrant, Order, OrderCallback, OrderExtra,
 		OrderRefund, Plan, ProcessedMessage, Setting, Source, SourceDailyStat,
 		SourceEventLog, TempOrder, User, UserCoupon, UserMembership, UserOAuthBinding,
-		UserOperationLog, UserSession []ent.Hook
+		UserOperationLog, UserPoint, UserPointOp, UserSession []ent.Hook
 	}
 	inters struct {
 		Coupon, CouponUsage, MembershipGrant, Order, OrderCallback, OrderExtra,
 		OrderRefund, Plan, ProcessedMessage, Setting, Source, SourceDailyStat,
 		SourceEventLog, TempOrder, User, UserCoupon, UserMembership, UserOAuthBinding,
-		UserOperationLog, UserSession []ent.Interceptor
+		UserOperationLog, UserPoint, UserPointOp, UserSession []ent.Interceptor
 	}
 )
 

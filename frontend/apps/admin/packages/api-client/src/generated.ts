@@ -2034,6 +2034,279 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/admin/v1/product-settings/points': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** 获取当前产品活动积分上限与有效天数设置 */
+    get: operations['getAdminPointsSetting'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** 更新当前产品活动积分上限（兼容 2 位小数）与有效天数设置 */
+    patch: operations['updateAdminPointsSetting'];
+    trace?: never;
+  };
+  '/admin/v1/product-users/{id}/points': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** 查询指定用户在当前产品下的实时积分汇总与分页批次记录 */
+    get: operations['getAdminUserPoints'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/v1/point-grants': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** 管理员手动向指定用户发放永久、临时或活动积分（支持 2 位小数） */
+    post: operations['grantAdminUserPoints'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/v1/point-deductions': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** 管理员手动核减或冲正指定用户积分（默认余额不足拦截，支持可选扣尽剩余可用积分） */
+    post: operations['deductAdminUserPoints'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/v1/point-ops': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** 管理端分页检索积分操作凭证（排查 Pending 滞留、Failed 失败原因与 Frozen 预冻结单） */
+    get: operations['listAdminPointOps'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/v1/point-ops/{id}/requeue': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** 管理端手动重推滞留处理中的异步积分操作单至队列 */
+    post: operations['requeueAdminPointOp'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/v1/point-logs': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** 管理端按年份分表检索当前产品积分变动记录 */
+    get: operations['listAdminPointLogs'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/users/me/points': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** 获取当前登录用户实时积分汇总（总可用、永久、临时、活动积分及最近即将到期） */
+    get: operations['getMyClientPoints'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/users/me/point-logs': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** 按年份分页查询当前登录用户的积分变动流水记录 */
+    get: operations['listMyClientPointLogs'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/points/deduct': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** 内部子系统幂等扣减积分（仅限 sysKey，优先扣临时积分按到期排序再扣永久积分，推独立队列处理） */
+    post: operations['deductClientPoints'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/points/refund': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** 内部子系统幂等原路回退积分（仅限 sysKey，按原扣费拆桶精准退回对应记录） */
+    post: operations['refundClientPoints'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/points/grant': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** 内部子系统幂等发放积分（仅限 sysKey，支持活动积分上限与续期、临时或永久积分） */
+    post: operations['grantClientPoints'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/points/freeze': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** 内部子系统两阶段桶级预冻结积分（仅限 sysKey，不写消费流水，支持全表唯一幂等） */
+    post: operations['freezeClientPoints'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/points/settle': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** 内部子系统按实消耗确认结算预冻结积分（仅限 sysKey，允许 0 消耗释放，未用差额自动解冻） */
+    post: operations['settleClientPointFreeze'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/points/unfreeze': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** 内部子系统全额取消解冻预冻结单（仅限 sysKey，零消费流水污染） */
+    post: operations['unfreezeClientPoints'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/points/ops': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** 内部子系统按全表唯一 idempotencyKey（及可选 opType）查询单笔积分操作最终状态（仅限 sysKey） */
+    get: operations['getClientPointOp'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3045,15 +3318,18 @@ export interface components {
       level: number;
       durationUnit: components['schemas']['PlanDurationUnit'];
       durationValue: number;
-      /** Format: int64 */
+      /** @description 赠送积分数（兼容最多 2 位小数） */
       bonusPoints: number;
     };
     PointsPlanInfo: {
-      /** Format: int64 */
+      /** @description 基础积分数（兼容最多 2 位小数） */
       points: number;
-      /** Format: int64 */
+      /** @description 额外赠送积分数（兼容最多 2 位小数） */
       bonusPoints: number;
+      /** @description 基础积分有效天数（0 表示永久有效） */
       expireDays: number;
+      /** @description 赠送积分独立有效天数（未传或 null 时跟随 expireDays；0 表示永久有效，>0 表示独立临时批次） */
+      bonusExpireDays?: number | null;
     };
     AdminMembershipPlan: {
       id: number;
@@ -3924,6 +4200,265 @@ export interface components {
     OrderPaySyncRequest: {
       orderNo: string;
       payToken?: string;
+    };
+    AdminPointSetting: {
+      /** @description 活动积分持有上限（支持最多 2 位小数） */
+      activityMaxPoints: number;
+      /** @description 每次活动积分增加后刷新的有效天数 */
+      activityExpireDays: number;
+    };
+    AdminPointSettingEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['AdminPointSetting'];
+    };
+    AdminUserPointBucket: {
+      id: number;
+      userId: number;
+      /** @enum {integer} */
+      pointType: 1 | 2;
+      pointTypeLabel: string;
+      bizType: number;
+      bizTypeLabel: string;
+      totalPoints: number;
+      balance: number;
+      frozen: number;
+      /** Format: date-time */
+      expireAt?: string;
+      status: number;
+      sourceRef?: string;
+      remark?: string;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      updatedAt: string;
+    };
+    AdminUserPointsDetail: {
+      userId: number;
+      availableBalance: number;
+      permanentBalance: number;
+      temporaryBalance: number;
+      activityBalance: number;
+      frozenBalance: number;
+      pendingDeduct: number;
+      /** Format: date-time */
+      nearestExpireAt?: string;
+      nearestExpirePoints: number;
+      bucketTotal: number;
+      bucketPage: number;
+      bucketPageSize: number;
+      buckets: components['schemas']['AdminUserPointBucket'][];
+    };
+    AdminUserPointsDetailEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['AdminUserPointsDetail'];
+    };
+    AdminPointGrantRequest: {
+      userId: number;
+      /** @enum {integer} */
+      pointType: 1 | 2;
+      /**
+       * @default 3
+       * @enum {integer}
+       */
+      bizType: 1 | 2 | 3 | 4;
+      points: number;
+      expireDays?: number;
+      remark?: string;
+    };
+    AdminPointGrantResultEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: {
+        actualPoints: number;
+        userPoints: components['schemas']['AdminUserPointsDetail'];
+      };
+    };
+    AdminPointDeductRequest: {
+      userId: number;
+      points: number;
+      /**
+       * @description 为 true 时若余额不足则扣尽当前净可用积分至 0；默认 false 严格拦截
+       * @default false
+       */
+      allowPartial: boolean;
+      remark: string;
+    };
+    AdminPointDeductResultEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: {
+        opNo: string;
+        requestedPoints: number;
+        actualPoints: number;
+        userPoints: components['schemas']['AdminUserPointsDetail'];
+      };
+    };
+    AdminPointOpAllocation: {
+      bucketId: number;
+      pointType: number;
+      pointTypeLabel: string;
+      bizType: number;
+      bizTypeLabel: string;
+      points: number;
+    };
+    AdminPointOpItem: {
+      id: number;
+      opNo: string;
+      userId: number;
+      /** @enum {integer} */
+      opType: 1 | 2 | 3 | 4 | 5 | 6;
+      opTypeName: string;
+      bizType: number;
+      bizTypeLabel: string;
+      idempotencyKey: string;
+      refIdempotencyKey?: string;
+      points: number;
+      actualPoints: number;
+      refundedPoints: number;
+      /** @enum {integer} */
+      status: 1 | 2 | 3 | 4 | 5;
+      statusLabel: string;
+      allocations: components['schemas']['AdminPointOpAllocation'][];
+      scene?: string;
+      remark?: string;
+      operatorType: number;
+      operatorId: number;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      completedAt?: string;
+    };
+    AdminPointOpEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['AdminPointOpItem'];
+    };
+    AdminPointOpListEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: {
+        items: components['schemas']['AdminPointOpItem'][];
+        total: number;
+        page: number;
+        pageSize: number;
+      };
+    };
+    AdminPointLogItem: {
+      year: number;
+      id: number;
+      userId: number;
+      opId: number;
+      bucketId: number;
+      pointType: number;
+      pointTypeLabel: string;
+      bizType: number;
+      bizTypeLabel: string;
+      /** @enum {integer} */
+      direction: 1 | 2;
+      points: number;
+      bucketBalanceAfter: number;
+      idempotencyKey?: string;
+      scene?: string;
+      remark?: string;
+      operatorType: number;
+      operatorId: number;
+      /** Format: date-time */
+      createdAt: string;
+    };
+    AdminPointLogListEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: {
+        items: components['schemas']['AdminPointLogItem'][];
+        total: number;
+        page: number;
+        pageSize: number;
+      };
+    };
+    ClientPointSummary: {
+      availableBalance: number;
+      permanentBalance: number;
+      temporaryBalance: number;
+      activityBalance: number;
+      frozenBalance: number;
+      pendingDeduct: number;
+      /** Format: date-time */
+      nearestExpireAt?: string;
+      nearestExpirePoints: number;
+    };
+    ClientPointSummaryEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['ClientPointSummary'];
+    };
+    ClientPointLogItem: {
+      year: number;
+      id: number;
+      bucketId: number;
+      pointType: number;
+      pointTypeLabel: string;
+      bizType: number;
+      bizTypeLabel: string;
+      /** @enum {integer} */
+      direction: 1 | 2;
+      points: number;
+      bucketBalanceAfter: number;
+      idempotencyKey?: string;
+      scene?: string;
+      remark?: string;
+      /** Format: date-time */
+      createdAt: string;
+    };
+    ClientPointLogListEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: {
+        items: components['schemas']['ClientPointLogItem'][];
+        total: number;
+        page: number;
+        pageSize: number;
+        resolvedYear: number;
+        prevYearAvailable: boolean;
+      };
+    };
+    PointDeductRequest: {
+      idempotencyKey: string;
+      points: number;
+      scene?: string;
+      remark?: string;
+    };
+    PointRefundRequest: {
+      idempotencyKey: string;
+      deductIdempotencyKey: string;
+      points?: number;
+      remark?: string;
+    };
+    PointGrantRequest: {
+      idempotencyKey: string;
+      /** @enum {integer} */
+      pointType: 1 | 2;
+      /** @enum {integer} */
+      bizType: 1 | 2 | 3 | 4;
+      points: number;
+      expireDays?: number;
+      scene?: string;
+      remark?: string;
+    };
+    PointFreezeRequest: {
+      idempotencyKey: string;
+      points: number;
+      scene?: string;
+      remark?: string;
+    };
+    PointSettleRequest: {
+      idempotencyKey: string;
+      freezeIdempotencyKey: string;
+      points: number;
+      scene?: string;
+      remark?: string;
+    };
+    PointUnfreezeRequest: {
+      idempotencyKey: string;
+      freezeIdempotencyKey: string;
+      remark?: string;
+    };
+    PointOpBrief: {
+      opNo: string;
+      idempotencyKey: string;
+      opType: string;
+      points: number;
+      actualPoints: number;
+      availableBalance: number;
+      frozenBalance: number;
+      /** @enum {integer} */
+      status: 1 | 2 | 3 | 4 | 5;
+    };
+    PointOpBriefEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['PointOpBrief'];
     };
   };
   responses: {
@@ -8177,6 +8712,549 @@ export interface operations {
         };
       };
       401: components['responses']['Unauthorized'];
+      404: components['responses']['NotFound'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  getAdminPointsSetting: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description ok */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AdminPointSettingEnvelope'];
+        };
+      };
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  updateAdminPointsSetting: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AdminPointSetting'];
+      };
+    };
+    responses: {
+      /** @description ok */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AdminPointSettingEnvelope'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  getAdminUserPoints: {
+    parameters: {
+      query?: {
+        includeInactive?: boolean;
+        page?: components['parameters']['Page'];
+        pageSize?: components['parameters']['PageSize'];
+      };
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path: {
+        id: components['parameters']['ResourceID'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description ok */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AdminUserPointsDetailEnvelope'];
+        };
+      };
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  grantAdminUserPoints: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AdminPointGrantRequest'];
+      };
+    };
+    responses: {
+      /** @description created */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AdminPointGrantResultEnvelope'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  deductAdminUserPoints: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AdminPointDeductRequest'];
+      };
+    };
+    responses: {
+      /** @description created */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AdminPointDeductResultEnvelope'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  listAdminPointOps: {
+    parameters: {
+      query?: {
+        page?: components['parameters']['Page'];
+        pageSize?: components['parameters']['PageSize'];
+        userId?: number;
+        opType?: 1 | 2 | 3 | 4 | 5 | 6;
+        bizType?: number;
+        status?: 1 | 2 | 3 | 4 | 5;
+        idempotencyKey?: string;
+        refIdempotencyKey?: string;
+      };
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description ok */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AdminPointOpListEnvelope'];
+        };
+      };
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  requeueAdminPointOp: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path: {
+        id: components['parameters']['ResourceID'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description ok */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AdminPointOpEnvelope'];
+        };
+      };
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  listAdminPointLogs: {
+    parameters: {
+      query?: {
+        page?: components['parameters']['Page'];
+        pageSize?: components['parameters']['PageSize'];
+        userId?: number;
+        year?: number;
+        bizType?: number;
+        direction?: 1 | 2;
+        idempotencyKey?: string;
+      };
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description ok */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AdminPointLogListEnvelope'];
+        };
+      };
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  getMyClientPoints: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description ok */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ClientPointSummaryEnvelope'];
+        };
+      };
+      401: components['responses']['Unauthorized'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  listMyClientPointLogs: {
+    parameters: {
+      query?: {
+        page?: components['parameters']['Page'];
+        pageSize?: components['parameters']['PageSize'];
+        year?: number;
+        bizType?: number;
+        direction?: 1 | 2;
+      };
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description ok */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ClientPointLogListEnvelope'];
+        };
+      };
+      401: components['responses']['Unauthorized'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  deductClientPoints: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PointDeductRequest'];
+      };
+    };
+    responses: {
+      /** @description ok */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PointOpBriefEnvelope'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      409: components['responses']['Conflict'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  refundClientPoints: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PointRefundRequest'];
+      };
+    };
+    responses: {
+      /** @description ok */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PointOpBriefEnvelope'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  grantClientPoints: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PointGrantRequest'];
+      };
+    };
+    responses: {
+      /** @description ok */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PointOpBriefEnvelope'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  freezeClientPoints: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PointFreezeRequest'];
+      };
+    };
+    responses: {
+      /** @description ok */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PointOpBriefEnvelope'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      409: components['responses']['Conflict'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  settleClientPointFreeze: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PointSettleRequest'];
+      };
+    };
+    responses: {
+      /** @description ok */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PointOpBriefEnvelope'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  unfreezeClientPoints: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PointUnfreezeRequest'];
+      };
+    };
+    responses: {
+      /** @description ok */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PointOpBriefEnvelope'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  getClientPointOp: {
+    parameters: {
+      query: {
+        opType?: 1 | 2 | 3 | 4 | 5 | 6;
+        idempotencyKey: string;
+      };
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description ok */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PointOpBriefEnvelope'];
+        };
+      };
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
       404: components['responses']['NotFound'];
       500: components['responses']['InternalError'];
       503: components['responses']['ServiceUnavailable'];

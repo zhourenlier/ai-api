@@ -396,8 +396,8 @@ func TestSourceEventRulesHandlerAndDeviceOsParsing(t *testing.T) {
 
 	// 5. 拓扑按领域别名与完整工作队列名解析
 	topo := messaging.BuildTopology(conf.RabbitMQ{Prefix: "project"})
-	if len(topo.AllQueues()) != 4 {
-		t.Fatalf("expected 4 registered queues, got %d", len(topo.AllQueues()))
+	if len(topo.AllQueues()) != 5 {
+		t.Fatalf("expected 5 registered queues, got %d", len(topo.AllQueues()))
 	}
 	if spec, ok := topo.QueueByName("sms"); !ok || spec.WorkQueue != "project.sms.worker" {
 		t.Fatalf("expected sms queue lookup, got %+v ok=%v", spec, ok)

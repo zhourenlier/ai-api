@@ -1,24 +1,9 @@
-// Command server 提供管理端 HTTP 服务的启动与优雅停机入口。
+// Package main 启动管理端 HTTP 服务进程。
 package main
 
-import (
-	"context"
-	"log"
-	"os"
-	"os/signal"
-	"syscall"
-)
+import "project.com/pkg/app"
 
-// main 装配管理端 HTTP 应用并监听系统信号实现优雅退出。
+// main 装配并启动管理端 HTTP 服务，收到终止信号后优雅退出。
 func main() {
-	application, cleanup, err := wireApp()
-	if err != nil {
-		log.Fatalf("build admin application: %v", err)
-	}
-	defer cleanup()
-	context, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
-	if err := application.Run(context); err != nil {
-		log.Printf("admin server stopped: %v", err)
-	}
+	app.RunWithSignal("admin", wireApp)
 }

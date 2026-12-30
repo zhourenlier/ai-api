@@ -70,6 +70,11 @@ rabbitmq:
       consumers: 2
       retry_ttl: 15s
       max_attempts: 3
+    points:
+      qos: 20
+      consumers: 4
+      retry_ttl: 10s
+      max_attempts: 5
 outbox:
   relay_enabled: true
   poll_interval: 2s
@@ -117,6 +122,15 @@ worker:
         retention_days: 180
       temp_orders:
         enabled: true
+      point_expiration:
+        enabled: true
+      point_history:
+        enabled: true
+        retention_days: 180
+        freeze_timeout_hours: 24
+      processed_messages:
+        enabled: true
+        retention_days: 30
 analytics:
   timezone: Asia/Shanghai
   event_delays:

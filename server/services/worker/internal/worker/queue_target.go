@@ -33,7 +33,7 @@ func ResolveTargetQueues(topology messaging.TopologyConfig, target string) ([]me
 		}
 		spec, ok := topology.QueueByName(item)
 		if !ok {
-			return nil, fmt.Errorf("unknown worker queue %q (supported: all, platform, product, sms, email, comma-separated list, or full work queue name)", target)
+			return nil, fmt.Errorf("unknown worker queue %q (supported: all, platform, product, sms, email, points, comma-separated list, or full work queue name)", target)
 		}
 		if !seen[spec.WorkQueue] {
 			seen[spec.WorkQueue] = true
@@ -41,7 +41,7 @@ func ResolveTargetQueues(topology messaging.TopologyConfig, target string) ([]me
 		}
 	}
 	if len(specs) == 0 {
-		return nil, fmt.Errorf("unknown worker queue %q (supported: all, platform, product, sms, email, comma-separated list, or full work queue name)", target)
+		return nil, fmt.Errorf("unknown worker queue %q (supported: all, platform, product, sms, email, points, comma-separated list, or full work queue name)", target)
 	}
 	return specs, nil
 }

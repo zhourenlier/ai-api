@@ -2,7 +2,6 @@ package v1
 
 import (
 	"context"
-	"strconv"
 
 	"github.com/gin-gonic/gin"
 	"project.com/pkg/httpx"
@@ -45,23 +44,13 @@ func (s *MembershipServer) ListMyGrants(ctx *gin.Context) {
 	if !ok {
 		return
 	}
-	page, _ := strconv.Atoi(ctx.Query("page"))
-	pageSize, _ := strconv.Atoi(ctx.Query("pageSize"))
-	if page <= 0 {
-		page = 1
-	}
-	if pageSize <= 0 || pageSize > 100 {
-		pageSize = 20
-	}
+	page, pageSize := httpx.ParsePage(ctx)
 	items, total, err := s.memberships.ListMyGrants(ctx.Request.Context(), prod, principal.UserID, page, pageSize)
 	if err != nil {
 		writeError(ctx, err)
 		return
 	}
-	httpx.Success(ctx, struct {
-		Items    []model.ClientMembershipGrant `json:"items"`
-		Total    int                           `json:"total"`
-		Page     int                           `json:"page"`
-		PageSize int                           `json:"pageSize"`
-	}{Items: items, Total: total, Page: page, PageSize: pageSize}, "membership grants loaded")
+	httpx.Success(ctx, httpx.PageResponse[model.ClientMembershipGrant]{
+		Items: items, Total: total, Page: page, PageSize: pageSize,
+	}, "membership grants loaded")
 }

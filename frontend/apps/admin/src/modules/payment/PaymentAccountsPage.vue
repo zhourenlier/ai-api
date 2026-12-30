@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { onMounted, watch } from 'vue';
+import { useAdminProductStore } from '../product/product-store';
 import { usePaymentAccountsPage } from './usePaymentAccountsPage';
+
+const productStore = useAdminProductStore();
 
 const {
   activeTab,
@@ -30,13 +33,20 @@ const {
   saveProductChannels,
 } = usePaymentAccountsPage();
 
-watch(activeTab, (tab) => {
-  if (tab === 'channels') {
-    void loadProductChannels();
-  } else {
-    void loadAccounts();
-  }
-});
+watch(
+  () => [activeTab.value, productStore.currentProductKey] as const,
+  ([tab, productKey]) => {
+    if (tab === 'channels') {
+      if (productKey) {
+        void loadProductChannels();
+      } else {
+        channelView.value = null;
+      }
+    } else {
+      void loadAccounts();
+    }
+  },
+);
 
 onMounted(() => {
   void loadAccounts();

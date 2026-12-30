@@ -12,6 +12,7 @@
 - `maintenance.go`：`CheckProductMaintenance` 独立中间件（按整数 `productId` 走 Redis 30s 共享缓存 + 写后即时失效，开启维护时返回 `503 SERVICE_MAINTENANCE`）。
 - `user_auth.go` & `internal_auth.go`：`OptionalUserAuth`（含面向公开路由的零 IO `InternalOnlyHandler`）、`RequireUserAuth` 及内部子系统 `sysKey` 鉴权中间件。
 - `device_context.go` & `crypto_middleware.go`：设备上下文解析与传输层混合加解密中间件。
+- `context_require.go`：`RequireProductContext` 与 `RequireUserPrincipal` 必选上下文读取与统一 400/401 响应辅助。
 - `provider.go`：Wire `ProviderSet` 聚合。
 - `batch/`：进程内只读聚合查询（Batch Query）执行引擎子包。
 

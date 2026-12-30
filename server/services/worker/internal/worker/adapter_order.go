@@ -11,6 +11,7 @@ import (
 	productdata "project.com/data/product"
 	membershipdata "project.com/data/product/membership"
 	orderdata "project.com/data/product/order"
+	pointdata "project.com/data/product/point"
 	sharedmodel "project.com/model"
 	"project.com/pkg/messaging"
 	"project.com/pkg/redisx"
@@ -36,18 +37,15 @@ func (a *productOrderEventStoreAdapter) FulfillPaidOrderIdempotent(
 	consumerName, messageID string,
 	payload messaging.ProductOrderPaidPayload,
 ) (handlers.OrderPaidFulfillResult, error) {
-	prod, err := a.products.GetByID(ctx, productID)
-	if err != nil {
-		return handlers.OrderPaidFulfillResult{}, fmt.Errorf("load product %d: %w", productID, err)
-	}
-	db, err := a.manager.Get(ctx, productID)
+	target, err := resolveReadyProductTarget(ctx, a.products, a.manager, productID)
 	if err != nil {
 		return handlers.OrderPaidFulfillResult{}, err
 	}
+	db := target.DB
 	now := time.Now().UTC()
 	var result handlers.OrderPaidFulfillResult
-	result.ProductKey = prod.ProductKey
-	result.QueueMode = prod.QueueMode
+	result.ProductKey = target.ProductKey
+	result.QueueMode = target.QueueMode
 
 	err = db.WithTx(ctx, func(tx *productdata.ProductData) error {
 		inserted, procErr := tx.ProcessedMessages().MarkProcessed(ctx, consumerName, messageID)
@@ -67,6 +65,17 @@ func (a *productOrderEventStoreAdapter) FulfillPaidOrderIdempotent(
 				UserID:   ord.UserID,
 				OrderNo:  ord.OrderNo,
 				PlanID:   ord.PlanID,
+				PlanInfo: ord.PlanSnapshot.PlanInfo,
+				Now:      now,
+			}); err != nil {
+				return err
+			}
+		}
+		if ord.PayStatus != sharedmodel.OrderPayStatusRefunded {
+			if err := grantPointsFromOrderTx(ctx, tx, orderPointsInput{
+				UserID:   ord.UserID,
+				OrderNo:  ord.OrderNo,
+				PlanType: ord.PlanType,
 				PlanInfo: ord.PlanSnapshot.PlanInfo,
 				Now:      now,
 			}); err != nil {
@@ -124,6 +133,7 @@ func (a *productOrderEventStoreAdapter) FulfillPaidOrderIdempotent(
 	}
 	if !result.Duplicate {
 		a.invalidateUserMembershipCache(ctx, productID, payload.UserID)
+		a.invalidateUserPointsCache(ctx, productID, payload.UserID)
 	}
 	return result, nil
 }
@@ -135,18 +145,15 @@ func (a *productOrderEventStoreAdapter) RevokeRefundedOrderIdempotent(
 	consumerName, messageID string,
 	payload messaging.ProductOrderRefundedPayload,
 ) (handlers.OrderRefundedRevokeResult, error) {
-	prod, err := a.products.GetByID(ctx, productID)
-	if err != nil {
-		return handlers.OrderRefundedRevokeResult{}, fmt.Errorf("load product %d: %w", productID, err)
-	}
-	db, err := a.manager.Get(ctx, productID)
+	target, err := resolveReadyProductTarget(ctx, a.products, a.manager, productID)
 	if err != nil {
 		return handlers.OrderRefundedRevokeResult{}, err
 	}
+	db := target.DB
 	now := time.Now().UTC()
 	var result handlers.OrderRefundedRevokeResult
-	result.ProductKey = prod.ProductKey
-	result.QueueMode = prod.QueueMode
+	result.ProductKey = target.ProductKey
+	result.QueueMode = target.QueueMode
 
 	err = db.WithTx(ctx, func(tx *productdata.ProductData) error {
 		inserted, procErr := tx.ProcessedMessages().MarkProcessed(ctx, consumerName, messageID)
@@ -168,8 +175,18 @@ func (a *productOrderEventStoreAdapter) RevokeRefundedOrderIdempotent(
 				return err
 			}
 		}
+		if err := revokePointsFromOrderTx(ctx, tx, orderPointsInput{
+			UserID:          ord.UserID,
+			OrderNo:         ord.OrderNo,
+			PlanType:        ord.PlanType,
+			PlanInfo:        ord.PlanSnapshot.PlanInfo,
+			OperatorAdminID: payload.OperatorAdminID,
+			Now:             now,
+		}); err != nil {
+			return err
+		}
 		if ord.UserCouponID > 0 {
-			returned, retErr := tx.UserCoupons().ReturnFromRefund(ctx, ord.UserCouponID, ord.OrderNo, now)
+			returned, retErr := tx.UserCoupons().ReturnFromRefund(ctx, ord.UserID, ord.UserCouponID, ord.OrderNo, now)
 			if retErr != nil {
 				return retErr
 			}
@@ -229,26 +246,203 @@ func (a *productOrderEventStoreAdapter) RevokeRefundedOrderIdempotent(
 	}
 	if !result.Duplicate {
 		a.invalidateUserMembershipCache(ctx, productID, payload.UserID)
+		a.invalidateUserPointsCache(ctx, productID, payload.UserID)
 	}
 	return result, nil
 }
 
+// orderPointsInput 封装订单支付发放或退款回收积分所需的上下文参数。
+type orderPointsInput struct {
+	UserID          int
+	OrderNo         string
+	PlanType        int
+	PlanInfo        map[string]any
+	OperatorAdminID int
+	Now             time.Time
+}
+
+// grantPointsFromOrderTx 在订单支付履约事务内按套餐快照发放积分套餐基础/独立有效期赠分或会员套餐赠分。
+func grantPointsFromOrderTx(ctx context.Context, tx *productdata.ProductData, input orderPointsInput) error {
+	if input.PlanType == sharedmodel.PlanTypePoints {
+		info, err := sharedmodel.DecodePointsPlanInfo(input.PlanInfo)
+		if err != nil {
+			return nil
+		}
+		baseCenti := info.Points.Centi()
+		bonusCenti := info.BonusPoints.Centi()
+		bonusExpireDays := info.EffectiveBonusExpireDays()
+		// 若赠送积分存在且拥有独立有效期（如买永久分送 7 天临时分），拆分为基础与赠送双笔幂等入账；否则合并为单笔防碎片化。
+		if bonusCenti > 0 && bonusExpireDays != info.ExpireDays {
+			if err := grantSingleOrderPointsTx(ctx, tx, singleOrderPointsInput{
+				Base:           input,
+				PointsCenti:    baseCenti,
+				ExpireDays:     info.ExpireDays,
+				BizType:        sharedmodel.PointBizPlanPurchase,
+				IdempotencyKey: "order_paid:" + input.OrderNo,
+				Scene:          "plan_purchase",
+				Remark:         "购买积分套餐入账: " + input.OrderNo,
+			}); err != nil {
+				return err
+			}
+			return grantSingleOrderPointsTx(ctx, tx, singleOrderPointsInput{
+				Base:           input,
+				PointsCenti:    bonusCenti,
+				ExpireDays:     bonusExpireDays,
+				BizType:        sharedmodel.PointBizPlanBonus,
+				IdempotencyKey: "order_bonus:" + input.OrderNo,
+				Scene:          "plan_bonus",
+				Remark:         "购买积分套餐赠送积分: " + input.OrderNo,
+			})
+		}
+		return grantSingleOrderPointsTx(ctx, tx, singleOrderPointsInput{
+			Base:           input,
+			PointsCenti:    baseCenti + bonusCenti,
+			ExpireDays:     info.ExpireDays,
+			BizType:        sharedmodel.PointBizPlanPurchase,
+			IdempotencyKey: "order_paid:" + input.OrderNo,
+			Scene:          "plan_purchase",
+			Remark:         "购买积分套餐入账: " + input.OrderNo,
+		})
+	}
+	if input.PlanType == sharedmodel.PlanTypeMembership {
+		info, err := sharedmodel.DecodeMembershipPlanInfo(input.PlanInfo)
+		if err != nil || info.BonusPoints.Centi() <= 0 {
+			return nil
+		}
+		pointType := sharedmodel.PointTypePermanent
+		var expireAt *time.Time
+		if info.DurationUnit != sharedmodel.PlanDurationUnitLifetime {
+			pointType = sharedmodel.PointTypeTemporary
+			t := computeMembershipBonusExpireAt(input.Now, info.DurationUnit, info.DurationValue)
+			expireAt = &t
+		}
+		_, _, err = tx.GrantPointDirectTx(ctx, pointdata.DirectGrantInput{
+			UserID:               input.UserID,
+			PointType:            pointType,
+			BizType:              sharedmodel.PointBizPlanBonus,
+			PointsCenti:          info.BonusPoints.Centi(),
+			ExpireAt:             expireAt,
+			SourceRef:            input.OrderNo,
+			IdempotencyKey:       "order_bonus:" + input.OrderNo,
+			EnforceOpIdempotency: true,
+			Scene:                "membership_bonus",
+			Remark:               "购买会员套餐赠送积分: " + input.OrderNo,
+			OperatorType:         sharedmodel.PointOperatorSystem,
+			Now:                  input.Now,
+		})
+		return err
+	}
+	return nil
+}
+
+// singleOrderPointsInput 封装单笔订单积分幂等入账所需的来源与有效期参数。
+type singleOrderPointsInput struct {
+	Base           orderPointsInput
+	PointsCenti    int64
+	ExpireDays     int
+	BizType        int
+	IdempotencyKey string
+	Scene          string
+	Remark         string
+}
+
+// grantSingleOrderPointsTx 按有效天数（0=永久，>0=临时）向订单对应用户执行单笔幂等积分入账。
+func grantSingleOrderPointsTx(ctx context.Context, tx *productdata.ProductData, in singleOrderPointsInput) error {
+	if in.PointsCenti <= 0 {
+		return nil
+	}
+	pointType := sharedmodel.PointTypePermanent
+	var expireAt *time.Time
+	if in.ExpireDays > 0 {
+		pointType = sharedmodel.PointTypeTemporary
+		t := in.Base.Now.AddDate(0, 0, in.ExpireDays)
+		expireAt = &t
+	}
+	_, _, err := tx.GrantPointDirectTx(ctx, pointdata.DirectGrantInput{
+		UserID:               in.Base.UserID,
+		PointType:            pointType,
+		BizType:              in.BizType,
+		PointsCenti:          in.PointsCenti,
+		ExpireAt:             expireAt,
+		SourceRef:            in.Base.OrderNo,
+		IdempotencyKey:       in.IdempotencyKey,
+		EnforceOpIdempotency: true,
+		Scene:                in.Scene,
+		Remark:               in.Remark,
+		OperatorType:         sharedmodel.PointOperatorSystem,
+		Now:                  in.Base.Now,
+	})
+	return err
+}
+
+// revokePointsFromOrderTx 在订单退款事务内计算原订单发放积分数与性质并优先从原对应桶回收（最多扣至 0 不出负分）。
+func revokePointsFromOrderTx(ctx context.Context, tx *productdata.ProductData, input orderPointsInput) error {
+	var targetCenti int64
+	originPointType := sharedmodel.PointTypeTemporary
+	if input.PlanType == sharedmodel.PlanTypePoints {
+		if info, err := sharedmodel.DecodePointsPlanInfo(input.PlanInfo); err == nil {
+			targetCenti = info.Points.Centi() + info.BonusPoints.Centi()
+			if info.ExpireDays <= 0 {
+				originPointType = sharedmodel.PointTypePermanent
+			}
+		}
+	} else if input.PlanType == sharedmodel.PlanTypeMembership {
+		if info, err := sharedmodel.DecodeMembershipPlanInfo(input.PlanInfo); err == nil {
+			targetCenti = info.BonusPoints.Centi()
+			if info.DurationUnit == sharedmodel.PlanDurationUnitLifetime {
+				originPointType = sharedmodel.PointTypePermanent
+			}
+		}
+	}
+	if targetCenti <= 0 {
+		return nil
+	}
+	_, err := tx.RevokePointByOrderRefundTx(ctx, pointdata.OrderRefundRevokeInput{
+		UserID:          input.UserID,
+		OrderNo:         input.OrderNo,
+		OriginPointType: originPointType,
+		TargetCenti:     targetCenti,
+		OperatorAdminID: input.OperatorAdminID,
+		Now:             input.Now,
+	})
+	return err
+}
+
+// computeMembershipBonusExpireAt 按会员套餐时长单位与数值计算附赠临时积分的到期时间。
+func computeMembershipBonusExpireAt(now time.Time, unit string, value int) time.Time {
+	switch unit {
+	case sharedmodel.PlanDurationUnitDay:
+		return now.AddDate(0, 0, value)
+	case sharedmodel.PlanDurationUnitYear:
+		return now.AddDate(value, 0, 0)
+	default:
+		return now.AddDate(0, value, 0)
+	}
+}
+
+// invalidateUserPointsCache 在订单支付发放或退款回收积分后主动失效用户积分汇总缓存。
+func (a *productOrderEventStoreAdapter) invalidateUserPointsCache(ctx context.Context, productID, userID int) {
+	if a.cache == nil || userID <= 0 {
+		return
+	}
+	if err := a.cache.DeleteDetached(ctx, 2*time.Second, rediskeys.UserPointsSummary(productID, userID)); err != nil && a.logger != nil {
+		a.logger.Warn("invalidate user points summary cache failed", "product_id", productID, "user_id", userID, "error", err)
+	}
+}
+
 // ExecuteCallback 读取外部回调任务并执行 5 秒超时带签名 HTTP POST；成功时合并回传数据集入 orders.params，失败时记录重试计划。
 func (a *productOrderEventStoreAdapter) ExecuteCallback(ctx context.Context, productID, callbackID int) (handlers.OrderCallbackExecResult, error) {
-	prod, err := a.products.GetByID(ctx, productID)
-	if err != nil {
-		return handlers.OrderCallbackExecResult{}, fmt.Errorf("load product %d: %w", productID, err)
-	}
-	db, err := a.manager.Get(ctx, productID)
+	target, err := resolveReadyProductTarget(ctx, a.products, a.manager, productID)
 	if err != nil {
 		return handlers.OrderCallbackExecResult{}, err
 	}
+	db := target.DB
 	cb, err := db.OrderCallbacks().GetByID(ctx, callbackID)
 	if err != nil {
 		return handlers.OrderCallbackExecResult{}, err
 	}
 	if cb.Status == sharedmodel.OrderCallbackStatusSucceeded {
-		return handlers.OrderCallbackExecResult{Succeeded: true, ProductKey: prod.ProductKey, QueueMode: prod.QueueMode}, nil
+		return handlers.OrderCallbackExecResult{Succeeded: true, ProductKey: target.ProductKey, QueueMode: target.QueueMode}, nil
 	}
 	setting, _ := db.Settings().GetPaymentCallback(ctx)
 	res := webhook.Deliver(ctx, webhook.DeliverRequest{
@@ -273,7 +467,7 @@ func (a *productOrderEventStoreAdapter) ExecuteCallback(ctx context.Context, pro
 			}
 		}
 		return handlers.OrderCallbackExecResult{
-			Succeeded: true, HTTPCode: res.HTTPCode, ProductKey: prod.ProductKey, QueueMode: prod.QueueMode,
+			Succeeded: true, HTTPCode: res.HTTPCode, ProductKey: target.ProductKey, QueueMode: target.QueueMode,
 		}, nil
 	}
 	nextFailCount := cb.FailCount + 1
@@ -285,8 +479,8 @@ func (a *productOrderEventStoreAdapter) ExecuteCallback(ctx context.Context, pro
 		Succeeded:   false,
 		ShouldRetry: nextStatus == sharedmodel.OrderCallbackStatusRetrying,
 		RetryDelay:  sharedmodel.OrderCallbackRetryDelay(nextFailCount),
-		ProductKey:  prod.ProductKey,
-		QueueMode:   prod.QueueMode,
+		ProductKey:  target.ProductKey,
+		QueueMode:   target.QueueMode,
 		HTTPCode:    res.HTTPCode,
 		FailCount:   nextFailCount,
 	}, nil

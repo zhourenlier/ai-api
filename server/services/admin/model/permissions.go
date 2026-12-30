@@ -62,4 +62,7 @@ var PermissionCatalog = []PermissionInput{
 	{Code: "product.order.read", Name: "查看订单与退款记录", Module: "订单管理"},
 	{Code: "product.order.refund", Name: "发起订单退款与原路退券", Module: "订单管理"},
 	{Code: "product.order.callback", Name: "管理订单回调设置与重推", Module: "订单管理"},
+	{Code: "product.points.read", Name: "查看用户积分与年度流水", Module: "积分管理"},
+	{Code: "product.points.grant", Name: "管理员手动发放用户积分", Module: "积分管理"},
+	{Code: "product.points.deduct", Name: "管理员手动核减用户积分", Module: "积分管理"},
 }

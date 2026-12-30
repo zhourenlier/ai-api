@@ -8,6 +8,7 @@ import type {
   OAuthSubject,
   ProductOAuthSetting,
 } from '../types';
+import { appendQuery } from './query';
 import type { AdminRequestFn } from './system';
 
 export type AdminOAuthMethods = Pick<
@@ -25,25 +26,12 @@ export type AdminOAuthMethods = Pick<
   | 'updateProductOAuthSetting'
 >;
 
-/** 构建可选查询参数字符串，忽略空值字段。 */
-function buildQuery(params?: Record<string, string | number | undefined>): string {
-  if (!params) return '';
-  const search = new URLSearchParams();
-  for (const [key, value] of Object.entries(params)) {
-    if (value !== undefined && value !== '') {
-      search.set(key, String(value));
-    }
-  }
-  const encoded = search.toString();
-  return encoded ? `?${encoded}` : '';
-}
-
 /** 创建管理端第三方登录主体、账号池与产品选用接口模块。 */
 export function createAdminOAuthModule(request: AdminRequestFn): AdminOAuthMethods {
   return {
     listOAuthSubjects: async (query, options) => {
       const data = await request<{ items: OAuthSubject[] }>(
-        `/admin/v1/oauth-subjects${buildQuery(query)}`,
+        appendQuery('/admin/v1/oauth-subjects', query),
         { ...options, authenticated: true, method: 'GET' },
       );
       return data.items;
@@ -70,7 +58,7 @@ export function createAdminOAuthModule(request: AdminRequestFn): AdminOAuthMetho
       }),
     listOAuthApps: async (query, options) => {
       const data = await request<{ items: OAuthApp[] }>(
-        `/admin/v1/oauth-apps${buildQuery(query)}`,
+        appendQuery('/admin/v1/oauth-apps', query),
         { ...options, authenticated: true, method: 'GET' },
       );
       return data.items;

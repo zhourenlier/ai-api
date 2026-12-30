@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ProductContextBanner from '../../shared/ProductContextBanner.vue';
 import RequestErrorAlert from '../../shared/RequestErrorAlert.vue';
 import { MEMBERSHIP_VERSION_OPTIONS, PLAN_DURATION_UNIT_OPTIONS } from '../plan/plan-form';
 import { formatVersionLabel, useMembershipGrantsPage } from './useMembershipGrantsPage';
@@ -39,13 +40,7 @@ const {
       </el-button>
     </div>
 
-    <el-alert
-      v-if="!productStore.currentProductKey"
-      type="warning"
-      :closable="false"
-      title="请先在顶部产品切换器中选择一个已就绪的产品。"
-      style="margin-bottom: 16px"
-    />
+    <ProductContextBanner />
     <RequestErrorAlert :error="error" />
 
     <el-card shadow="never" style="margin-bottom: 16px">

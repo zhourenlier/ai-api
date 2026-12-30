@@ -209,3 +209,10 @@ func (u *UserUsecase) invalidateAuthStateCache(ctx context.Context, productID, u
 		_ = u.cache.Delete(ctx, rediskeys.ProductUserAuthState(productID, userID))
 	}
 }
+
+// invalidateUserPointsSummaryCache 失效指定用户的实时积分汇总 Redis 缓存，防止自助注销后短期读到旧余额。
+func (u *UserUsecase) invalidateUserPointsSummaryCache(ctx context.Context, productID, userID int) {
+	if u.cache != nil {
+		_ = u.cache.Delete(ctx, rediskeys.UserPointsSummary(productID, userID))
+	}
+}

@@ -36,9 +36,8 @@ func NewCouponServer(coupons CouponService) *CouponServer {
 
 // ListPublic 返回当前产品下对 C 端公开可领取的优惠券列表（无需登录）。
 func (s *CouponServer) ListPublic(ctx *gin.Context) {
-	prod, ok := httpmw.GetProductContext(ctx)
+	prod, ok := httpmw.RequireProductContext(ctx)
 	if !ok {
-		httpx.Failure(ctx, http.StatusBadRequest, "PRODUCT_KEY_REQUIRED", "请求头缺少产品标识 X-Product-Key")
 		return
 	}
 	items, err := s.coupons.ListPublic(ctx.Request.Context(), model.ProductTarget{
@@ -97,46 +96,30 @@ func (s *CouponServer) ListMyCoupons(ctx *gin.Context) {
 	if !ok {
 		return
 	}
-	var statusPtr *int
-	if raw := strings.TrimSpace(ctx.Query("status")); raw != "" {
-		v, err := strconv.Atoi(raw)
-		if err != nil || v < 0 {
-			httpx.Failure(ctx, http.StatusBadRequest, "INVALID_ARGUMENT", "status 必须为非负整数")
-			return
-		}
-		statusPtr = &v
+	statusPtr, err := httpx.ParseOptNonNegativeInt(ctx.Query("status"))
+	if err != nil {
+		httpx.Failure(ctx, http.StatusBadRequest, "INVALID_ARGUMENT", "status 必须为非负整数")
+		return
 	}
-	page, _ := strconv.Atoi(ctx.Query("page"))
-	pageSize, _ := strconv.Atoi(ctx.Query("pageSize"))
-	if page <= 0 {
-		page = 1
-	}
-	if pageSize <= 0 || pageSize > 100 {
-		pageSize = 20
-	}
+	page, pageSize := httpx.ParsePage(ctx)
 	items, total, err := s.coupons.ListMyCoupons(ctx.Request.Context(), prod, principal.UserID, statusPtr, page, pageSize)
 	if err != nil {
 		writeError(ctx, err)
 		return
 	}
-	httpx.Success(ctx, struct {
-		Items    []model.ClientUserCoupon `json:"items"`
-		Total    int                      `json:"total"`
-		Page     int                      `json:"page"`
-		PageSize int                      `json:"pageSize"`
-	}{Items: items, Total: total, Page: page, PageSize: pageSize}, "user coupons loaded")
+	httpx.Success(ctx, httpx.PageResponse[model.ClientUserCoupon]{
+		Items: items, Total: total, Page: page, PageSize: pageSize,
+	}, "user coupons loaded")
 }
 
 // requireClientProductAndUser 统一提取用户端产品上下文与已鉴权用户主体。
 func requireClientProductAndUser(ctx *gin.Context) (model.ProductTarget, httpmw.UserPrincipal, bool) {
-	prod, ok := httpmw.GetProductContext(ctx)
+	prod, ok := httpmw.RequireProductContext(ctx)
 	if !ok {
-		httpx.Failure(ctx, http.StatusBadRequest, "PRODUCT_KEY_REQUIRED", "请求头缺少产品标识 X-Product-Key")
 		return model.ProductTarget{}, httpmw.UserPrincipal{}, false
 	}
-	principal, ok := httpmw.GetUserPrincipal(ctx)
-	if !ok || principal.UserID <= 0 {
-		httpx.Failure(ctx, http.StatusUnauthorized, "UNAUTHORIZED", "请先登录后再操作")
+	principal, ok := httpmw.RequireUserPrincipalWithMessage(ctx, "请先登录后再操作")
+	if !ok {
 		return model.ProductTarget{}, httpmw.UserPrincipal{}, false
 	}
 	return model.ProductTarget{ID: prod.ID, Key: prod.Key, QueueMode: prod.QueueMode}, principal, true

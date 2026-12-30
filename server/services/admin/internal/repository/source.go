@@ -2,7 +2,6 @@ package repository
 
 import (
 	"context"
-	"errors"
 
 	productdata "project.com/data/product"
 	"project.com/services/admin/model"
@@ -184,18 +183,5 @@ func (r *sourceRepository) ListEventLogs(ctx context.Context, productID int, fil
 
 // openProductDB 经 ProductDBManager 获取复用连接池并将连接状态错误映射为稳定领域错误。
 func (r *sourceRepository) openProductDB(ctx context.Context, productID int) (*productdata.ProductData, error) {
-	db, err := r.manager.Get(ctx, productID)
-	if err == nil {
-		return db, nil
-	}
-	switch {
-	case errors.Is(err, productdata.ErrProductNotFound):
-		return nil, model.NewError(model.ErrorNotFound, "PRODUCT_NOT_FOUND", "指定产品不存在")
-	case errors.Is(err, productdata.ErrProductNotReady):
-		return nil, model.NewError(model.ErrorForbidden, "PRODUCT_UNAVAILABLE", "指定产品尚未就绪或已停用")
-	case errors.Is(err, productdata.ErrProductDBUnavailable):
-		return nil, model.WrapError(model.ErrorUnavailable, "PRODUCT_DB_UNAVAILABLE", "目标产品数据库暂不可用", err)
-	default:
-		return nil, model.WrapError(model.ErrorInternal, "INTERNAL_ERROR", "服务暂时不可用", err)
-	}
+	return OpenProductDB(ctx, r.manager, productID)
 }

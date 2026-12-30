@@ -104,9 +104,8 @@ func (s *UserServer) SetMembershipService(memberships MembershipService) *UserSe
 
 // Register 在当前产品子库中注册新用户，成功返回 HTTP 201。
 func (s *UserServer) Register(ctx *gin.Context) {
-	prod, ok := httpmw.GetProductContext(ctx)
+	prod, ok := httpmw.RequireProductContext(ctx)
 	if !ok {
-		httpx.Failure(ctx, http.StatusBadRequest, "PRODUCT_KEY_REQUIRED", "请求头缺少产品标识 X-Product-Key")
 		return
 	}
 	var body userRegisterRequest
@@ -130,9 +129,8 @@ func (s *UserServer) Register(ctx *gin.Context) {
 
 // Login 校验客户端用户名密码、按设备上限管理在线会话并返回双 Token 凭证。
 func (s *UserServer) Login(ctx *gin.Context) {
-	prod, ok := httpmw.GetProductContext(ctx)
+	prod, ok := httpmw.RequireProductContext(ctx)
 	if !ok {
-		httpx.Failure(ctx, http.StatusBadRequest, "PRODUCT_KEY_REQUIRED", "请求头缺少产品标识 X-Product-Key")
 		return
 	}
 	var body userLoginRequest
@@ -164,9 +162,8 @@ func (s *UserServer) Login(ctx *gin.Context) {
 
 // LoginByPhone 校验手机号短信验证码，未注册手机号自动创建账号并返回双 Token 凭证。
 func (s *UserServer) LoginByPhone(ctx *gin.Context) {
-	prod, ok := httpmw.GetProductContext(ctx)
+	prod, ok := httpmw.RequireProductContext(ctx)
 	if !ok {
-		httpx.Failure(ctx, http.StatusBadRequest, "PRODUCT_KEY_REQUIRED", "请求头缺少产品标识 X-Product-Key")
 		return
 	}
 	var body userPhoneLoginRequest
@@ -200,9 +197,8 @@ func (s *UserServer) LoginByPhone(ctx *gin.Context) {
 
 // LoginByEmail 校验邮箱验证码，未注册邮箱自动创建账号并返回双 Token 凭证。
 func (s *UserServer) LoginByEmail(ctx *gin.Context) {
-	prod, ok := httpmw.GetProductContext(ctx)
+	prod, ok := httpmw.RequireProductContext(ctx)
 	if !ok {
-		httpx.Failure(ctx, http.StatusBadRequest, "PRODUCT_KEY_REQUIRED", "请求头缺少产品标识 X-Product-Key")
 		return
 	}
 	var body userEmailLoginRequest
@@ -236,14 +232,12 @@ func (s *UserServer) LoginByEmail(ctx *gin.Context) {
 
 // BindEmail 允许当前已登录用户通过邮箱验证码首次绑定或覆盖换绑邮箱。
 func (s *UserServer) BindEmail(ctx *gin.Context) {
-	prod, ok := httpmw.GetProductContext(ctx)
+	prod, ok := httpmw.RequireProductContext(ctx)
 	if !ok {
-		httpx.Failure(ctx, http.StatusBadRequest, "PRODUCT_KEY_REQUIRED", "请求头缺少产品标识 X-Product-Key")
 		return
 	}
-	principal, authed := httpmw.GetUserPrincipal(ctx)
-	if !authed || principal.UserID <= 0 {
-		httpx.Failure(ctx, http.StatusUnauthorized, "UNAUTHORIZED", "请先登录后再绑定邮箱")
+	principal, ok := httpmw.RequireUserPrincipalWithMessage(ctx, "请先登录后再绑定邮箱")
+	if !ok {
 		return
 	}
 	var body userEmailBindRequest
@@ -271,9 +265,8 @@ func (s *UserServer) BindEmail(ctx *gin.Context) {
 
 // RefreshToken 使用当前设备绑定的刷新凭证换取新一代 Access Token 与 Refresh Token。
 func (s *UserServer) RefreshToken(ctx *gin.Context) {
-	prod, ok := httpmw.GetProductContext(ctx)
+	prod, ok := httpmw.RequireProductContext(ctx)
 	if !ok {
-		httpx.Failure(ctx, http.StatusBadRequest, "PRODUCT_KEY_REQUIRED", "请求头缺少产品标识 X-Product-Key")
 		return
 	}
 	var body userRefreshTokenRequest
@@ -299,14 +292,12 @@ func (s *UserServer) RefreshToken(ctx *gin.Context) {
 
 // Logout 退出当前设备登录并立即吊销当前会话。
 func (s *UserServer) Logout(ctx *gin.Context) {
-	prod, ok := httpmw.GetProductContext(ctx)
+	prod, ok := httpmw.RequireProductContext(ctx)
 	if !ok {
-		httpx.Failure(ctx, http.StatusBadRequest, "PRODUCT_KEY_REQUIRED", "请求头缺少产品标识 X-Product-Key")
 		return
 	}
-	principal, authed := httpmw.GetUserPrincipal(ctx)
-	if !authed || principal.UserID <= 0 {
-		httpx.Failure(ctx, http.StatusUnauthorized, "UNAUTHORIZED", "请先登录后再访问该接口")
+	principal, ok := httpmw.RequireUserPrincipalWithMessage(ctx, "请先登录后再访问该接口")
+	if !ok {
 		return
 	}
 	if err := s.users.Logout(ctx.Request.Context(), productTarget(prod), principal.UserID, principal.SessionID); err != nil {
@@ -318,14 +309,12 @@ func (s *UserServer) Logout(ctx *gin.Context) {
 
 // Me 查询当前已登录用户本人的公开资料。
 func (s *UserServer) Me(ctx *gin.Context) {
-	prod, ok := httpmw.GetProductContext(ctx)
+	prod, ok := httpmw.RequireProductContext(ctx)
 	if !ok {
-		httpx.Failure(ctx, http.StatusBadRequest, "PRODUCT_KEY_REQUIRED", "请求头缺少产品标识 X-Product-Key")
 		return
 	}
-	principal, authed := httpmw.GetUserPrincipal(ctx)
-	if !authed || principal.UserID <= 0 {
-		httpx.Failure(ctx, http.StatusUnauthorized, "UNAUTHORIZED", "请先登录后再访问该接口")
+	principal, ok := httpmw.RequireUserPrincipalWithMessage(ctx, "请先登录后再访问该接口")
+	if !ok {
 		return
 	}
 	found, err := s.users.Get(ctx.Request.Context(), productTarget(prod), principal.UserID)
@@ -344,14 +333,12 @@ func (s *UserServer) Me(ctx *gin.Context) {
 
 // UpdateProfile 允许当前已登录用户自助修改昵称与头像。
 func (s *UserServer) UpdateProfile(ctx *gin.Context) {
-	prod, ok := httpmw.GetProductContext(ctx)
+	prod, ok := httpmw.RequireProductContext(ctx)
 	if !ok {
-		httpx.Failure(ctx, http.StatusBadRequest, "PRODUCT_KEY_REQUIRED", "请求头缺少产品标识 X-Product-Key")
 		return
 	}
-	principal, authed := httpmw.GetUserPrincipal(ctx)
-	if !authed || principal.UserID <= 0 {
-		httpx.Failure(ctx, http.StatusUnauthorized, "UNAUTHORIZED", "请先登录后再访问该接口")
+	principal, ok := httpmw.RequireUserPrincipalWithMessage(ctx, "请先登录后再访问该接口")
+	if !ok {
 		return
 	}
 	var body userUpdateProfileRequest
@@ -379,14 +366,12 @@ func (s *UserServer) UpdateProfile(ctx *gin.Context) {
 
 // ChangePassword 校验原密码后修改密码，保留当前设备在线并下线其他全部设备。
 func (s *UserServer) ChangePassword(ctx *gin.Context) {
-	prod, ok := httpmw.GetProductContext(ctx)
+	prod, ok := httpmw.RequireProductContext(ctx)
 	if !ok {
-		httpx.Failure(ctx, http.StatusBadRequest, "PRODUCT_KEY_REQUIRED", "请求头缺少产品标识 X-Product-Key")
 		return
 	}
-	principal, authed := httpmw.GetUserPrincipal(ctx)
-	if !authed || principal.UserID <= 0 {
-		httpx.Failure(ctx, http.StatusUnauthorized, "UNAUTHORIZED", "请先登录后再访问该接口")
+	principal, ok := httpmw.RequireUserPrincipalWithMessage(ctx, "请先登录后再访问该接口")
+	if !ok {
 		return
 	}
 	var body userChangePasswordRequest
@@ -408,14 +393,12 @@ func (s *UserServer) ChangePassword(ctx *gin.Context) {
 
 // CancelSelf 校验当前密码后自助注销账号，清空唯一联系字段、写入备份日志并吊销全部会话。
 func (s *UserServer) CancelSelf(ctx *gin.Context) {
-	prod, ok := httpmw.GetProductContext(ctx)
+	prod, ok := httpmw.RequireProductContext(ctx)
 	if !ok {
-		httpx.Failure(ctx, http.StatusBadRequest, "PRODUCT_KEY_REQUIRED", "请求头缺少产品标识 X-Product-Key")
 		return
 	}
-	principal, authed := httpmw.GetUserPrincipal(ctx)
-	if !authed || principal.UserID <= 0 {
-		httpx.Failure(ctx, http.StatusUnauthorized, "UNAUTHORIZED", "请先登录后再访问该接口")
+	principal, ok := httpmw.RequireUserPrincipalWithMessage(ctx, "请先登录后再访问该接口")
+	if !ok {
 		return
 	}
 	var body userCancelRequest
@@ -436,14 +419,12 @@ func (s *UserServer) CancelSelf(ctx *gin.Context) {
 
 // Get 查询当前产品子库中指定用户的公开信息，仅允许已登录用户本人访问。
 func (s *UserServer) Get(ctx *gin.Context) {
-	prod, ok := httpmw.GetProductContext(ctx)
+	prod, ok := httpmw.RequireProductContext(ctx)
 	if !ok {
-		httpx.Failure(ctx, http.StatusBadRequest, "PRODUCT_KEY_REQUIRED", "请求头缺少产品标识 X-Product-Key")
 		return
 	}
-	principal, authed := httpmw.GetUserPrincipal(ctx)
-	if !authed || principal.UserID <= 0 {
-		httpx.Failure(ctx, http.StatusUnauthorized, "UNAUTHORIZED", "请先登录后再访问该接口")
+	principal, ok := httpmw.RequireUserPrincipalWithMessage(ctx, "请先登录后再访问该接口")
+	if !ok {
 		return
 	}
 	userID, _ := strconv.Atoi(ctx.Param("id"))

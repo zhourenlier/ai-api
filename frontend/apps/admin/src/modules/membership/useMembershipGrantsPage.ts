@@ -1,7 +1,7 @@
 /**
  * 模块说明：管理后台会员授权账本与实时会员状态管理组合式逻辑。
  */
-import { ElMessage, ElMessageBox } from 'element-plus';
+import { ElMessage } from 'element-plus';
 import { onMounted, reactive, ref, watch } from 'vue';
 import type {
   AdminMembershipGrant,
@@ -9,6 +9,8 @@ import type {
   AdminUserMembership,
 } from '@project/api-client';
 import { useAdminApi } from '../../app/services';
+import { parseOptionalPositiveInt } from '../../shared/number-input';
+import { runWithPrompt } from '../../shared/useConfirmMutation';
 import { useAdminSessionStore } from '../auth/session';
 import { useAdminProductStore } from '../product/product-store';
 
@@ -57,11 +59,10 @@ export function useMembershipGrantsPage() {
     loading.value = true;
     error.value = null;
     try {
-      const uid = Number(filterUserId.value);
       const res = await api.listMembershipGrants({
         page: page.value,
         pageSize: 20,
-        userId: Number.isInteger(uid) && uid > 0 ? uid : undefined,
+        userId: parseOptionalPositiveInt(filterUserId.value),
         orderNo: filterOrderNo.value.trim() || undefined,
       });
       grants.value = res.items;
@@ -110,21 +111,20 @@ export function useMembershipGrantsPage() {
 
   /** 撤销单条有效授权记录并重算用户会员状态。 */
   async function handleRevoke(row: AdminMembershipGrant) {
-    const { value: remark } = await ElMessageBox.prompt(
-      `确认撤销用户 #${row.userId} 的授权记录 #${row.id} 吗？系统将按剩余有效账本自动重算会员状态。`,
-      '撤销授权',
-      { inputPlaceholder: '可选：填写撤销原因' },
-    );
-    try {
-      const updated = await api.revokeMembershipGrant(row.id, { remark: remark || '' });
-      if (userMembership.value?.userId === row.userId) {
-        userMembership.value = updated;
-      }
-      ElMessage.success('授权已撤销并完成会员重算');
-      await loadGrants();
-    } catch (err) {
-      error.value = err;
-    }
+    await runWithPrompt({
+      message: `确认撤销用户 #${row.userId} 的授权记录 #${row.id} 吗？系统将按剩余有效账本自动重算会员状态。`,
+      title: '撤销授权',
+      inputPlaceholder: '可选：填写撤销原因',
+      action: async (remark) => {
+        const updated = await api.revokeMembershipGrant(row.id, { remark: remark || '' });
+        if (userMembership.value?.userId === row.userId) {
+          userMembership.value = updated;
+        }
+      },
+      successMessage: '授权已撤销并完成会员重算',
+      onSuccess: loadGrants,
+      errorRef: error,
+    });
   }
 
   watch(

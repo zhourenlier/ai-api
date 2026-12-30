@@ -48,16 +48,7 @@ export function createOAuthModule(
 ): OAuthModule {
   /** 将第三方登录成功返回的双 Token 凭证写入当前产品会话存储。 */
   async function persistLoginSession(data: UserLoginData, options: RequestOptions) {
-    const productKey = options.productKey?.trim() || getProductKey();
-    await session.setSession(
-      {
-        accessToken: data.accessToken || data.token,
-        accessExpiresAt: data.accessExpiresAt,
-        refreshToken: data.refreshToken,
-        refreshExpiresAt: data.refreshExpiresAt,
-      },
-      productKey,
-    );
+    await session.saveLoginSession(data, options.productKey);
   }
 
   return {

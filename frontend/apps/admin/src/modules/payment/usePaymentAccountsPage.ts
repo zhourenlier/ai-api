@@ -2,7 +2,7 @@
  * 模块说明：管理后台支付账号池与当前产品支付渠道设置页面逻辑 Composable。
  */
 import { reactive, ref } from 'vue';
-import { ElMessage, ElMessageBox } from 'element-plus';
+import { ElMessage } from 'element-plus';
 import type {
   AdminPaymentAccount,
   AdminPaymentAccountOption,
@@ -10,6 +10,7 @@ import type {
   AdminProductPaymentChannelsView,
 } from '@project/api-client';
 import { useAdminApi } from '../../app/services';
+import { runWithConfirm } from '../../shared/useConfirmMutation';
 
 /** 创建支付账号池与产品支付渠道设置页的状态与业务方法集合。 */
 export function usePaymentAccountsPage() {
@@ -171,12 +172,15 @@ export function usePaymentAccountsPage() {
 
   /** 删除指定支付账号。 */
   async function removeAccount(row: AdminPaymentAccount) {
-    await ElMessageBox.confirm(`确认删除支付账号「${row.name} (${row.code})」吗？`, '删除确认', {
-      type: 'warning',
+    await runWithConfirm({
+      message: `确认删除支付账号「${row.name} (${row.code})」吗？`,
+      title: '删除确认',
+      action: async () => {
+        await adminClient.deletePaymentAccount(row.id);
+      },
+      successMessage: '已删除支付账号',
+      onSuccess: loadAccounts,
     });
-    await adminClient.deletePaymentAccount(row.id);
-    ElMessage.success('已删除支付账号');
-    await loadAccounts();
   }
 
   /** 加载当前产品的支付渠道设置与可用支付宝/微信账号选项。 */

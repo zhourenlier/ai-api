@@ -10,6 +10,7 @@ import (
 	sharedmodel "project.com/model"
 	"project.com/pkg/httpmw"
 	"project.com/pkg/httpx"
+	"project.com/services/admin/api/v1/httpkit"
 	"project.com/services/admin/model"
 )
 
@@ -22,17 +23,18 @@ type adminPlanPaymentConfigDTO struct {
 }
 
 type membershipPlanInfoDTO struct {
-	Version       int    `json:"version"`
-	Level         int    `json:"level"`
-	DurationUnit  string `json:"durationUnit"`
-	DurationValue int    `json:"durationValue"`
-	BonusPoints   int64  `json:"bonusPoints"`
+	Version       int                     `json:"version"`
+	Level         int                     `json:"level"`
+	DurationUnit  string                  `json:"durationUnit"`
+	DurationValue int                     `json:"durationValue"`
+	BonusPoints   sharedmodel.PointAmount `json:"bonusPoints"`
 }
 
 type pointsPlanInfoDTO struct {
-	Points      int64 `json:"points"`
-	BonusPoints int64 `json:"bonusPoints"`
-	ExpireDays  int   `json:"expireDays"`
+	Points          sharedmodel.PointAmount `json:"points"`
+	BonusPoints     sharedmodel.PointAmount `json:"bonusPoints"`
+	ExpireDays      int                     `json:"expireDays"`
+	BonusExpireDays *int                    `json:"bonusExpireDays,omitempty"`
 }
 
 type adminMembershipPlanResponse struct {
@@ -200,7 +202,7 @@ func (s *PlanServer) CreateMembership(ctx *gin.Context) {
 	}
 	var body adminMembershipPlanCreateRequest
 	if err := ctx.ShouldBindJSON(&body); err != nil {
-		httpx.Failure(ctx, http.StatusBadRequest, "INVALID_REQUEST", "请求参数格式错误")
+		writePlanBindError(ctx, err)
 		return
 	}
 	created, err := s.plans.Create(ctx.Request.Context(), prod.ID, model.PlanCreateInput{
@@ -236,7 +238,7 @@ func (s *PlanServer) UpdateMembership(ctx *gin.Context) {
 	}
 	var body adminMembershipPlanUpdateRequest
 	if err := ctx.ShouldBindJSON(&body); err != nil {
-		httpx.Failure(ctx, http.StatusBadRequest, "INVALID_REQUEST", "请求参数格式错误")
+		writePlanBindError(ctx, err)
 		return
 	}
 	targetID := id(ctx)
@@ -315,7 +317,7 @@ func (s *PlanServer) CreatePoints(ctx *gin.Context) {
 	}
 	var body adminPointsPlanCreateRequest
 	if err := ctx.ShouldBindJSON(&body); err != nil {
-		httpx.Failure(ctx, http.StatusBadRequest, "INVALID_REQUEST", "请求参数格式错误")
+		writePlanBindError(ctx, err)
 		return
 	}
 	created, err := s.plans.Create(ctx.Request.Context(), prod.ID, model.PlanCreateInput{
@@ -351,7 +353,7 @@ func (s *PlanServer) UpdatePoints(ctx *gin.Context) {
 	}
 	var body adminPointsPlanUpdateRequest
 	if err := ctx.ShouldBindJSON(&body); err != nil {
-		httpx.Failure(ctx, http.StatusBadRequest, "INVALID_REQUEST", "请求参数格式错误")
+		writePlanBindError(ctx, err)
 		return
 	}
 	targetID := id(ctx)
@@ -400,14 +402,14 @@ func (s *PlanServer) softDeleteByType(ctx *gin.Context, planType int, msg string
 	httpx.Success(ctx, struct{}{}, msg)
 }
 
+// writePlanBindError 将套餐积分字段超 2 位小数精度报错与通用 JSON 解析错误区分映射。
+func writePlanBindError(ctx *gin.Context, err error) {
+	httpkit.WritePointBindError(ctx, err)
+}
+
 // requireProductContext 提取请求头 X-Product-Key 解析后的产品上下文，缺失时返回 400。
 func requireProductContext(ctx *gin.Context) (httpmw.ProductContext, bool) {
-	prod, ok := httpmw.GetProductContext(ctx)
-	if !ok {
-		httpx.Failure(ctx, http.StatusBadRequest, "PRODUCT_KEY_REQUIRED", "请求头缺少产品标识 X-Product-Key")
-		return httpmw.ProductContext{}, false
-	}
-	return prod, true
+	return httpmw.RequireProductContext(ctx)
 }
 
 // parsePlanListParams 解析套餐分页列表的公共查询参数（含状态与支付扩展字段过滤）。
@@ -471,9 +473,10 @@ func toSharedPointsInfo(dto *pointsPlanInfoDTO) *sharedmodel.PointsPlanInfo {
 		return nil
 	}
 	return &sharedmodel.PointsPlanInfo{
-		Points:      dto.Points,
-		BonusPoints: dto.BonusPoints,
-		ExpireDays:  dto.ExpireDays,
+		Points:          dto.Points,
+		BonusPoints:     dto.BonusPoints,
+		ExpireDays:      dto.ExpireDays,
+		BonusExpireDays: dto.BonusExpireDays,
 	}
 }
 
@@ -526,9 +529,10 @@ func toAdminPointsPlanResponse(item model.Plan) adminPointsPlanResponse {
 	info := pointsPlanInfoDTO{}
 	if item.PointsInfo != nil {
 		info = pointsPlanInfoDTO{
-			Points:      item.PointsInfo.Points,
-			BonusPoints: item.PointsInfo.BonusPoints,
-			ExpireDays:  item.PointsInfo.ExpireDays,
+			Points:          item.PointsInfo.Points,
+			BonusPoints:     item.PointsInfo.BonusPoints,
+			ExpireDays:      item.PointsInfo.ExpireDays,
+			BonusExpireDays: item.PointsInfo.BonusExpireDays,
 		}
 	}
 	params := item.Params

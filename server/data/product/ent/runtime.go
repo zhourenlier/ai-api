@@ -25,6 +25,8 @@ import (
 	"project.com/data/product/ent/usermembership"
 	"project.com/data/product/ent/useroauthbinding"
 	"project.com/data/product/ent/useroperationlog"
+	"project.com/data/product/ent/userpoint"
+	"project.com/data/product/ent/userpointop"
 	"project.com/data/product/ent/usersession"
 )
 
@@ -1242,6 +1244,154 @@ func init() {
 	useroperationlogDescCreatedAt := useroperationlogFields[6].Descriptor()
 	// useroperationlog.DefaultCreatedAt holds the default value on creation for the created_at field.
 	useroperationlog.DefaultCreatedAt = useroperationlogDescCreatedAt.Default.(func() time.Time)
+	userpointFields := schema.UserPoint{}.Fields()
+	_ = userpointFields
+	// userpointDescUserID is the schema descriptor for user_id field.
+	userpointDescUserID := userpointFields[0].Descriptor()
+	// userpoint.UserIDValidator is a validator for the "user_id" field. It is called by the builders before save.
+	userpoint.UserIDValidator = userpointDescUserID.Validators[0].(func(int) error)
+	// userpointDescTotalCenti is the schema descriptor for total_centi field.
+	userpointDescTotalCenti := userpointFields[3].Descriptor()
+	// userpoint.DefaultTotalCenti holds the default value on creation for the total_centi field.
+	userpoint.DefaultTotalCenti = userpointDescTotalCenti.Default.(int64)
+	// userpointDescBalanceCenti is the schema descriptor for balance_centi field.
+	userpointDescBalanceCenti := userpointFields[4].Descriptor()
+	// userpoint.DefaultBalanceCenti holds the default value on creation for the balance_centi field.
+	userpoint.DefaultBalanceCenti = userpointDescBalanceCenti.Default.(int64)
+	// userpointDescFrozenCenti is the schema descriptor for frozen_centi field.
+	userpointDescFrozenCenti := userpointFields[5].Descriptor()
+	// userpoint.DefaultFrozenCenti holds the default value on creation for the frozen_centi field.
+	userpoint.DefaultFrozenCenti = userpointDescFrozenCenti.Default.(int64)
+	// userpointDescStatus is the schema descriptor for status field.
+	userpointDescStatus := userpointFields[7].Descriptor()
+	// userpoint.DefaultStatus holds the default value on creation for the status field.
+	userpoint.DefaultStatus = userpointDescStatus.Default.(int)
+	// userpointDescSourceRef is the schema descriptor for source_ref field.
+	userpointDescSourceRef := userpointFields[8].Descriptor()
+	// userpoint.DefaultSourceRef holds the default value on creation for the source_ref field.
+	userpoint.DefaultSourceRef = userpointDescSourceRef.Default.(string)
+	// userpoint.SourceRefValidator is a validator for the "source_ref" field. It is called by the builders before save.
+	userpoint.SourceRefValidator = userpointDescSourceRef.Validators[0].(func(string) error)
+	// userpointDescRemark is the schema descriptor for remark field.
+	userpointDescRemark := userpointFields[9].Descriptor()
+	// userpoint.DefaultRemark holds the default value on creation for the remark field.
+	userpoint.DefaultRemark = userpointDescRemark.Default.(string)
+	// userpoint.RemarkValidator is a validator for the "remark" field. It is called by the builders before save.
+	userpoint.RemarkValidator = userpointDescRemark.Validators[0].(func(string) error)
+	// userpointDescCreatedAt is the schema descriptor for created_at field.
+	userpointDescCreatedAt := userpointFields[10].Descriptor()
+	// userpoint.DefaultCreatedAt holds the default value on creation for the created_at field.
+	userpoint.DefaultCreatedAt = userpointDescCreatedAt.Default.(func() time.Time)
+	// userpointDescUpdatedAt is the schema descriptor for updated_at field.
+	userpointDescUpdatedAt := userpointFields[11].Descriptor()
+	// userpoint.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	userpoint.DefaultUpdatedAt = userpointDescUpdatedAt.Default.(func() time.Time)
+	// userpoint.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	userpoint.UpdateDefaultUpdatedAt = userpointDescUpdatedAt.UpdateDefault.(func() time.Time)
+	userpointopFields := schema.UserPointOp{}.Fields()
+	_ = userpointopFields
+	// userpointopDescOpNo is the schema descriptor for op_no field.
+	userpointopDescOpNo := userpointopFields[0].Descriptor()
+	// userpointop.OpNoValidator is a validator for the "op_no" field. It is called by the builders before save.
+	userpointop.OpNoValidator = func() func(string) error {
+		validators := userpointopDescOpNo.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(op_no string) error {
+			for _, fn := range fns {
+				if err := fn(op_no); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// userpointopDescUserID is the schema descriptor for user_id field.
+	userpointopDescUserID := userpointopFields[1].Descriptor()
+	// userpointop.UserIDValidator is a validator for the "user_id" field. It is called by the builders before save.
+	userpointop.UserIDValidator = userpointopDescUserID.Validators[0].(func(int) error)
+	// userpointopDescBizType is the schema descriptor for biz_type field.
+	userpointopDescBizType := userpointopFields[3].Descriptor()
+	// userpointop.DefaultBizType holds the default value on creation for the biz_type field.
+	userpointop.DefaultBizType = userpointopDescBizType.Default.(int)
+	// userpointopDescIdempotencyKey is the schema descriptor for idempotency_key field.
+	userpointopDescIdempotencyKey := userpointopFields[4].Descriptor()
+	// userpointop.IdempotencyKeyValidator is a validator for the "idempotency_key" field. It is called by the builders before save.
+	userpointop.IdempotencyKeyValidator = func() func(string) error {
+		validators := userpointopDescIdempotencyKey.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(idempotency_key string) error {
+			for _, fn := range fns {
+				if err := fn(idempotency_key); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// userpointopDescRefIdempotencyKey is the schema descriptor for ref_idempotency_key field.
+	userpointopDescRefIdempotencyKey := userpointopFields[5].Descriptor()
+	// userpointop.DefaultRefIdempotencyKey holds the default value on creation for the ref_idempotency_key field.
+	userpointop.DefaultRefIdempotencyKey = userpointopDescRefIdempotencyKey.Default.(string)
+	// userpointop.RefIdempotencyKeyValidator is a validator for the "ref_idempotency_key" field. It is called by the builders before save.
+	userpointop.RefIdempotencyKeyValidator = userpointopDescRefIdempotencyKey.Validators[0].(func(string) error)
+	// userpointopDescPointsCenti is the schema descriptor for points_centi field.
+	userpointopDescPointsCenti := userpointopFields[6].Descriptor()
+	// userpointop.PointsCentiValidator is a validator for the "points_centi" field. It is called by the builders before save.
+	userpointop.PointsCentiValidator = userpointopDescPointsCenti.Validators[0].(func(int64) error)
+	// userpointopDescActualCenti is the schema descriptor for actual_centi field.
+	userpointopDescActualCenti := userpointopFields[7].Descriptor()
+	// userpointop.DefaultActualCenti holds the default value on creation for the actual_centi field.
+	userpointop.DefaultActualCenti = userpointopDescActualCenti.Default.(int64)
+	// userpointopDescRefundedCenti is the schema descriptor for refunded_centi field.
+	userpointopDescRefundedCenti := userpointopFields[8].Descriptor()
+	// userpointop.DefaultRefundedCenti holds the default value on creation for the refunded_centi field.
+	userpointop.DefaultRefundedCenti = userpointopDescRefundedCenti.Default.(int64)
+	// userpointopDescSwapPermPendingCenti is the schema descriptor for swap_perm_pending_centi field.
+	userpointopDescSwapPermPendingCenti := userpointopFields[9].Descriptor()
+	// userpointop.DefaultSwapPermPendingCenti holds the default value on creation for the swap_perm_pending_centi field.
+	userpointop.DefaultSwapPermPendingCenti = userpointopDescSwapPermPendingCenti.Default.(int64)
+	// userpointopDescStatus is the schema descriptor for status field.
+	userpointopDescStatus := userpointopFields[10].Descriptor()
+	// userpointop.DefaultStatus holds the default value on creation for the status field.
+	userpointop.DefaultStatus = userpointopDescStatus.Default.(int)
+	// userpointopDescPointType is the schema descriptor for point_type field.
+	userpointopDescPointType := userpointopFields[12].Descriptor()
+	// userpointop.DefaultPointType holds the default value on creation for the point_type field.
+	userpointop.DefaultPointType = userpointopDescPointType.Default.(int)
+	// userpointopDescExpireDays is the schema descriptor for expire_days field.
+	userpointopDescExpireDays := userpointopFields[13].Descriptor()
+	// userpointop.DefaultExpireDays holds the default value on creation for the expire_days field.
+	userpointop.DefaultExpireDays = userpointopDescExpireDays.Default.(int)
+	// userpointopDescScene is the schema descriptor for scene field.
+	userpointopDescScene := userpointopFields[14].Descriptor()
+	// userpointop.DefaultScene holds the default value on creation for the scene field.
+	userpointop.DefaultScene = userpointopDescScene.Default.(string)
+	// userpointop.SceneValidator is a validator for the "scene" field. It is called by the builders before save.
+	userpointop.SceneValidator = userpointopDescScene.Validators[0].(func(string) error)
+	// userpointopDescRemark is the schema descriptor for remark field.
+	userpointopDescRemark := userpointopFields[15].Descriptor()
+	// userpointop.DefaultRemark holds the default value on creation for the remark field.
+	userpointop.DefaultRemark = userpointopDescRemark.Default.(string)
+	// userpointop.RemarkValidator is a validator for the "remark" field. It is called by the builders before save.
+	userpointop.RemarkValidator = userpointopDescRemark.Validators[0].(func(string) error)
+	// userpointopDescOperatorType is the schema descriptor for operator_type field.
+	userpointopDescOperatorType := userpointopFields[16].Descriptor()
+	// userpointop.DefaultOperatorType holds the default value on creation for the operator_type field.
+	userpointop.DefaultOperatorType = userpointopDescOperatorType.Default.(int)
+	// userpointopDescOperatorID is the schema descriptor for operator_id field.
+	userpointopDescOperatorID := userpointopFields[17].Descriptor()
+	// userpointop.DefaultOperatorID holds the default value on creation for the operator_id field.
+	userpointop.DefaultOperatorID = userpointopDescOperatorID.Default.(int)
+	// userpointopDescCreatedAt is the schema descriptor for created_at field.
+	userpointopDescCreatedAt := userpointopFields[18].Descriptor()
+	// userpointop.DefaultCreatedAt holds the default value on creation for the created_at field.
+	userpointop.DefaultCreatedAt = userpointopDescCreatedAt.Default.(func() time.Time)
 	usersessionFields := schema.UserSession{}.Fields()
 	_ = usersessionFields
 	// usersessionDescUserID is the schema descriptor for user_id field.

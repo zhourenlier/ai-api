@@ -3,6 +3,7 @@ import { onMounted, ref, watch } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import type { Source } from '@project/api-client';
 import { useAdminApi } from '../../app/services';
+import ProductContextBanner from '../../shared/ProductContextBanner.vue';
 import RequestErrorAlert from '../../shared/RequestErrorAlert.vue';
 import { useAdminSessionStore } from '../auth/session';
 import { useAdminProductStore } from '../product/product-store';
@@ -125,13 +126,7 @@ onMounted(() => {
         </el-button>
       </div>
     </div>
-    <el-alert
-      v-if="!productStore.currentProductKey"
-      type="warning"
-      :closable="false"
-      title="请先在顶部产品切换器中选择一个已就绪的产品。"
-      style="margin-bottom: 16px"
-    />
+    <ProductContextBanner />
     <RequestErrorAlert :error="error" />
     <el-table v-loading="loading" :data="items" border>
       <el-table-column prop="id" label="ID" width="80" />

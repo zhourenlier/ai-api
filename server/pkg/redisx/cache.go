@@ -104,6 +104,19 @@ func (c *Cache) Delete(ctx context.Context, keys ...string) error {
 	return nil
 }
 
+// DeleteDetached 基于 context.WithoutCancel 派生独立短超时上下文执行缓存失效，避免主请求取消导致脏缓存残留。
+func (c *Cache) DeleteDetached(ctx context.Context, timeout time.Duration, keys ...string) error {
+	if c == nil || !c.client.Enabled() || len(keys) == 0 {
+		return nil
+	}
+	if timeout <= 0 {
+		timeout = 2 * time.Second
+	}
+	cacheCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), timeout)
+	defer cancel()
+	return c.Delete(cacheCtx, keys...)
+}
+
 type loadedResult[T any] struct {
 	value T
 	found bool

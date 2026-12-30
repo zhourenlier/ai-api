@@ -7,7 +7,6 @@ import (
 
 	defaultdata "project.com/data/default"
 	productdata "project.com/data/product"
-	sharedmodel "project.com/model"
 )
 
 // productLogPartitionsTask 负责串行遍历所有已建库且就绪的产品子库，提前预建 source_event_logs 与 user_operation_logs 的按月子分区。
@@ -52,29 +51,12 @@ func (t *productLogPartitionsTask) Name() string {
 
 // Clean 串行遍历所有已就绪产品子库，幂等创建当月与未来数月的按月子分区与 DEFAULT 兜底分区，返回本次新建分区总数。
 func (t *productLogPartitionsTask) Clean(ctx context.Context) (int64, error) {
-	items, err := t.products.ListMigrated(ctx)
-	if err != nil {
-		return 0, err
-	}
 	now := time.Now().In(t.location)
-	var totalCreated int64
-	for _, prod := range items {
-		if ctx.Err() != nil {
-			return totalCreated, ctx.Err()
-		}
-		if prod.Status != sharedmodel.ProductStatusReady {
-			continue
-		}
-		db, openErr := t.manager.Get(ctx, prod.ID)
-		if openErr != nil {
-			t.logger.Warn("log_partitions.ensure.skip_product", "product_id", prod.ID, "product_key", prod.ProductKey, "error", openErr)
-			continue
-		}
-		created, ensureErr := productdata.EnsureLogPartitions(ctx, db.SQLDB(), t.location, now, t.aheadMonths)
-		totalCreated += created
+	return forEachReadyProductDB(ctx, t.products, t.manager, t.logger, "log_partitions.ensure.skip_product", func(prodCtx context.Context, prod readyProductItem) (int64, error) {
+		created, ensureErr := productdata.EnsureLogPartitions(prodCtx, prod.DB.SQLDB(), t.location, now, t.aheadMonths)
 		if ensureErr != nil {
 			t.logger.Error("log_partitions.ensure.product_failed", "product_id", prod.ID, "product_key", prod.ProductKey, "created", created, "error", ensureErr)
-			continue
+			return created, ensureErr
 		}
 		t.logger.Info("log_partitions.ensure.product_finished",
 			"product_id", prod.ID,
@@ -82,6 +64,6 @@ func (t *productLogPartitionsTask) Clean(ctx context.Context) (int64, error) {
 			"ahead_months", t.aheadMonths,
 			"partitions_created", created,
 		)
-	}
-	return totalCreated, nil
+		return created, nil
+	})
 }

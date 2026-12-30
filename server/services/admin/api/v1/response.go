@@ -1,17 +1,16 @@
 package v1
 
 import (
-	"net/http"
 	"sort"
-	"strconv"
 	"time"
 
 	"github.com/gin-gonic/gin"
 	"project.com/pkg/httpx"
+	"project.com/services/admin/api/v1/httpkit"
 	"project.com/services/admin/model"
 )
 
-const auditTargetIDKey = "admin_audit_target_id"
+const auditTargetIDKey = httpkit.AuditTargetIDKey
 
 type principalResponse struct {
 	ID          int      `json:"id"`
@@ -85,55 +84,24 @@ type loginLogResponse struct {
 	CreatedAt time.Time `json:"created_at"`
 }
 
-type pageResponse[T any] struct {
-	Items    []T `json:"items"`
-	Total    int `json:"total"`
-	Page     int `json:"page"`
-	PageSize int `json:"pageSize"`
-}
+type pageResponse[T any] = httpx.PageResponse[T]
 
 // writeError 将领域错误类型映射为统一 HTTP 响应。
 func writeError(ctx *gin.Context, err error) {
-	typed, ok := model.AsError(err)
-	if !ok {
-		httpx.Failure(ctx, http.StatusInternalServerError, "INTERNAL_ERROR", "服务暂时不可用")
-		return
-	}
-	status := map[model.ErrorKind]int{
-		model.ErrorInvalid:         http.StatusBadRequest,
-		model.ErrorUnauthenticated: http.StatusUnauthorized,
-		model.ErrorForbidden:       http.StatusForbidden,
-		model.ErrorNotFound:        http.StatusNotFound,
-		model.ErrorConflict:        http.StatusConflict,
-		model.ErrorInternal:        http.StatusInternalServerError,
-		model.ErrorUnavailable:     http.StatusServiceUnavailable,
-	}[typed.Kind]
-	if status == 0 {
-		status = http.StatusInternalServerError
-	}
-	httpx.Failure(ctx, status, typed.Code, typed.Message)
+	httpkit.WriteError(ctx, err)
 }
 
 // meta 提取请求追踪与来源信息用于认证和审计记录。
 func meta(ctx *gin.Context) model.RequestMeta {
-	requestID, _ := ctx.Get(httpx.RequestIDKey)
-	requestIDValue, _ := requestID.(string)
-	return model.RequestMeta{RequestID: requestIDValue, IP: ctx.ClientIP(), UserAgent: ctx.GetHeader("User-Agent")}
+	return httpkit.RequestMeta(ctx)
 }
 
 // id 解析路由中的数值标识，非法值保持原有按不存在处理的行为。
-func id(ctx *gin.Context) int { value, _ := strconv.Atoi(ctx.Param("id")); return value }
+func id(ctx *gin.Context) int { return httpx.ParsePathID(ctx) }
 
 // page 解析并限制分页参数，避免无界列表查询。
 func page(ctx *gin.Context) model.Page {
-	result := model.Page{Page: 1, PageSize: 20}
-	if value, err := strconv.Atoi(ctx.DefaultQuery("page", "1")); err == nil && value > 0 {
-		result.Page = value
-	}
-	if value, err := strconv.Atoi(ctx.DefaultQuery("pageSize", "20")); err == nil && value > 0 && value <= 100 {
-		result.PageSize = value
-	}
-	return result
+	return httpkit.ParsePage(ctx)
 }
 
 // principalView 将领域主体转换为稳定且排序后的 HTTP 响应。

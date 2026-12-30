@@ -14,33 +14,62 @@ type SettingProvider struct {
 	client *ent.Client
 }
 
-// GetAuth 读取当前产品子库的认证与注册开关配置；记录缺失时返回默认开启配置。
-func (p *SettingProvider) GetAuth(ctx context.Context) (sharedmodel.AuthSetting, error) {
-	item, err := p.client.Setting.Get(ctx, sharedmodel.SettingKeyAuth)
+// getJSONSetting 读取 settings 表指定键的 JSONB 配置；缺失时返回默认值，解析后执行领域归一。
+func getJSONSetting[T any](
+	ctx context.Context,
+	client *ent.Client,
+	key string,
+	defaultFn func() T,
+	normalizeFn func(T) T,
+) (T, error) {
+	item, err := client.Setting.Get(ctx, key)
 	if err != nil {
 		if ent.IsNotFound(err) {
-			return sharedmodel.DefaultAuthSetting(), nil
+			return defaultFn(), nil
 		}
-		return sharedmodel.AuthSetting{}, err
+		var zero T
+		return zero, err
 	}
-	return decodeAuthSetting(item.Value), nil
+	return decodeJSONSetting(item.Value, defaultFn, normalizeFn), nil
+}
+
+// decodeJSONSetting 将 JSONB map 解码为强类型配置结构体，缺失字段保留安全默认值。
+func decodeJSONSetting[T any](raw map[string]any, defaultFn func() T, normalizeFn func(T) T) T {
+	result := defaultFn()
+	if len(raw) == 0 {
+		return result
+	}
+	encoded, err := json.Marshal(raw)
+	if err != nil {
+		return result
+	}
+	_ = json.Unmarshal(encoded, &result)
+	return normalizeFn(result)
+}
+
+// saveJSONSetting 幂等写入或更新 settings 表指定键的 JSONB 负载。
+func saveJSONSetting(ctx context.Context, client *ent.Client, key string, payload map[string]any, updatedBy *int) error {
+	builder := client.Setting.Create().
+		SetID(key).
+		SetValue(payload)
+	if updatedBy != nil && *updatedBy > 0 {
+		builder.SetUpdatedBy(*updatedBy)
+	}
+	return builder.
+		OnConflictColumns(setting.FieldID).
+		UpdateNewValues().
+		Exec(ctx)
+}
+
+// GetAuth 读取当前产品子库的认证与注册开关配置；记录缺失时返回默认开启配置。
+func (p *SettingProvider) GetAuth(ctx context.Context) (sharedmodel.AuthSetting, error) {
+	return getJSONSetting(ctx, p.client, sharedmodel.SettingKeyAuth, sharedmodel.DefaultAuthSetting, sharedmodel.NormalizeAuthSetting)
 }
 
 // SaveAuth 幂等写入或更新当前产品子库的认证与注册开关配置。
 func (p *SettingProvider) SaveAuth(ctx context.Context, value sharedmodel.AuthSetting, updatedBy *int) (sharedmodel.AuthSetting, error) {
 	normalized := sharedmodel.NormalizeAuthSetting(value)
-	payload := encodeAuthSetting(normalized)
-	builder := p.client.Setting.Create().
-		SetID(sharedmodel.SettingKeyAuth).
-		SetValue(payload)
-	if updatedBy != nil && *updatedBy > 0 {
-		builder.SetUpdatedBy(*updatedBy)
-	}
-	err := builder.
-		OnConflictColumns(setting.FieldID).
-		UpdateNewValues().
-		Exec(ctx)
-	if err != nil {
+	if err := saveJSONSetting(ctx, p.client, sharedmodel.SettingKeyAuth, encodeAuthSetting(normalized), updatedBy); err != nil {
 		return sharedmodel.AuthSetting{}, err
 	}
 	return normalized, nil
@@ -71,30 +100,9 @@ func encodeAuthSetting(value sharedmodel.AuthSetting) map[string]any {
 	}
 }
 
-// decodeAuthSetting 从 jsonb map 解析 AuthSetting，缺失字段自动填充安全默认值。
-func decodeAuthSetting(raw map[string]any) sharedmodel.AuthSetting {
-	result := sharedmodel.DefaultAuthSetting()
-	if len(raw) == 0 {
-		return result
-	}
-	encoded, err := json.Marshal(raw)
-	if err != nil {
-		return result
-	}
-	_ = json.Unmarshal(encoded, &result)
-	return sharedmodel.NormalizeAuthSetting(result)
-}
-
 // GetPaymentCallback 读取当前产品子库的全局统一支付/退款异步回调配置，缺失时返回关闭态默认配置。
 func (p *SettingProvider) GetPaymentCallback(ctx context.Context) (sharedmodel.PaymentCallbackSetting, error) {
-	item, err := p.client.Setting.Get(ctx, sharedmodel.SettingKeyPaymentCallback)
-	if err != nil {
-		if ent.IsNotFound(err) {
-			return sharedmodel.DefaultPaymentCallbackSetting(), nil
-		}
-		return sharedmodel.PaymentCallbackSetting{}, err
-	}
-	return decodePaymentCallbackSetting(item.Value), nil
+	return getJSONSetting(ctx, p.client, sharedmodel.SettingKeyPaymentCallback, sharedmodel.DefaultPaymentCallbackSetting, sharedmodel.NormalizePaymentCallbackSetting)
 }
 
 // SavePaymentCallback 幂等写入或更新当前产品子库的全局统一支付/退款异步回调配置。
@@ -105,46 +113,15 @@ func (p *SettingProvider) SavePaymentCallback(ctx context.Context, value sharedm
 		"notify_url":  normalized.NotifyURL,
 		"sign_secret": normalized.SignSecret,
 	}
-	builder := p.client.Setting.Create().
-		SetID(sharedmodel.SettingKeyPaymentCallback).
-		SetValue(payload)
-	if updatedBy != nil && *updatedBy > 0 {
-		builder.SetUpdatedBy(*updatedBy)
-	}
-	err := builder.
-		OnConflictColumns(setting.FieldID).
-		UpdateNewValues().
-		Exec(ctx)
-	if err != nil {
+	if err := saveJSONSetting(ctx, p.client, sharedmodel.SettingKeyPaymentCallback, payload, updatedBy); err != nil {
 		return sharedmodel.PaymentCallbackSetting{}, err
 	}
 	return normalized, nil
 }
 
-// decodePaymentCallbackSetting 将 settings.value JSONB 解码为全局支付/退款回调配置结构体。
-func decodePaymentCallbackSetting(raw map[string]any) sharedmodel.PaymentCallbackSetting {
-	result := sharedmodel.DefaultPaymentCallbackSetting()
-	if len(raw) == 0 {
-		return result
-	}
-	encoded, err := json.Marshal(raw)
-	if err != nil {
-		return result
-	}
-	_ = json.Unmarshal(encoded, &result)
-	return sharedmodel.NormalizePaymentCallbackSetting(result)
-}
-
 // GetPaymentChannels 读取当前产品子库的支付渠道默认收单账号与收银台模板设置，缺失时返回默认配置。
 func (p *SettingProvider) GetPaymentChannels(ctx context.Context) (sharedmodel.PaymentChannelsSetting, error) {
-	item, err := p.client.Setting.Get(ctx, sharedmodel.SettingKeyPaymentChannels)
-	if err != nil {
-		if ent.IsNotFound(err) {
-			return sharedmodel.DefaultPaymentChannelsSetting(), nil
-		}
-		return sharedmodel.PaymentChannelsSetting{}, err
-	}
-	return decodePaymentChannelsSetting(item.Value), nil
+	return getJSONSetting(ctx, p.client, sharedmodel.SettingKeyPaymentChannels, sharedmodel.DefaultPaymentChannelsSetting, sharedmodel.NormalizePaymentChannelsSetting)
 }
 
 // SavePaymentChannels 幂等写入或更新当前产品子库的支付渠道默认配置。
@@ -163,32 +140,26 @@ func (p *SettingProvider) SavePaymentChannels(ctx context.Context, value sharedm
 			"notify_url_template":  normalized.Wechat.NotifyURLTemplate,
 		},
 	}
-	builder := p.client.Setting.Create().
-		SetID(sharedmodel.SettingKeyPaymentChannels).
-		SetValue(payload)
-	if updatedBy != nil && *updatedBy > 0 {
-		builder.SetUpdatedBy(*updatedBy)
-	}
-	err := builder.
-		OnConflictColumns(setting.FieldID).
-		UpdateNewValues().
-		Exec(ctx)
-	if err != nil {
+	if err := saveJSONSetting(ctx, p.client, sharedmodel.SettingKeyPaymentChannels, payload, updatedBy); err != nil {
 		return sharedmodel.PaymentChannelsSetting{}, err
 	}
 	return normalized, nil
 }
 
-// decodePaymentChannelsSetting 从 jsonb map 解析产品支付渠道设置，缺失字段自动填充默认值。
-func decodePaymentChannelsSetting(raw map[string]any) sharedmodel.PaymentChannelsSetting {
-	result := sharedmodel.DefaultPaymentChannelsSetting()
-	if len(raw) == 0 {
-		return result
+// GetPoints 读取当前产品子库的活动积分持有上限与有效天数配置，缺失时返回默认值。
+func (p *SettingProvider) GetPoints(ctx context.Context) (sharedmodel.PointsSetting, error) {
+	return getJSONSetting(ctx, p.client, sharedmodel.SettingKeyPoints, sharedmodel.DefaultPointsSetting, sharedmodel.NormalizePointsSetting)
+}
+
+// SavePoints 幂等写入或更新当前产品子库的活动积分持有上限与有效天数配置。
+func (p *SettingProvider) SavePoints(ctx context.Context, value sharedmodel.PointsSetting, updatedBy *int) (sharedmodel.PointsSetting, error) {
+	normalized := sharedmodel.NormalizePointsSetting(value)
+	payload := map[string]any{
+		"activity_max_points":  normalized.ActivityMaxPoints.String(),
+		"activity_expire_days": normalized.ActivityExpireDays,
 	}
-	encoded, err := json.Marshal(raw)
-	if err != nil {
-		return result
+	if err := saveJSONSetting(ctx, p.client, sharedmodel.SettingKeyPoints, payload, updatedBy); err != nil {
+		return sharedmodel.PointsSetting{}, err
 	}
-	_ = json.Unmarshal(encoded, &result)
-	return sharedmodel.NormalizePaymentChannelsSetting(result)
+	return normalized, nil
 }

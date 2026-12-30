@@ -2,6 +2,7 @@
  * 模块说明：管理后台套餐表单公共状态模型、元/分无损换算、时长展示格式化与 params JSON 解析辅助。
  */
 import type { AdminPlanPaymentConfig, PlanDurationUnit, PlanStatus } from '@project/api-client';
+import { formatMoneyCents } from '../../shared/format';
 import { PLAN_STATUS } from '../../shared/status';
 
 /** 套餐公共基础表单状态（金额按“元”编辑，提交时无损换算为整数分）。 */
@@ -99,8 +100,7 @@ export function yuanToCents(yuan: number): number {
 
 /** 将整数分格式化为带币种符号的金额展示文本。 */
 export function formatPriceCents(cents: number, currency = 'CNY'): string {
-  const symbol = currency === 'CNY' ? '¥' : `${currency} `;
-  return `${symbol}${(cents / 100).toFixed(2)}`;
+  return formatMoneyCents(cents, currency);
 }
 
 /** 格式化会员套餐授权时长为易读中文文案。 */

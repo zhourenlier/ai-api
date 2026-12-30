@@ -12,6 +12,15 @@ const (
 	SettingKeyPaymentCallback = "payment_callback"
 	// SettingKeyPaymentChannels 标识产品子库 settings 表中保存产品级支付渠道默认收单账号与收银台模板的配置键。
 	SettingKeyPaymentChannels = "payment_channels"
+	// SettingKeyPoints 标识产品子库 settings 表中保存活动积分持有上限与刷新有效天数规则的配置键。
+	SettingKeyPoints = "points"
+
+	// DefaultActivityPointsMaxCenti 表示未配置时默认的活动积分持有上限（1000 积分 = 100000 centi）。
+	DefaultActivityPointsMaxCenti int64 = 1000 * PointScale
+	// DefaultActivityPointsExpireDays 表示未配置时默认的活动积分刷新有效天数（30 天）。
+	DefaultActivityPointsExpireDays = 30
+	// MaxActivityPointsExpireDays 表示活动积分单次刷新有效天数的最大允许值（3650 天）。
+	MaxActivityPointsExpireDays = 3650
 
 	// DefaultAuthMaxDevices 表示单用户在单个产品下默认允许同时在线的最大设备数。
 	DefaultAuthMaxDevices = 3
@@ -182,6 +191,45 @@ func NormalizeAuthSetting(setting AuthSetting) AuthSetting {
 func ValidateAuthSetting(setting AuthSetting) string {
 	if setting.MaxDevices < MinAuthMaxDevices || setting.MaxDevices > MaxAuthMaxDevices {
 		return "同时在线设备上限必须在 1~10 之间"
+	}
+	return ""
+}
+
+// PointsSetting 描述产品级积分规则配置（settings.points），控制活动积分持有上限（支持 2 位小数）与每次增分后的有效天数。
+type PointsSetting struct {
+	ActivityMaxPoints  PointAmount `json:"activity_max_points"`
+	ActivityExpireDays int         `json:"activity_expire_days"`
+}
+
+// DefaultPointsSetting 返回未配置时的默认产品积分规则（活动上限 1000 积分、有效天数 30 天）。
+func DefaultPointsSetting() PointsSetting {
+	return PointsSetting{
+		ActivityMaxPoints:  PointAmountFromCenti(DefaultActivityPointsMaxCenti),
+		ActivityExpireDays: DefaultActivityPointsExpireDays,
+	}
+}
+
+// NormalizePointsSetting 对读取到的产品积分规则做安全兜底归一化。
+func NormalizePointsSetting(setting PointsSetting) PointsSetting {
+	if setting.ActivityMaxPoints < 0 {
+		setting.ActivityMaxPoints = 0
+	}
+	if setting.ActivityExpireDays <= 0 {
+		setting.ActivityExpireDays = DefaultActivityPointsExpireDays
+	}
+	if setting.ActivityExpireDays > MaxActivityPointsExpireDays {
+		setting.ActivityExpireDays = MaxActivityPointsExpireDays
+	}
+	return setting
+}
+
+// ValidatePointsSetting 校验后台提交的产品积分规则是否合法，返回空字符串表示通过。
+func ValidatePointsSetting(setting PointsSetting) string {
+	if setting.ActivityMaxPoints < 0 || setting.ActivityMaxPoints.Centi() > MaxPointCenti {
+		return "活动积分上限必须为非负数且不超过安全上限"
+	}
+	if setting.ActivityExpireDays < 1 || setting.ActivityExpireDays > MaxActivityPointsExpireDays {
+		return "活动积分有效天数必须在 1~3650 之间"
 	}
 	return ""
 }

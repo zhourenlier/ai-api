@@ -8,6 +8,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"project.com/pkg/httpx"
+	"project.com/services/admin/api/v1/httpkit"
 	"project.com/services/admin/internal/biz"
 	"project.com/services/admin/model"
 )
@@ -108,14 +109,12 @@ func (m *AuthMiddleware) Audit(permission, action, targetType string) gin.Handle
 		codeValue, _ := ctx.Get(httpx.ResponseCodeKey)
 		code, _ := codeValue.(string)
 		targetID := ctx.Param("id")
-		if generated, exists := ctx.Get("admin_audit_target_id"); exists {
+		if generated, exists := ctx.Get(httpkit.AuditTargetIDKey); exists {
 			if generatedID, valid := generated.(string); valid {
 				targetID = generatedID
 			}
 		}
-		requestIDValue, _ := ctx.Get(httpx.RequestIDKey)
-		requestID, _ := requestIDValue.(string)
-		meta := model.RequestMeta{RequestID: requestID, IP: ctx.ClientIP(), UserAgent: ctx.GetHeader("User-Agent")}
+		meta := httpkit.RequestMeta(ctx)
 		m.audit.Record(ctx.Request.Context(), biz.AuditRecordInput{
 			Principal:  principal,
 			Permission: permission,
@@ -133,13 +132,5 @@ func (m *AuthMiddleware) Audit(permission, action, targetType string) gin.Handle
 
 // writeError 将认证或授权领域错误转换为统一 HTTP 响应。
 func writeError(ctx *gin.Context, err error) {
-	if typed, ok := model.AsError(err); ok {
-		status := map[model.ErrorKind]int{model.ErrorInvalid: http.StatusBadRequest, model.ErrorUnauthenticated: http.StatusUnauthorized, model.ErrorForbidden: http.StatusForbidden, model.ErrorNotFound: http.StatusNotFound, model.ErrorConflict: http.StatusConflict, model.ErrorInternal: http.StatusInternalServerError}[typed.Kind]
-		if status == 0 {
-			status = http.StatusInternalServerError
-		}
-		httpx.Failure(ctx, status, typed.Code, typed.Message)
-		return
-	}
-	httpx.Failure(ctx, http.StatusInternalServerError, "INTERNAL_ERROR", "服务暂时不可用")
+	httpkit.WriteError(ctx, err)
 }

@@ -39,7 +39,7 @@ func NewProductUserRepository(manager *productdata.ProductDBManager, admins *def
 
 // List 查询指定产品子库中的用户分页列表。
 func (r *productUserRepository) List(ctx context.Context, productID int, filter model.ProductUserListFilter, page model.Page) ([]model.ProductUser, int, error) {
-	db, err := openManagedProductDB(ctx, r.manager, productID)
+	db, err := OpenProductDB(ctx, r.manager, productID)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -62,7 +62,7 @@ func (r *productUserRepository) List(ctx context.Context, productID int, filter 
 
 // GetByID 查询指定产品子库中的单个用户详情。
 func (r *productUserRepository) GetByID(ctx context.Context, productID, userID int) (model.ProductUser, error) {
-	db, err := openManagedProductDB(ctx, r.manager, productID)
+	db, err := OpenProductDB(ctx, r.manager, productID)
 	if err != nil {
 		return model.ProductUser{}, err
 	}
@@ -75,7 +75,7 @@ func (r *productUserRepository) GetByID(ctx context.Context, productID, userID i
 
 // Create 在指定产品子库单事务创建用户并写入操作日志。
 func (r *productUserRepository) Create(ctx context.Context, productID int, input model.ProductUserCreateInput, passwordHash string, actor model.ProductUserActor) (model.ProductUser, error) {
-	db, err := openManagedProductDB(ctx, r.manager, productID)
+	db, err := OpenProductDB(ctx, r.manager, productID)
 	if err != nil {
 		return model.ProductUser{}, err
 	}
@@ -104,7 +104,7 @@ func (r *productUserRepository) Update(
 	opType int,
 	actor model.ProductUserActor,
 ) (model.ProductUser, error) {
-	db, err := openManagedProductDB(ctx, r.manager, productID)
+	db, err := OpenProductDB(ctx, r.manager, productID)
 	if err != nil {
 		return model.ProductUser{}, err
 	}
@@ -128,7 +128,7 @@ func (r *productUserRepository) Update(
 
 // ResetPassword 在指定产品子库单事务重置用户密码、吊销全部在线会话并写入操作日志。
 func (r *productUserRepository) ResetPassword(ctx context.Context, productID, userID int, passwordHash string, actor model.ProductUserActor) error {
-	db, err := openManagedProductDB(ctx, r.manager, productID)
+	db, err := OpenProductDB(ctx, r.manager, productID)
 	if err != nil {
 		return err
 	}
@@ -143,7 +143,7 @@ func (r *productUserRepository) ResetPassword(ctx context.Context, productID, us
 
 // Cancel 在指定产品子库单事务注销用户、写入完整备份日志、清空唯一字段并吊销全部会话。
 func (r *productUserRepository) Cancel(ctx context.Context, productID, userID int, reason string, actor model.ProductUserActor) (model.ProductUser, error) {
-	db, err := openManagedProductDB(ctx, r.manager, productID)
+	db, err := OpenProductDB(ctx, r.manager, productID)
 	if err != nil {
 		return model.ProductUser{}, err
 	}
@@ -156,7 +156,7 @@ func (r *productUserRepository) Cancel(ctx context.Context, productID, userID in
 
 // ListOperationLogs 按游标分页查询指定用户的操作与注销备份日志，并批量补齐管理员操作人名称。
 func (r *productUserRepository) ListOperationLogs(ctx context.Context, productID, userID, cursorID, limit int) (model.ProductUserOperationLogPage, error) {
-	db, err := openManagedProductDB(ctx, r.manager, productID)
+	db, err := OpenProductDB(ctx, r.manager, productID)
 	if err != nil {
 		return model.ProductUserOperationLogPage{}, err
 	}
@@ -194,7 +194,7 @@ func (r *productUserRepository) ListOperationLogs(ctx context.Context, productID
 
 // ListSessions 分页查询指定用户的在线设备或全部登录会话记录。
 func (r *productUserRepository) ListSessions(ctx context.Context, productID, userID int, activeOnly bool, page model.Page) ([]model.ProductUserSession, int, error) {
-	db, err := openManagedProductDB(ctx, r.manager, productID)
+	db, err := OpenProductDB(ctx, r.manager, productID)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -227,7 +227,7 @@ func (r *productUserRepository) ListSessions(ctx context.Context, productID, use
 
 // RevokeSessions 强制下线指定用户的单个或全部在线会话并写入操作日志。
 func (r *productUserRepository) RevokeSessions(ctx context.Context, productID, userID int, sessionID string, actor model.ProductUserActor) error {
-	db, err := openManagedProductDB(ctx, r.manager, productID)
+	db, err := OpenProductDB(ctx, r.manager, productID)
 	if err != nil {
 		return err
 	}

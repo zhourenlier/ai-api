@@ -35,6 +35,11 @@ const (
 	CaptchaGenerated          Counter = "captcha_generated_total"
 	CaptchaVerified           Counter = "captcha_verified_total"
 	CaptchaVerifyFailures     Counter = "captcha_verify_failures_total"
+	PointOpsEnqueued          Counter = "point_ops_enqueued_total"
+	PointOpsSucceeded         Counter = "point_ops_succeeded_total"
+	PointOpsFailed            Counter = "point_ops_failed_total"
+	PointFreezeTimeouts       Counter = "point_freeze_timeouts_total"
+	PointHistoryPurged        Counter = "point_history_purged_total"
 )
 
 // Metrics 维护固定集合的无锁原子计数器。
@@ -53,6 +58,7 @@ func NewMetrics() *Metrics {
 		SMSSendRequested, SMSDispatched, SMSCodeVerified, SMSCodeVerifyFailures,
 		EmailSendRequested, EmailDispatched, EmailCodeVerified, EmailCodeVerifyFailures,
 		CaptchaGenerated, CaptchaVerified, CaptchaVerifyFailures,
+		PointOpsEnqueued, PointOpsSucceeded, PointOpsFailed, PointFreezeTimeouts, PointHistoryPurged,
 	} {
 		values[name] = &atomic.Uint64{}
 	}

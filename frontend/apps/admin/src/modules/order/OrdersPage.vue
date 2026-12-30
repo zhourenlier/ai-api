@@ -1,10 +1,10 @@
 <script setup lang="ts">
+import ProductContextBanner from '../../shared/ProductContextBanner.vue';
 import RequestErrorAlert from '../../shared/RequestErrorAlert.vue';
 import { formatCents, useOrdersPage } from './useOrdersPage';
 
 const {
   session,
-  productStore,
   activeTab,
   loading,
   error,
@@ -92,13 +92,7 @@ const CALLBACK_STATUS_LABELS: Record<number, string> = {
       </div>
     </div>
 
-    <el-alert
-      v-if="!productStore.currentProductKey"
-      type="warning"
-      :closable="false"
-      title="请先在顶部产品切换器中选择一个已就绪的产品。"
-      style="margin-bottom: 16px"
-    />
+    <ProductContextBanner />
     <RequestErrorAlert :error="error" />
 
     <el-tabs v-model="activeTab">
@@ -354,11 +348,7 @@ const CALLBACK_STATUS_LABELS: Record<number, string> = {
         <el-descriptions :column="1" border size="small">
           <el-descriptions-item label="订单号">{{ detailOrder.orderNo }}</el-descriptions-item>
           <el-descriptions-item v-if="detailOrder.duplicateOfOrderNo" label="重复付款来源单">
-            <el-button
-              link
-              type="primary"
-              @click="jumpToOrderNo(detailOrder.duplicateOfOrderNo)"
-            >
+            <el-button link type="primary" @click="jumpToOrderNo(detailOrder.duplicateOfOrderNo)">
               {{ detailOrder.duplicateOfOrderNo }}
             </el-button>
           </el-descriptions-item>

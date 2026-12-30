@@ -8,7 +8,6 @@ import (
 
 	defaultdata "project.com/data/default"
 	productdata "project.com/data/product"
-	sharedmodel "project.com/model"
 	"project.com/pkg/messaging"
 	"project.com/pkg/paygateway"
 )
@@ -82,26 +81,44 @@ func (r *orderReconciler) Run(ctx context.Context) error {
 
 // reconcileOnce 串行遍历全部就绪产品子库，分别补发滞留待履约单与到期外部回调任务。
 func (r *orderReconciler) reconcileOnce(ctx context.Context) {
-	items, err := r.products.ListMigrated(ctx)
-	if err != nil {
+	now := time.Now().UTC()
+	if _, err := forEachReadyProductDB(ctx, r.products, r.manager, r.logger, "", func(prodCtx context.Context, prod readyProductItem) (int64, error) {
+		r.reconcileStuckFulfillments(prodCtx, prod.ID, prod.ProductKey, prod.QueueMode, prod.DB, now)
+		r.reconcileDueCallbacks(prodCtx, prod.ID, prod.ProductKey, prod.QueueMode, prod.DB, now)
+		r.reconcileProcessingRefunds(prodCtx, prod.ID, prod.ProductKey, prod.QueueMode, prod.DB, now)
+		r.reconcileStuckPointOps(prodCtx, prod.ID, prod.ProductKey, prod.QueueMode, prod.DB, now)
+		return 0, nil
+	}); err != nil && ctx.Err() == nil {
 		r.logger.Warn("order reconciler list migrated products failed", "error", err)
+	}
+}
+
+// reconcileStuckPointOps 扫描并补发滞留超过 1 分钟仍处于处理中的积分操作单，防止极端投递异常导致在途额度长期占用。
+func (r *orderReconciler) reconcileStuckPointOps(
+	ctx context.Context,
+	productID int,
+	productKey, queueMode string,
+	db *productdata.ProductData,
+	now time.Time,
+) {
+	rows, err := db.UserPointOps().ListStuckPending(ctx, now.Add(-orderCallbackPendingGrace), orderReconcileBatchPerProd)
+	if err != nil || len(rows) == 0 {
 		return
 	}
-	now := time.Now().UTC()
-	for _, prod := range items {
-		if ctx.Err() != nil {
-			return
-		}
-		if prod.Status != sharedmodel.ProductStatusReady {
+	for _, op := range rows {
+		evt, evtErr := messaging.NewProductEvent(messaging.EventPointsOperationRequested, productID, "reconciler", messaging.PointsOperationPayload{
+			OpID:           op.ID,
+			OpNo:           op.OpNo,
+			UserID:         op.UserID,
+			OpType:         op.OpType,
+			IdempotencyKey: op.IdempotencyKey,
+		})
+		if evtErr != nil {
 			continue
 		}
-		db, openErr := r.manager.Get(ctx, prod.ID)
-		if openErr != nil {
-			continue
+		if pubErr := r.publisher.Publish(ctx, evt, queueMode, productKey); pubErr != nil {
+			r.logger.Warn("reconciler republish stuck point op failed", "product_id", productID, "op_no", op.OpNo, "error", pubErr)
 		}
-		r.reconcileStuckFulfillments(ctx, prod.ID, prod.ProductKey, prod.QueueMode, db, now)
-		r.reconcileDueCallbacks(ctx, prod.ID, prod.ProductKey, prod.QueueMode, db, now)
-		r.reconcileProcessingRefunds(ctx, prod.ID, prod.ProductKey, prod.QueueMode, db, now)
 	}
 }
 

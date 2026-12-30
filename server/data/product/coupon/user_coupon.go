@@ -67,15 +67,33 @@ func (p *UserCouponProvider) List(ctx context.Context, filter UserCouponListFilt
 	return items, total, err
 }
 
-// GetByID 按主键 ID 查询单张用户持券记录。
+// GetByID 按主键 ID 查询单张用户持券记录（命中各分区复合主键首列 id 索引）。
 func (p *UserCouponProvider) GetByID(ctx context.Context, id int) (*ent.UserCoupon, error) {
-	return p.client.UserCoupon.Get(ctx, id)
+	return p.client.UserCoupon.Query().Where(usercoupon.IDEQ(id)).Only(ctx)
+}
+
+// GetByUserAndID 按用户 ID 与持券主键查询单张记录，触发 PostgreSQL Hash 单分区裁剪（1/20）。
+func (p *UserCouponProvider) GetByUserAndID(ctx context.Context, userID, id int) (*ent.UserCoupon, error) {
+	return p.client.UserCoupon.Query().
+		Where(usercoupon.UserIDEQ(userID), usercoupon.IDEQ(id)).
+		Only(ctx)
 }
 
 // GetByIDForUpdate 在事务内加行级悲观锁查询单张用户持券记录，防止并发下单双花或并发核销冲突。
 func (p *UserCouponProvider) GetByIDForUpdate(ctx context.Context, id int) (*ent.UserCoupon, error) {
 	return p.client.UserCoupon.Query().
 		Where(
+			usercoupon.IDEQ(id),
+			predicate.UserCoupon(func(s *sql.Selector) { s.ForUpdate() }),
+		).
+		Only(ctx)
+}
+
+// GetByUserAndIDForUpdate 在事务内按用户 ID 与持券主键裁剪单分区（1/20）并加行级悲观锁查询。
+func (p *UserCouponProvider) GetByUserAndIDForUpdate(ctx context.Context, userID, id int) (*ent.UserCoupon, error) {
+	return p.client.UserCoupon.Query().
+		Where(
+			usercoupon.UserIDEQ(userID),
 			usercoupon.IDEQ(id),
 			predicate.UserCoupon(func(s *sql.Selector) { s.ForUpdate() }),
 		).
@@ -101,10 +119,11 @@ func (p *UserCouponProvider) Create(ctx context.Context, couponID, userID int, e
 		Save(ctx)
 }
 
-// LockForOrder 在创建临时订单事务内将未使用的用户券原子标记为待付单占用中（status=1）并绑定订单号。
-func (p *UserCouponProvider) LockForOrder(ctx context.Context, id int, orderNo string, now time.Time) (int, error) {
+// LockForOrder 在创建临时订单事务内按单分区裁剪（user_id + id）将未使用的用户券原子标记为待付单占用中（status=1）。
+func (p *UserCouponProvider) LockForOrder(ctx context.Context, userID, id int, orderNo string, now time.Time) (int, error) {
 	return p.client.UserCoupon.Update().
 		Where(
+			usercoupon.UserIDEQ(userID),
 			usercoupon.IDEQ(id),
 			usercoupon.StatusEQ(sharedmodel.UserCouponStatusUnused),
 			usercoupon.ExpireAtGT(now),
@@ -115,10 +134,11 @@ func (p *UserCouponProvider) LockForOrder(ctx context.Context, id int, orderNo s
 		Save(ctx)
 }
 
-// MarkUsed 在支付成功事务内将已占用（或兼容未使用）的用户券标记为已核销（status=2）。
-func (p *UserCouponProvider) MarkUsed(ctx context.Context, id int, orderNo string, usedAt time.Time) (int, error) {
+// MarkUsed 在支付成功事务内按单分区裁剪（user_id + id）将已占用的用户券标记为已核销（status=2）。
+func (p *UserCouponProvider) MarkUsed(ctx context.Context, userID, id int, orderNo string, usedAt time.Time) (int, error) {
 	return p.client.UserCoupon.Update().
 		Where(
+			usercoupon.UserIDEQ(userID),
 			usercoupon.IDEQ(id),
 			usercoupon.OrderNoEQ(orderNo),
 			usercoupon.StatusEQ(sharedmodel.UserCouponStatusLocked),
@@ -129,10 +149,11 @@ func (p *UserCouponProvider) MarkUsed(ctx context.Context, id int, orderNo strin
 		Save(ctx)
 }
 
-// ReturnFromRefund 在正式订单退款队列事务内将已核销优惠券原路退回为未使用（status=0），保持原 expire_at 不变。
-func (p *UserCouponProvider) ReturnFromRefund(ctx context.Context, id int, orderNo string, now time.Time) (int, error) {
+// ReturnFromRefund 在正式订单退款队列事务内按单分区裁剪（user_id + id）将已核销优惠券原路退回为未使用（status=0）。
+func (p *UserCouponProvider) ReturnFromRefund(ctx context.Context, userID, id int, orderNo string, now time.Time) (int, error) {
 	return p.client.UserCoupon.Update().
 		Where(
+			usercoupon.UserIDEQ(userID),
 			usercoupon.IDEQ(id),
 			usercoupon.OrderNoEQ(orderNo),
 			usercoupon.StatusEQ(sharedmodel.UserCouponStatusUsed),

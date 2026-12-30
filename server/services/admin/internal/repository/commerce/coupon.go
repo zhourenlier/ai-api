@@ -9,6 +9,7 @@ import (
 	coupondata "project.com/data/product/coupon"
 	productent "project.com/data/product/ent"
 	sharedmodel "project.com/model"
+	adminrepo "project.com/services/admin/internal/repository"
 	"project.com/services/admin/model"
 )
 
@@ -263,20 +264,7 @@ func (r *couponRepository) ListUsages(ctx context.Context, productID int, filter
 
 // openAdminProductDB 统一经 ProductDBManager 获取产品子库连接池并转换连接状态错误为管理端领域错误。
 func openAdminProductDB(ctx context.Context, manager *productdata.ProductDBManager, productID int) (*productdata.ProductData, error) {
-	db, err := manager.Get(ctx, productID)
-	if err == nil {
-		return db, nil
-	}
-	switch {
-	case errors.Is(err, productdata.ErrProductNotFound):
-		return nil, model.NewError(model.ErrorNotFound, "PRODUCT_NOT_FOUND", "指定产品不存在")
-	case errors.Is(err, productdata.ErrProductNotReady):
-		return nil, model.NewError(model.ErrorForbidden, "PRODUCT_UNAVAILABLE", "指定产品尚未就绪或已停用")
-	case errors.Is(err, productdata.ErrProductDBUnavailable):
-		return nil, model.WrapError(model.ErrorUnavailable, "PRODUCT_DB_UNAVAILABLE", "目标产品数据库暂不可用", err)
-	default:
-		return nil, model.WrapError(model.ErrorInternal, "INTERNAL_ERROR", "服务暂时不可用", err)
-	}
+	return adminrepo.OpenProductDB(ctx, manager, productID)
 }
 
 // loadCouponMapByIDs 批量按主键 ID 集合加载优惠券模板映射表，消除列表组装时的 N+1 查询。

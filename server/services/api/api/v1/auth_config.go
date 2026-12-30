@@ -1,8 +1,6 @@
 package v1
 
 import (
-	"net/http"
-
 	"github.com/gin-gonic/gin"
 	"project.com/pkg/httpmw"
 	"project.com/pkg/httpx"
@@ -32,9 +30,8 @@ func NewAuthConfigServer(configs AuthConfigService, store storage.Storage) *Auth
 
 // GetConfig 返回当前产品的账号密码注册与登录开关状态，供前端控制入口展示。
 func (s *AuthConfigServer) GetConfig(ctx *gin.Context) {
-	prod, ok := httpmw.GetProductContext(ctx)
+	prod, ok := httpmw.RequireProductContext(ctx)
 	if !ok {
-		httpx.Failure(ctx, http.StatusBadRequest, "PRODUCT_KEY_REQUIRED", "请求头缺少产品标识 X-Product-Key")
 		return
 	}
 	cfg, err := s.configs.GetConfig(ctx.Request.Context(), model.ProductTarget{

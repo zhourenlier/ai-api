@@ -9,6 +9,7 @@ import (
 	"project.com/data/product/ent"
 	"project.com/data/product/ent/user"
 	"project.com/data/product/ent/usersession"
+	"project.com/data/product/point"
 	sharedmodel "project.com/model"
 )
 
@@ -167,7 +168,19 @@ func (d *ProductData) CancelUserWithLog(ctx context.Context, userID int, reason 
 		if bindErr != nil {
 			return bindErr
 		}
+		pointsSnap, pointErr := point.SettleUserCancellationTx(ctx, tx.client, point.UserCancelPointsInput{
+			UserID:       userID,
+			OperatorType: actor.OperatorType,
+			OperatorID:   actor.OperatorID,
+			Reason:       strings.TrimSpace(reason),
+			SQLDB:        tx.sqlDB,
+			Now:          now,
+		})
+		if pointErr != nil {
+			return pointErr
+		}
 		backup := buildUserCancelBackup(current, bindings)
+		backup["points_snapshot"] = pointsSnap
 		logParams := map[string]any{
 			"backup": backup,
 			"reason": strings.TrimSpace(reason),

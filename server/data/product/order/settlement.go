@@ -114,7 +114,7 @@ func SettleTempOrderTx(ctx context.Context, txClient *ent.Client, sqlDB *stdsql.
 	if temp.UserCouponID > 0 {
 		ucProv := coupon.NewUserCouponProvider(txClient)
 		usageProv := coupon.NewCouponUsageProvider(txClient)
-		if _, err = ucProv.MarkUsed(ctx, temp.UserCouponID, created.OrderNo, paidAt); err != nil {
+		if _, err = ucProv.MarkUsed(ctx, temp.UserID, temp.UserCouponID, created.OrderNo, paidAt); err != nil {
 			return nil, err
 		}
 		if _, err = usageProv.Create(ctx, coupon.UsageCreateInput{

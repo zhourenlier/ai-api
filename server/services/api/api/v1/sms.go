@@ -33,9 +33,8 @@ func NewSmsServer(sms SmsService) *SmsServer {
 
 // Send 受理统一短信验证码发送请求（必传手机号与场景类型；bind 场景需携带登录态），异步推入独立 sms 队列。
 func (s *SmsServer) Send(ctx *gin.Context) {
-	prod, ok := httpmw.GetProductContext(ctx)
+	prod, ok := httpmw.RequireProductContext(ctx)
 	if !ok {
-		httpx.Failure(ctx, http.StatusBadRequest, "PRODUCT_KEY_REQUIRED", "请求头缺少产品标识 X-Product-Key")
 		return
 	}
 	var body smsSendRequest
@@ -51,8 +50,7 @@ func (s *SmsServer) Send(ctx *gin.Context) {
 		}
 		skipCaptcha = principal.Internal
 	}
-	requestID, _ := ctx.Get(httpx.RequestIDKey)
-	requestIDValue, _ := requestID.(string)
+	requestIDValue := httpx.RequestID(ctx)
 	result, err := s.sms.Send(ctx.Request.Context(), productTarget(prod), model.SmsSendInput{
 		Phone:          body.Phone,
 		Scene:          body.Scene,

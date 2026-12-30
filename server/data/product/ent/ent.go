@@ -31,6 +31,8 @@ import (
 	"project.com/data/product/ent/usermembership"
 	"project.com/data/product/ent/useroauthbinding"
 	"project.com/data/product/ent/useroperationlog"
+	"project.com/data/product/ent/userpoint"
+	"project.com/data/product/ent/userpointop"
 	"project.com/data/product/ent/usersession"
 )
 
@@ -111,6 +113,8 @@ func checkColumn(t, c string) error {
 			usermembership.Table:   usermembership.ValidColumn,
 			useroauthbinding.Table: useroauthbinding.ValidColumn,
 			useroperationlog.Table: useroperationlog.ValidColumn,
+			userpoint.Table:        userpoint.ValidColumn,
+			userpointop.Table:      userpointop.ValidColumn,
 			usersession.Table:      usersession.ValidColumn,
 		})
 	})

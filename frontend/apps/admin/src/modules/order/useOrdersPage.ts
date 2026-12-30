@@ -1,7 +1,7 @@
 /**
  * 模块说明：管理后台订单、临时单、退款、滞留履约重推及异步回调配置监控组合式逻辑。
  */
-import { ElMessage, ElMessageBox } from 'element-plus';
+import { ElMessage } from 'element-plus';
 import { onMounted, reactive, ref, watch } from 'vue';
 import type {
   AdminOrder,
@@ -10,13 +10,14 @@ import type {
   AdminTempOrder,
 } from '@project/api-client';
 import { useAdminApi } from '../../app/services';
+import { formatMoneyCents } from '../../shared/format';
+import { runWithConfirm, runWithPrompt } from '../../shared/useConfirmMutation';
 import { useAdminSessionStore } from '../auth/session';
 import { useAdminProductStore } from '../product/product-store';
 
 /** 将整数分格式化为两位小数金额。 */
 export function formatCents(cents: number, currency = 'CNY'): string {
-  const symbol = currency === 'CNY' ? '¥' : `${currency} `;
-  return `${symbol}${(cents / 100).toFixed(2)}`;
+  return formatMoneyCents(cents, currency);
 }
 
 /** 管理端订单、退款与外部回调监控页逻辑。 */
@@ -117,36 +118,31 @@ export function useOrdersPage() {
 
   /** 对已支付正式订单发起整单退款。 */
   async function handleRefund(row: AdminOrder) {
-    const { value: reason } = await ElMessageBox.prompt(
-      `确认对订单 ${row.orderNo} 发起整单退款吗？系统将异步回收会员权益并原路退回优惠券。`,
-      '订单退款确认',
-      { inputPlaceholder: '请输入退款原因（可选）' },
-    );
-    try {
-      await api.refundOrder(row.id, { reason: reason || '' });
-      ElMessage.success('退款已受理，正在异步回收权益并退券');
-      await loadCurrentTab();
-    } catch (err) {
-      error.value = err;
-    }
+    await runWithPrompt({
+      message: `确认对订单 ${row.orderNo} 发起整单退款吗？系统将异步回收会员权益并原路退回优惠券。`,
+      title: '订单退款确认',
+      inputPlaceholder: '请输入退款原因（可选）',
+      action: async (reason) => {
+        await api.refundOrder(row.id, { reason: reason || '' });
+      },
+      successMessage: '退款已受理，正在异步回收权益并退券',
+      onSuccess: loadCurrentTab,
+      errorRef: error,
+    });
   }
 
   /** 对滞留待履约或履约失败的正式订单手动重推异步履约。 */
   async function handleRetryFulfill(row: AdminOrder) {
-    await ElMessageBox.confirm(
-      `确认为订单 ${row.orderNo} 重新投递异步履约事件吗？`,
-      '重推履约确认',
-      {
-        type: 'warning',
+    await runWithConfirm({
+      message: `确认为订单 ${row.orderNo} 重新投递异步履约事件吗？`,
+      title: '重推履约确认',
+      action: async () => {
+        await api.retryOrderFulfill(row.id);
       },
-    );
-    try {
-      await api.retryOrderFulfill(row.id);
-      ElMessage.success('已重新投递履约事件');
-      await loadCurrentTab();
-    } catch (err) {
-      error.value = err;
-    }
+      successMessage: '已重新投递履约事件',
+      onSuccess: loadCurrentTab,
+      errorRef: error,
+    });
   }
 
   /** 保存全局统一支付/退款异步回调设置（留空或掩码不覆盖原密钥）。 */

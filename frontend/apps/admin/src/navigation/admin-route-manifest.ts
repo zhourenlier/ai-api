@@ -31,6 +31,7 @@ export type AdminRouteKey =
   | 'pointsPlans'
   | 'coupons'
   | 'membershipGrants'
+  | 'points'
   | 'orders'
   | 'admins'
   | 'groups'
@@ -159,6 +160,15 @@ export const ADMIN_ROUTE_MANIFEST: Record<AdminRouteKey, AdminRouteManifestEntry
     path: '/membership-grants',
     title: '会员授权',
     meta: { requiresAuth: true, requiredPermissions: ['product.membership.read'] },
+  },
+  points: {
+    key: 'points',
+    component: () => import('../modules/point/PointsPage.vue'),
+    menu: { group: '套餐', icon: Coin },
+    name: 'points',
+    path: '/points',
+    title: '会员积分',
+    meta: { requiresAuth: true, requiredPermissions: ['product.points.read'] },
   },
   orders: {
     key: 'orders',

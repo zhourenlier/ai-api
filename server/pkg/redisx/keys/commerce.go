@@ -51,3 +51,13 @@ func PaymentChannelsSetting(productID int) string {
 func OAuthAppSecretByAppID(provider int, appID string) string {
 	return fmt.Sprintf("master:oauth_app:secret:%d:%s", provider, appID)
 }
+
+// UserPointsSummary 构造单个产品下指定用户实时积分余额汇总的 Redis 缓存键。
+func UserPointsSummary(productID, userID int) string {
+	return fmt.Sprintf("product:%d:points:summary:%d", productID, userID)
+}
+
+// PointsSetting 构造单个产品下活动积分上限与有效天数规则的 Redis 缓存键。
+func PointsSetting(productID int) string {
+	return fmt.Sprintf("product:%d:setting:points", productID)
+}

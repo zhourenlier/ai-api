@@ -109,8 +109,8 @@ func TestSMSModelRulesAndRedisKeys(t *testing.T) {
 
 func TestSMSTopologyAndRouting(t *testing.T) {
 	topology := messaging.BuildTopology(conf.RabbitMQ{Prefix: "demo"})
-	if len(topology.AllQueues()) != 4 {
-		t.Fatalf("expected 4 queues (platform, product, sms, email), got %d", len(topology.AllQueues()))
+	if len(topology.AllQueues()) != 5 {
+		t.Fatalf("expected 5 queues (platform, product, sms, email, points), got %d", len(topology.AllQueues()))
 	}
 	if topology.SMS.WorkQueue != "demo.sms.worker" || topology.SMS.RetryQueue != "demo.sms.worker.retry" || topology.SMS.DeadQueue != "demo.sms.worker.dead" {
 		t.Fatalf("unexpected sms queue names: %+v", topology.SMS)

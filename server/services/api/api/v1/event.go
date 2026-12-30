@@ -33,9 +33,8 @@ func NewEventServer(events EventService) *EventServer {
 
 // Report 接收客户端事件上报，自动读取经中间件校验（并可能由登录 Token 覆盖）的设备码并异步投递消费队列，返回 HTTP 202。
 func (s *EventServer) Report(ctx *gin.Context) {
-	prod, ok := httpmw.GetProductContext(ctx)
+	prod, ok := httpmw.RequireProductContext(ctx)
 	if !ok {
-		httpx.Failure(ctx, http.StatusBadRequest, "PRODUCT_KEY_REQUIRED", "请求头缺少产品标识 X-Product-Key")
 		return
 	}
 	deviceCode := httpmw.GetDeviceCode(ctx)

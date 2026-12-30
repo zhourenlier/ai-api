@@ -356,6 +356,11 @@ var (
 				Unique:  true,
 				Columns: []*schema.Column{ProcessedMessagesColumns[1], ProcessedMessagesColumns[2]},
 			},
+			{
+				Name:    "processedmessage_processed_at",
+				Unique:  false,
+				Columns: []*schema.Column{ProcessedMessagesColumns[3]},
+			},
 		},
 	}
 	// SettingsColumns holds the columns for the "settings" table.
@@ -670,6 +675,97 @@ var (
 			},
 		},
 	}
+	// UserPointsColumns holds the columns for the "user_points" table.
+	UserPointsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "user_id", Type: field.TypeInt},
+		{Name: "point_type", Type: field.TypeInt, SchemaType: map[string]string{"postgres": "smallint"}},
+		{Name: "biz_type", Type: field.TypeInt, SchemaType: map[string]string{"postgres": "smallint"}},
+		{Name: "total_centi", Type: field.TypeInt64, Default: 0},
+		{Name: "balance_centi", Type: field.TypeInt64, Default: 0},
+		{Name: "frozen_centi", Type: field.TypeInt64, Default: 0},
+		{Name: "expire_at", Type: field.TypeTime, Nullable: true},
+		{Name: "status", Type: field.TypeInt, Default: 1, SchemaType: map[string]string{"postgres": "smallint"}},
+		{Name: "source_ref", Type: field.TypeString, Size: 128, Default: ""},
+		{Name: "remark", Type: field.TypeString, Size: 255, Default: ""},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+	}
+	// UserPointsTable holds the schema information for the "user_points" table.
+	UserPointsTable = &schema.Table{
+		Name:       "user_points",
+		Columns:    UserPointsColumns,
+		PrimaryKey: []*schema.Column{UserPointsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "userpoint_user_id_point_type_status",
+				Unique:  false,
+				Columns: []*schema.Column{UserPointsColumns[1], UserPointsColumns[2], UserPointsColumns[8]},
+			},
+			{
+				Name:    "userpoint_user_id_source_ref",
+				Unique:  false,
+				Columns: []*schema.Column{UserPointsColumns[1], UserPointsColumns[9]},
+			},
+			{
+				Name:    "userpoint_point_type_status_expire_at",
+				Unique:  false,
+				Columns: []*schema.Column{UserPointsColumns[2], UserPointsColumns[8], UserPointsColumns[7]},
+			},
+		},
+	}
+	// UserPointOpsColumns holds the columns for the "user_point_ops" table.
+	UserPointOpsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "op_no", Type: field.TypeString, Unique: true, Size: 40},
+		{Name: "user_id", Type: field.TypeInt},
+		{Name: "op_type", Type: field.TypeInt, SchemaType: map[string]string{"postgres": "smallint"}},
+		{Name: "biz_type", Type: field.TypeInt, Default: 0, SchemaType: map[string]string{"postgres": "smallint"}},
+		{Name: "idempotency_key", Type: field.TypeString, Unique: true, Size: 128},
+		{Name: "ref_idempotency_key", Type: field.TypeString, Size: 128, Default: ""},
+		{Name: "points_centi", Type: field.TypeInt64},
+		{Name: "actual_centi", Type: field.TypeInt64, Default: 0},
+		{Name: "refunded_centi", Type: field.TypeInt64, Default: 0},
+		{Name: "swap_perm_pending_centi", Type: field.TypeInt64, Default: 0},
+		{Name: "status", Type: field.TypeInt, Default: 1, SchemaType: map[string]string{"postgres": "smallint"}},
+		{Name: "allocations", Type: field.TypeJSON, Nullable: true},
+		{Name: "point_type", Type: field.TypeInt, Default: 0, SchemaType: map[string]string{"postgres": "smallint"}},
+		{Name: "expire_days", Type: field.TypeInt, Default: 0},
+		{Name: "scene", Type: field.TypeString, Size: 64, Default: ""},
+		{Name: "remark", Type: field.TypeString, Size: 255, Default: ""},
+		{Name: "operator_type", Type: field.TypeInt, Default: 1, SchemaType: map[string]string{"postgres": "smallint"}},
+		{Name: "operator_id", Type: field.TypeInt, Default: 0},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "completed_at", Type: field.TypeTime, Nullable: true},
+	}
+	// UserPointOpsTable holds the schema information for the "user_point_ops" table.
+	UserPointOpsTable = &schema.Table{
+		Name:       "user_point_ops",
+		Columns:    UserPointOpsColumns,
+		PrimaryKey: []*schema.Column{UserPointOpsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "userpointop_user_id_op_type_status",
+				Unique:  false,
+				Columns: []*schema.Column{UserPointOpsColumns[2], UserPointOpsColumns[3], UserPointOpsColumns[11]},
+			},
+			{
+				Name:    "userpointop_status_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{UserPointOpsColumns[11], UserPointOpsColumns[19]},
+			},
+			{
+				Name:    "userpointop_status_completed_at",
+				Unique:  false,
+				Columns: []*schema.Column{UserPointOpsColumns[11], UserPointOpsColumns[20]},
+			},
+			{
+				Name:    "userpointop_ref_idempotency_key",
+				Unique:  false,
+				Columns: []*schema.Column{UserPointOpsColumns[6]},
+			},
+		},
+	}
 	// UserSessionsColumns holds the columns for the "user_sessions" table.
 	UserSessionsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString, Size: 64},
@@ -739,9 +835,17 @@ var (
 		UserMembershipsTable,
 		UserOauthBindingsTable,
 		UserOperationLogsTable,
+		UserPointsTable,
+		UserPointOpsTable,
 		UserSessionsTable,
 	}
 )
 
 func init() {
+	UserPointsTable.Annotation = &entsql.Annotation{
+		Table: "user_points",
+	}
+	UserPointOpsTable.Annotation = &entsql.Annotation{
+		Table: "user_point_ops",
+	}
 }

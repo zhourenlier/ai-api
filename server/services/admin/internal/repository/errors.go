@@ -1,11 +1,32 @@
 package repository
 
 import (
+	"context"
 	"errors"
+
 	"project.com/data/default/ent"
 	"project.com/data/default/operate"
+	productdata "project.com/data/product"
 	"project.com/services/admin/model"
 )
+
+// OpenProductDB 经 ProductDBManager 获取复用的产品子库连接池，并映射管理端统一领域错误。
+func OpenProductDB(ctx context.Context, manager *productdata.ProductDBManager, productID int) (*productdata.ProductData, error) {
+	db, err := manager.Get(ctx, productID)
+	if err == nil {
+		return db, nil
+	}
+	switch {
+	case errors.Is(err, productdata.ErrProductNotFound):
+		return nil, model.NewError(model.ErrorNotFound, "PRODUCT_NOT_FOUND", "指定产品不存在")
+	case errors.Is(err, productdata.ErrProductNotReady):
+		return nil, model.NewError(model.ErrorForbidden, "PRODUCT_UNAVAILABLE", "指定产品尚未就绪或已停用")
+	case errors.Is(err, productdata.ErrProductDBUnavailable):
+		return nil, model.WrapError(model.ErrorUnavailable, "PRODUCT_DB_UNAVAILABLE", "目标产品数据库暂不可用", err)
+	default:
+		return nil, model.WrapError(model.ErrorInternal, "INTERNAL_ERROR", "服务暂时不可用", err)
+	}
+}
 
 // mapReadError 将持久化未找到错误转换为领域未找到错误。
 func mapReadError(err error) error {

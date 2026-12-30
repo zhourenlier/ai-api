@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useRouter } from 'vue-router';
+import ProductContextBanner from '../../shared/ProductContextBanner.vue';
 import RequestErrorAlert from '../../shared/RequestErrorAlert.vue';
 import {
   PRODUCT_USER_STATUS,
@@ -13,6 +15,7 @@ import {
   useProductUsersPage,
 } from './useProductUsersPage';
 
+const router = useRouter();
 const {
   session,
   productStore,
@@ -127,12 +130,8 @@ const {
       <el-button type="primary" @click="loadUsers(true)">查询</el-button>
     </div>
 
-    <el-alert
-      v-if="!productStore.currentProductKey"
-      type="warning"
-      :closable="false"
+    <ProductContextBanner
       title="请先在顶部产品切换器中选择一个已就绪的产品，或前往“产品管理”创建产品。"
-      style="margin-bottom: 16px"
     />
     <RequestErrorAlert :error="error" />
 
@@ -182,6 +181,15 @@ const {
               @click="openSessionsDrawer(row)"
             >
               设备
+            </el-button>
+            <el-button
+              v-if="session.hasPermissions(['product.points.read'])"
+              size="small"
+              type="primary"
+              plain
+              @click="router.push({ path: '/points', query: { userId: String(row.id) } })"
+            >
+              积分
             </el-button>
             <el-button
               v-if="session.hasPermissions(['product.user-log.read'])"

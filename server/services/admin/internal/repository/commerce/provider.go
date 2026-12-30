@@ -9,4 +9,5 @@ var ProviderSet = wire.NewSet(
 	NewMembershipRepository,
 	NewOrderRepository,
 	NewPaymentAccountRepository,
+	NewPointRepository,
 )

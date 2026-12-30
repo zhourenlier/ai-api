@@ -56,9 +56,8 @@ type oauthUnbindRequest struct {
 
 // AuthorizeLogin 发起未登录态第三方网页扫码或微信公众号 H5 授权跳转。
 func (s *OAuthServer) AuthorizeLogin(ctx *gin.Context) {
-	prod, ok := httpmw.GetProductContext(ctx)
+	prod, ok := httpmw.RequireProductContext(ctx)
 	if !ok {
-		httpx.Failure(ctx, http.StatusBadRequest, "PRODUCT_KEY_REQUIRED", "请求头缺少产品标识 X-Product-Key")
 		return
 	}
 	var body oauthAuthorizeRequest
@@ -82,9 +81,8 @@ func (s *OAuthServer) AuthorizeLogin(ctx *gin.Context) {
 
 // CallbackLogin 完成未登录态第三方网页扫码或微信公众号 H5 授权回调并签发双 Token。
 func (s *OAuthServer) CallbackLogin(ctx *gin.Context) {
-	prod, ok := httpmw.GetProductContext(ctx)
+	prod, ok := httpmw.RequireProductContext(ctx)
 	if !ok {
-		httpx.Failure(ctx, http.StatusBadRequest, "PRODUCT_KEY_REQUIRED", "请求头缺少产品标识 X-Product-Key")
 		return
 	}
 	var body oauthCallbackRequest
@@ -111,9 +109,8 @@ func (s *OAuthServer) CallbackLogin(ctx *gin.Context) {
 
 // MiniAppLogin 使用微信小程序 wx.login() 返回的 code 登录并签发双 Token。
 func (s *OAuthServer) MiniAppLogin(ctx *gin.Context) {
-	prod, ok := httpmw.GetProductContext(ctx)
+	prod, ok := httpmw.RequireProductContext(ctx)
 	if !ok {
-		httpx.Failure(ctx, http.StatusBadRequest, "PRODUCT_KEY_REQUIRED", "请求头缺少产品标识 X-Product-Key")
 		return
 	}
 	var body oauthMiniAppRequest
@@ -141,14 +138,12 @@ func (s *OAuthServer) MiniAppLogin(ctx *gin.Context) {
 
 // ListMyBindings 查询当前登录用户已绑定的第三方平台列表。
 func (s *OAuthServer) ListMyBindings(ctx *gin.Context) {
-	prod, ok := httpmw.GetProductContext(ctx)
+	prod, ok := httpmw.RequireProductContext(ctx)
 	if !ok {
-		httpx.Failure(ctx, http.StatusBadRequest, "PRODUCT_KEY_REQUIRED", "请求头缺少产品标识 X-Product-Key")
 		return
 	}
-	principal, ok := httpmw.GetUserPrincipal(ctx)
-	if !ok || principal.UserID <= 0 {
-		httpx.Failure(ctx, http.StatusUnauthorized, "UNAUTHORIZED", "请先登录")
+	principal, ok := httpmw.RequireUserPrincipal(ctx)
+	if !ok {
 		return
 	}
 	items, err := s.oauth.ListBindings(ctx.Request.Context(), productTarget(prod), principal.UserID)
@@ -161,14 +156,12 @@ func (s *OAuthServer) ListMyBindings(ctx *gin.Context) {
 
 // AuthorizeBind 已登录用户发起 PC 扫码或微信公众号 H5 第三方账号绑定。
 func (s *OAuthServer) AuthorizeBind(ctx *gin.Context) {
-	prod, ok := httpmw.GetProductContext(ctx)
+	prod, ok := httpmw.RequireProductContext(ctx)
 	if !ok {
-		httpx.Failure(ctx, http.StatusBadRequest, "PRODUCT_KEY_REQUIRED", "请求头缺少产品标识 X-Product-Key")
 		return
 	}
-	principal, ok := httpmw.GetUserPrincipal(ctx)
-	if !ok || principal.UserID <= 0 {
-		httpx.Failure(ctx, http.StatusUnauthorized, "UNAUTHORIZED", "请先登录")
+	principal, ok := httpmw.RequireUserPrincipal(ctx)
+	if !ok {
 		return
 	}
 	var body oauthAuthorizeRequest
@@ -192,14 +185,12 @@ func (s *OAuthServer) AuthorizeBind(ctx *gin.Context) {
 
 // CallbackBind 已登录用户完成 PC 扫码或微信公众号 H5 绑定回调。
 func (s *OAuthServer) CallbackBind(ctx *gin.Context) {
-	prod, ok := httpmw.GetProductContext(ctx)
+	prod, ok := httpmw.RequireProductContext(ctx)
 	if !ok {
-		httpx.Failure(ctx, http.StatusBadRequest, "PRODUCT_KEY_REQUIRED", "请求头缺少产品标识 X-Product-Key")
 		return
 	}
-	principal, ok := httpmw.GetUserPrincipal(ctx)
-	if !ok || principal.UserID <= 0 {
-		httpx.Failure(ctx, http.StatusUnauthorized, "UNAUTHORIZED", "请先登录")
+	principal, ok := httpmw.RequireUserPrincipal(ctx)
+	if !ok {
 		return
 	}
 	var body oauthCallbackRequest
@@ -224,14 +215,12 @@ func (s *OAuthServer) CallbackBind(ctx *gin.Context) {
 
 // MiniAppBind 已登录用户在微信小程序内传 code 绑定微信账号。
 func (s *OAuthServer) MiniAppBind(ctx *gin.Context) {
-	prod, ok := httpmw.GetProductContext(ctx)
+	prod, ok := httpmw.RequireProductContext(ctx)
 	if !ok {
-		httpx.Failure(ctx, http.StatusBadRequest, "PRODUCT_KEY_REQUIRED", "请求头缺少产品标识 X-Product-Key")
 		return
 	}
-	principal, ok := httpmw.GetUserPrincipal(ctx)
-	if !ok || principal.UserID <= 0 {
-		httpx.Failure(ctx, http.StatusUnauthorized, "UNAUTHORIZED", "请先登录")
+	principal, ok := httpmw.RequireUserPrincipal(ctx)
+	if !ok {
 		return
 	}
 	var body oauthMiniAppRequest
@@ -257,14 +246,12 @@ func (s *OAuthServer) MiniAppBind(ctx *gin.Context) {
 
 // Unbind 已登录用户解绑指定第三方平台账号。
 func (s *OAuthServer) Unbind(ctx *gin.Context) {
-	prod, ok := httpmw.GetProductContext(ctx)
+	prod, ok := httpmw.RequireProductContext(ctx)
 	if !ok {
-		httpx.Failure(ctx, http.StatusBadRequest, "PRODUCT_KEY_REQUIRED", "请求头缺少产品标识 X-Product-Key")
 		return
 	}
-	principal, ok := httpmw.GetUserPrincipal(ctx)
-	if !ok || principal.UserID <= 0 {
-		httpx.Failure(ctx, http.StatusUnauthorized, "UNAUTHORIZED", "请先登录")
+	principal, ok := httpmw.RequireUserPrincipal(ctx)
+	if !ok {
 		return
 	}
 	var body oauthUnbindRequest

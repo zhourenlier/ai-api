@@ -62,16 +62,7 @@ export function createAuthModule(
         productScoped: true,
         skipAutoRefresh: true,
       });
-      const productKey = options.productKey?.trim() || getProductKey();
-      await session.setSession(
-        {
-          accessToken: data.accessToken || data.token,
-          accessExpiresAt: data.accessExpiresAt,
-          refreshToken: data.refreshToken,
-          refreshExpiresAt: data.refreshExpiresAt,
-        },
-        productKey,
-      );
+      await session.saveLoginSession(data, options.productKey);
       return data;
     },
     sendSmsCode: (input, options = {}) =>
@@ -90,16 +81,7 @@ export function createAuthModule(
         productScoped: true,
         skipAutoRefresh: true,
       });
-      const productKey = options.productKey?.trim() || getProductKey();
-      await session.setSession(
-        {
-          accessToken: data.accessToken || data.token,
-          accessExpiresAt: data.accessExpiresAt,
-          refreshToken: data.refreshToken,
-          refreshExpiresAt: data.refreshExpiresAt,
-        },
-        productKey,
-      );
+      await session.saveLoginSession(data, options.productKey);
       return data;
     },
     sendEmailCode: (input, options = {}) =>
@@ -118,16 +100,7 @@ export function createAuthModule(
         productScoped: true,
         skipAutoRefresh: true,
       });
-      const productKey = options.productKey?.trim() || getProductKey();
-      await session.setSession(
-        {
-          accessToken: data.accessToken || data.token,
-          accessExpiresAt: data.accessExpiresAt,
-          refreshToken: data.refreshToken,
-          refreshExpiresAt: data.refreshExpiresAt,
-        },
-        productKey,
-      );
+      await session.saveLoginSession(data, options.productKey);
       return data;
     },
     refresh: async (options = {}) => {

@@ -1,6 +1,7 @@
 /**
  * 模块说明：Web 客户端 SDK 订单与免付模块（单套餐试算、创建临时单、优惠券/0元免付确认与订单查询）。
  */
+import { appendQuery } from '../core/query';
 import type { InternalRequestOptions } from '../core/transport';
 import type {
   ClientOrderCreateInput,
@@ -60,15 +61,12 @@ export function createOrderModule(
         body: { orderNo },
         productScoped: true,
       }),
-    getCheckoutSummary: (orderNo, payToken, options = {}) => {
-      const params = new URLSearchParams({ orderNo });
-      if (payToken) params.set('payToken', payToken);
-      return request<OrderCheckoutSummary>(`/api/v1/orders/checkout?${params.toString()}`, {
+    getCheckoutSummary: (orderNo, payToken, options = {}) =>
+      request<OrderCheckoutSummary>(appendQuery('/api/v1/orders/checkout', { orderNo, payToken }), {
         ...options,
         method: 'GET',
         productScoped: true,
-      });
-    },
+      }),
     initiatePay: (input, options = {}) =>
       request<OrderPayInitiateResult>('/api/v1/orders/pay/initiate', {
         ...options,
@@ -83,17 +81,15 @@ export function createOrderModule(
         body: input,
         productScoped: true,
       }),
-    listMine: (query = {}, options = {}) => {
-      const params = new URLSearchParams();
-      if (query.page !== undefined) params.set('page', String(query.page));
-      if (query.pageSize !== undefined) params.set('pageSize', String(query.pageSize));
-      const qs = params.toString();
-      return request<ClientOrderPage>(`/api/v1/orders${qs ? `?${qs}` : ''}`, {
-        ...options,
-        method: 'GET',
-        productScoped: true,
-      });
-    },
+    listMine: (query = {}, options = {}) =>
+      request<ClientOrderPage>(
+        appendQuery('/api/v1/orders', { page: query.page, pageSize: query.pageSize }),
+        {
+          ...options,
+          method: 'GET',
+          productScoped: true,
+        },
+      ),
     getDetail: (orderNo, options = {}) =>
       request<ClientOrderView>(`/api/v1/orders/detail?orderNo=${encodeURIComponent(orderNo)}`, {
         ...options,

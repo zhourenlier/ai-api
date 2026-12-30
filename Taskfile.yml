@@ -138,7 +138,7 @@ tasks:
       - go -C server run ./services/common/cmd/server {{.CLI_ARGS}}
 
   worker:run:
-    desc: 启动公用 RabbitMQ 消费 Worker（支持 -- -queue=platform|product|sms|all 或逗号组合 -concurrency=N）
+    desc: 启动公用 RabbitMQ 消费 Worker（支持 -- -queue=platform|product|sms|email|points|all 或逗号组合 -concurrency=N）
     cmds:
       - go -C server run ./services/worker/cmd/worker {{.CLI_ARGS}}
 
@@ -167,7 +167,7 @@ tasks:
       - go -C server run ./cmd/migrate {{.CLI_ARGS}}
 
   worker:partitions:
-    desc: 手动单次执行产品子库按月日志分区预建任务（source_event_logs / user_operation_logs）
+    desc: 手动单次执行产品子库日志与积分流水表分区预建任务（按月 source_event_logs / user_operation_logs + 按年 user_point_logs）
     cmds:
       - go -C server run ./services/worker/cmd/worker -run-once=housekeeping:log_partitions {{.CLI_ARGS}}
 

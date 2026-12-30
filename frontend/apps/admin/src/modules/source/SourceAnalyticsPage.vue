@@ -8,6 +8,7 @@ import type {
   SourceEventType,
 } from '@project/api-client';
 import { useAdminApi } from '../../app/services';
+import ProductContextBanner from '../../shared/ProductContextBanner.vue';
 import RequestErrorAlert from '../../shared/RequestErrorAlert.vue';
 import { useAdminProductStore } from '../product/product-store';
 import {
@@ -206,13 +207,7 @@ onMounted(async () => {
         <el-button type="primary" @click="refreshCurrentTab">查询</el-button>
       </div>
     </div>
-    <el-alert
-      v-if="!productStore.currentProductKey"
-      type="warning"
-      :closable="false"
-      title="请先在顶部产品切换器中选择一个已就绪的产品。"
-      style="margin-bottom: 16px"
-    />
+    <ProductContextBanner />
     <RequestErrorAlert :error="error" />
     <el-tabs v-model="activeTab">
       <el-tab-pane label="每日渠道事件汇总" name="daily">

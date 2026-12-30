@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PointsSandboxCard from './PointsSandboxCard.vue';
 import { formatYuan, useCommerceSandbox } from './useCommerceSandbox';
 
 const {
@@ -128,6 +129,8 @@ const {
       </ul>
       <p v-else class="muted">暂无已支付正式订单。</p>
     </div>
+
+    <PointsSandboxCard />
   </section>
 </template>
 

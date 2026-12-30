@@ -20,9 +20,10 @@ func (ProcessedMessage) Fields() []ent.Field {
 	}
 }
 
-// Indexes 定义消费者与消息 ID 联合唯一索引，防止重复处理。
+// Indexes 定义消费者与消息 ID 联合唯一索引及 30 天保留期清理时间索引。
 func (ProcessedMessage) Indexes() []ent.Index {
 	return []ent.Index{
 		index.Fields("consumer", "message_id").Unique(),
+		index.Fields("processed_at"),
 	}
 }

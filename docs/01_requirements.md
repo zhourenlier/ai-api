@@ -62,3 +62,11 @@
 - **优惠券与免费支付**：支持固定减免与百分比折扣、公开/口令隐藏、领取人数与已使用人数统计，以及减免后应付为 `0` 的优惠券/0元免付统一入口；仅正式订单后台退款时原路退回优惠券。
 - **会员双态与数字版本授权账本**：`user_memberships` 采用 `status=1` 永久 / `status=0 + expire_at` 定期双态与数字版本（`1=标准, 2=高级, 3=超级, 4=旗舰`），`level` 保留不覆盖；通过 `membership_grants`（订单/管理员来源）实现退款或撤销时精准重算回退。
 - **统一异步队列与外部 HTTP 回调**：支付成功与退款确认采用短事务 + RabbitMQ（主库 Outbox 兜底）+ Worker 自动巡检自愈；支持产品级全局统一回调地址与 HMAC-SHA256 脱敏密钥、防假 200 校验、SSRF 拦截、无延迟插件定时重试兜底及回传 `data` 自动合并入 `orders.params`（`<= 16KB`）。
+
+## MEMBER-POINTS-001 会员积分系统（2 位小数定点、永久/临时/活动池、按年分区与队列幂等扣退）
+
+完整规格真源持久化于 [docs/features/member-points.md](file:///e:/wwwroot/zhourenlier/new/docs/features/member-points.md)：
+
+- **2 位小数零浮点误差存储**：全链路采用 `BIGINT *_centi`（`100 = 1` 积分，`1 = 0.01` 积分）与纯十进制解析类型 `model.PointAmount`，超 2 位小数拒绝并返回 `400 INVALID_POINTS_PRECISION`；存量 `plans.plan_info` JSONB 零迁移向后兼容。
+- **永久单行 / 临时多批 / 活动封顶续期**：产品子库 `user_points` 以部分唯一索引强制每用户永久积分物理唯一 1 行、活动积分物理唯一 1 行（受 `settings.points` 上限封顶，过期旧余额先清零记流水再累加防复活，有实际增分才刷新有效期），普通临时积分按来源批次独立记录。
+- **按年独立分表、20 路 Hash 分区与全链路账本治理**：`user_point_logs_<YYYY>` 为顶层独立按年物理分表（无分区父表），建库与每日 `log_partitions` 任务自动预建当年与明年物理表且永久保留，C 端流水支持相邻双年表无缝分页；`user_points` 与 `user_coupons` 按 `user_id` 拆分为 20 个 Hash 分区；`user_point_ops` 提供全表唯一幂等、在途防超扣与两阶段预冻结/按实结算/取消解冻（`frozen_centi`），支持管理端手动核减（可选 `allowPartial`）、滞留单监控重推、用户注销同步清零作废、订单退款永久分跨桶置换补偿，以及 `point_history`（180 天终态操作单与死批次清理）和双库 `processed_messages`（30 天幂等表清理）定时治理。

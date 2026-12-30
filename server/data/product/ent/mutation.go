@@ -31,6 +31,8 @@ import (
 	"project.com/data/product/ent/usermembership"
 	"project.com/data/product/ent/useroauthbinding"
 	"project.com/data/product/ent/useroperationlog"
+	"project.com/data/product/ent/userpoint"
+	"project.com/data/product/ent/userpointop"
 	"project.com/data/product/ent/usersession"
 	"project.com/model"
 )
@@ -63,6 +65,8 @@ const (
 	TypeUserMembership   = "UserMembership"
 	TypeUserOAuthBinding = "UserOAuthBinding"
 	TypeUserOperationLog = "UserOperationLog"
+	TypeUserPoint        = "UserPoint"
+	TypeUserPointOp      = "UserPointOp"
 	TypeUserSession      = "UserSession"
 )
 
@@ -22536,6 +22540,2991 @@ func (m *UserOperationLogMutation) ClearEdge(name string) error {
 // It returns an error if the edge is not defined in the schema.
 func (m *UserOperationLogMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown UserOperationLog edge %s", name)
+}
+
+// UserPointMutation represents an operation that mutates the UserPoint nodes in the graph.
+type UserPointMutation struct {
+	config
+	op               Op
+	typ              string
+	id               *int
+	user_id          *int
+	adduser_id       *int
+	point_type       *int
+	addpoint_type    *int
+	biz_type         *int
+	addbiz_type      *int
+	total_centi      *int64
+	addtotal_centi   *int64
+	balance_centi    *int64
+	addbalance_centi *int64
+	frozen_centi     *int64
+	addfrozen_centi  *int64
+	expire_at        *time.Time
+	status           *int
+	addstatus        *int
+	source_ref       *string
+	remark           *string
+	created_at       *time.Time
+	updated_at       *time.Time
+	clearedFields    map[string]struct{}
+	done             bool
+	oldValue         func(context.Context) (*UserPoint, error)
+	predicates       []predicate.UserPoint
+}
+
+var _ ent.Mutation = (*UserPointMutation)(nil)
+
+// userpointOption allows management of the mutation configuration using functional options.
+type userpointOption func(*UserPointMutation)
+
+// newUserPointMutation creates new mutation for the UserPoint entity.
+func newUserPointMutation(c config, op Op, opts ...userpointOption) *UserPointMutation {
+	m := &UserPointMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeUserPoint,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withUserPointID sets the ID field of the mutation.
+func withUserPointID(id int) userpointOption {
+	return func(m *UserPointMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *UserPoint
+		)
+		m.oldValue = func(ctx context.Context) (*UserPoint, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().UserPoint.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withUserPoint sets the old UserPoint of the mutation.
+func withUserPoint(node *UserPoint) userpointOption {
+	return func(m *UserPointMutation) {
+		m.oldValue = func(context.Context) (*UserPoint, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m UserPointMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m UserPointMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *UserPointMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *UserPointMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().UserPoint.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetUserID sets the "user_id" field.
+func (m *UserPointMutation) SetUserID(i int) {
+	m.user_id = &i
+	m.adduser_id = nil
+}
+
+// UserID returns the value of the "user_id" field in the mutation.
+func (m *UserPointMutation) UserID() (r int, exists bool) {
+	v := m.user_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUserID returns the old "user_id" field's value of the UserPoint entity.
+// If the UserPoint object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserPointMutation) OldUserID(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUserID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUserID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUserID: %w", err)
+	}
+	return oldValue.UserID, nil
+}
+
+// AddUserID adds i to the "user_id" field.
+func (m *UserPointMutation) AddUserID(i int) {
+	if m.adduser_id != nil {
+		*m.adduser_id += i
+	} else {
+		m.adduser_id = &i
+	}
+}
+
+// AddedUserID returns the value that was added to the "user_id" field in this mutation.
+func (m *UserPointMutation) AddedUserID() (r int, exists bool) {
+	v := m.adduser_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetUserID resets all changes to the "user_id" field.
+func (m *UserPointMutation) ResetUserID() {
+	m.user_id = nil
+	m.adduser_id = nil
+}
+
+// SetPointType sets the "point_type" field.
+func (m *UserPointMutation) SetPointType(i int) {
+	m.point_type = &i
+	m.addpoint_type = nil
+}
+
+// PointType returns the value of the "point_type" field in the mutation.
+func (m *UserPointMutation) PointType() (r int, exists bool) {
+	v := m.point_type
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPointType returns the old "point_type" field's value of the UserPoint entity.
+// If the UserPoint object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserPointMutation) OldPointType(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPointType is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPointType requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPointType: %w", err)
+	}
+	return oldValue.PointType, nil
+}
+
+// AddPointType adds i to the "point_type" field.
+func (m *UserPointMutation) AddPointType(i int) {
+	if m.addpoint_type != nil {
+		*m.addpoint_type += i
+	} else {
+		m.addpoint_type = &i
+	}
+}
+
+// AddedPointType returns the value that was added to the "point_type" field in this mutation.
+func (m *UserPointMutation) AddedPointType() (r int, exists bool) {
+	v := m.addpoint_type
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetPointType resets all changes to the "point_type" field.
+func (m *UserPointMutation) ResetPointType() {
+	m.point_type = nil
+	m.addpoint_type = nil
+}
+
+// SetBizType sets the "biz_type" field.
+func (m *UserPointMutation) SetBizType(i int) {
+	m.biz_type = &i
+	m.addbiz_type = nil
+}
+
+// BizType returns the value of the "biz_type" field in the mutation.
+func (m *UserPointMutation) BizType() (r int, exists bool) {
+	v := m.biz_type
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBizType returns the old "biz_type" field's value of the UserPoint entity.
+// If the UserPoint object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserPointMutation) OldBizType(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBizType is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBizType requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBizType: %w", err)
+	}
+	return oldValue.BizType, nil
+}
+
+// AddBizType adds i to the "biz_type" field.
+func (m *UserPointMutation) AddBizType(i int) {
+	if m.addbiz_type != nil {
+		*m.addbiz_type += i
+	} else {
+		m.addbiz_type = &i
+	}
+}
+
+// AddedBizType returns the value that was added to the "biz_type" field in this mutation.
+func (m *UserPointMutation) AddedBizType() (r int, exists bool) {
+	v := m.addbiz_type
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetBizType resets all changes to the "biz_type" field.
+func (m *UserPointMutation) ResetBizType() {
+	m.biz_type = nil
+	m.addbiz_type = nil
+}
+
+// SetTotalCenti sets the "total_centi" field.
+func (m *UserPointMutation) SetTotalCenti(i int64) {
+	m.total_centi = &i
+	m.addtotal_centi = nil
+}
+
+// TotalCenti returns the value of the "total_centi" field in the mutation.
+func (m *UserPointMutation) TotalCenti() (r int64, exists bool) {
+	v := m.total_centi
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTotalCenti returns the old "total_centi" field's value of the UserPoint entity.
+// If the UserPoint object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserPointMutation) OldTotalCenti(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTotalCenti is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTotalCenti requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTotalCenti: %w", err)
+	}
+	return oldValue.TotalCenti, nil
+}
+
+// AddTotalCenti adds i to the "total_centi" field.
+func (m *UserPointMutation) AddTotalCenti(i int64) {
+	if m.addtotal_centi != nil {
+		*m.addtotal_centi += i
+	} else {
+		m.addtotal_centi = &i
+	}
+}
+
+// AddedTotalCenti returns the value that was added to the "total_centi" field in this mutation.
+func (m *UserPointMutation) AddedTotalCenti() (r int64, exists bool) {
+	v := m.addtotal_centi
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetTotalCenti resets all changes to the "total_centi" field.
+func (m *UserPointMutation) ResetTotalCenti() {
+	m.total_centi = nil
+	m.addtotal_centi = nil
+}
+
+// SetBalanceCenti sets the "balance_centi" field.
+func (m *UserPointMutation) SetBalanceCenti(i int64) {
+	m.balance_centi = &i
+	m.addbalance_centi = nil
+}
+
+// BalanceCenti returns the value of the "balance_centi" field in the mutation.
+func (m *UserPointMutation) BalanceCenti() (r int64, exists bool) {
+	v := m.balance_centi
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBalanceCenti returns the old "balance_centi" field's value of the UserPoint entity.
+// If the UserPoint object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserPointMutation) OldBalanceCenti(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBalanceCenti is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBalanceCenti requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBalanceCenti: %w", err)
+	}
+	return oldValue.BalanceCenti, nil
+}
+
+// AddBalanceCenti adds i to the "balance_centi" field.
+func (m *UserPointMutation) AddBalanceCenti(i int64) {
+	if m.addbalance_centi != nil {
+		*m.addbalance_centi += i
+	} else {
+		m.addbalance_centi = &i
+	}
+}
+
+// AddedBalanceCenti returns the value that was added to the "balance_centi" field in this mutation.
+func (m *UserPointMutation) AddedBalanceCenti() (r int64, exists bool) {
+	v := m.addbalance_centi
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetBalanceCenti resets all changes to the "balance_centi" field.
+func (m *UserPointMutation) ResetBalanceCenti() {
+	m.balance_centi = nil
+	m.addbalance_centi = nil
+}
+
+// SetFrozenCenti sets the "frozen_centi" field.
+func (m *UserPointMutation) SetFrozenCenti(i int64) {
+	m.frozen_centi = &i
+	m.addfrozen_centi = nil
+}
+
+// FrozenCenti returns the value of the "frozen_centi" field in the mutation.
+func (m *UserPointMutation) FrozenCenti() (r int64, exists bool) {
+	v := m.frozen_centi
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldFrozenCenti returns the old "frozen_centi" field's value of the UserPoint entity.
+// If the UserPoint object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserPointMutation) OldFrozenCenti(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldFrozenCenti is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldFrozenCenti requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldFrozenCenti: %w", err)
+	}
+	return oldValue.FrozenCenti, nil
+}
+
+// AddFrozenCenti adds i to the "frozen_centi" field.
+func (m *UserPointMutation) AddFrozenCenti(i int64) {
+	if m.addfrozen_centi != nil {
+		*m.addfrozen_centi += i
+	} else {
+		m.addfrozen_centi = &i
+	}
+}
+
+// AddedFrozenCenti returns the value that was added to the "frozen_centi" field in this mutation.
+func (m *UserPointMutation) AddedFrozenCenti() (r int64, exists bool) {
+	v := m.addfrozen_centi
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetFrozenCenti resets all changes to the "frozen_centi" field.
+func (m *UserPointMutation) ResetFrozenCenti() {
+	m.frozen_centi = nil
+	m.addfrozen_centi = nil
+}
+
+// SetExpireAt sets the "expire_at" field.
+func (m *UserPointMutation) SetExpireAt(t time.Time) {
+	m.expire_at = &t
+}
+
+// ExpireAt returns the value of the "expire_at" field in the mutation.
+func (m *UserPointMutation) ExpireAt() (r time.Time, exists bool) {
+	v := m.expire_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldExpireAt returns the old "expire_at" field's value of the UserPoint entity.
+// If the UserPoint object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserPointMutation) OldExpireAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldExpireAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldExpireAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldExpireAt: %w", err)
+	}
+	return oldValue.ExpireAt, nil
+}
+
+// ClearExpireAt clears the value of the "expire_at" field.
+func (m *UserPointMutation) ClearExpireAt() {
+	m.expire_at = nil
+	m.clearedFields[userpoint.FieldExpireAt] = struct{}{}
+}
+
+// ExpireAtCleared returns if the "expire_at" field was cleared in this mutation.
+func (m *UserPointMutation) ExpireAtCleared() bool {
+	_, ok := m.clearedFields[userpoint.FieldExpireAt]
+	return ok
+}
+
+// ResetExpireAt resets all changes to the "expire_at" field.
+func (m *UserPointMutation) ResetExpireAt() {
+	m.expire_at = nil
+	delete(m.clearedFields, userpoint.FieldExpireAt)
+}
+
+// SetStatus sets the "status" field.
+func (m *UserPointMutation) SetStatus(i int) {
+	m.status = &i
+	m.addstatus = nil
+}
+
+// Status returns the value of the "status" field in the mutation.
+func (m *UserPointMutation) Status() (r int, exists bool) {
+	v := m.status
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldStatus returns the old "status" field's value of the UserPoint entity.
+// If the UserPoint object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserPointMutation) OldStatus(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldStatus is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldStatus requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldStatus: %w", err)
+	}
+	return oldValue.Status, nil
+}
+
+// AddStatus adds i to the "status" field.
+func (m *UserPointMutation) AddStatus(i int) {
+	if m.addstatus != nil {
+		*m.addstatus += i
+	} else {
+		m.addstatus = &i
+	}
+}
+
+// AddedStatus returns the value that was added to the "status" field in this mutation.
+func (m *UserPointMutation) AddedStatus() (r int, exists bool) {
+	v := m.addstatus
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetStatus resets all changes to the "status" field.
+func (m *UserPointMutation) ResetStatus() {
+	m.status = nil
+	m.addstatus = nil
+}
+
+// SetSourceRef sets the "source_ref" field.
+func (m *UserPointMutation) SetSourceRef(s string) {
+	m.source_ref = &s
+}
+
+// SourceRef returns the value of the "source_ref" field in the mutation.
+func (m *UserPointMutation) SourceRef() (r string, exists bool) {
+	v := m.source_ref
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSourceRef returns the old "source_ref" field's value of the UserPoint entity.
+// If the UserPoint object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserPointMutation) OldSourceRef(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSourceRef is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSourceRef requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSourceRef: %w", err)
+	}
+	return oldValue.SourceRef, nil
+}
+
+// ResetSourceRef resets all changes to the "source_ref" field.
+func (m *UserPointMutation) ResetSourceRef() {
+	m.source_ref = nil
+}
+
+// SetRemark sets the "remark" field.
+func (m *UserPointMutation) SetRemark(s string) {
+	m.remark = &s
+}
+
+// Remark returns the value of the "remark" field in the mutation.
+func (m *UserPointMutation) Remark() (r string, exists bool) {
+	v := m.remark
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRemark returns the old "remark" field's value of the UserPoint entity.
+// If the UserPoint object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserPointMutation) OldRemark(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRemark is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRemark requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRemark: %w", err)
+	}
+	return oldValue.Remark, nil
+}
+
+// ResetRemark resets all changes to the "remark" field.
+func (m *UserPointMutation) ResetRemark() {
+	m.remark = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *UserPointMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *UserPointMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the UserPoint entity.
+// If the UserPoint object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserPointMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *UserPointMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (m *UserPointMutation) SetUpdatedAt(t time.Time) {
+	m.updated_at = &t
+}
+
+// UpdatedAt returns the value of the "updated_at" field in the mutation.
+func (m *UserPointMutation) UpdatedAt() (r time.Time, exists bool) {
+	v := m.updated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdatedAt returns the old "updated_at" field's value of the UserPoint entity.
+// If the UserPoint object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserPointMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
+	}
+	return oldValue.UpdatedAt, nil
+}
+
+// ResetUpdatedAt resets all changes to the "updated_at" field.
+func (m *UserPointMutation) ResetUpdatedAt() {
+	m.updated_at = nil
+}
+
+// Where appends a list predicates to the UserPointMutation builder.
+func (m *UserPointMutation) Where(ps ...predicate.UserPoint) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the UserPointMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *UserPointMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.UserPoint, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *UserPointMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *UserPointMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (UserPoint).
+func (m *UserPointMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *UserPointMutation) Fields() []string {
+	fields := make([]string, 0, 12)
+	if m.user_id != nil {
+		fields = append(fields, userpoint.FieldUserID)
+	}
+	if m.point_type != nil {
+		fields = append(fields, userpoint.FieldPointType)
+	}
+	if m.biz_type != nil {
+		fields = append(fields, userpoint.FieldBizType)
+	}
+	if m.total_centi != nil {
+		fields = append(fields, userpoint.FieldTotalCenti)
+	}
+	if m.balance_centi != nil {
+		fields = append(fields, userpoint.FieldBalanceCenti)
+	}
+	if m.frozen_centi != nil {
+		fields = append(fields, userpoint.FieldFrozenCenti)
+	}
+	if m.expire_at != nil {
+		fields = append(fields, userpoint.FieldExpireAt)
+	}
+	if m.status != nil {
+		fields = append(fields, userpoint.FieldStatus)
+	}
+	if m.source_ref != nil {
+		fields = append(fields, userpoint.FieldSourceRef)
+	}
+	if m.remark != nil {
+		fields = append(fields, userpoint.FieldRemark)
+	}
+	if m.created_at != nil {
+		fields = append(fields, userpoint.FieldCreatedAt)
+	}
+	if m.updated_at != nil {
+		fields = append(fields, userpoint.FieldUpdatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *UserPointMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case userpoint.FieldUserID:
+		return m.UserID()
+	case userpoint.FieldPointType:
+		return m.PointType()
+	case userpoint.FieldBizType:
+		return m.BizType()
+	case userpoint.FieldTotalCenti:
+		return m.TotalCenti()
+	case userpoint.FieldBalanceCenti:
+		return m.BalanceCenti()
+	case userpoint.FieldFrozenCenti:
+		return m.FrozenCenti()
+	case userpoint.FieldExpireAt:
+		return m.ExpireAt()
+	case userpoint.FieldStatus:
+		return m.Status()
+	case userpoint.FieldSourceRef:
+		return m.SourceRef()
+	case userpoint.FieldRemark:
+		return m.Remark()
+	case userpoint.FieldCreatedAt:
+		return m.CreatedAt()
+	case userpoint.FieldUpdatedAt:
+		return m.UpdatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *UserPointMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case userpoint.FieldUserID:
+		return m.OldUserID(ctx)
+	case userpoint.FieldPointType:
+		return m.OldPointType(ctx)
+	case userpoint.FieldBizType:
+		return m.OldBizType(ctx)
+	case userpoint.FieldTotalCenti:
+		return m.OldTotalCenti(ctx)
+	case userpoint.FieldBalanceCenti:
+		return m.OldBalanceCenti(ctx)
+	case userpoint.FieldFrozenCenti:
+		return m.OldFrozenCenti(ctx)
+	case userpoint.FieldExpireAt:
+		return m.OldExpireAt(ctx)
+	case userpoint.FieldStatus:
+		return m.OldStatus(ctx)
+	case userpoint.FieldSourceRef:
+		return m.OldSourceRef(ctx)
+	case userpoint.FieldRemark:
+		return m.OldRemark(ctx)
+	case userpoint.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	case userpoint.FieldUpdatedAt:
+		return m.OldUpdatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown UserPoint field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *UserPointMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case userpoint.FieldUserID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUserID(v)
+		return nil
+	case userpoint.FieldPointType:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPointType(v)
+		return nil
+	case userpoint.FieldBizType:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBizType(v)
+		return nil
+	case userpoint.FieldTotalCenti:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTotalCenti(v)
+		return nil
+	case userpoint.FieldBalanceCenti:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBalanceCenti(v)
+		return nil
+	case userpoint.FieldFrozenCenti:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetFrozenCenti(v)
+		return nil
+	case userpoint.FieldExpireAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetExpireAt(v)
+		return nil
+	case userpoint.FieldStatus:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetStatus(v)
+		return nil
+	case userpoint.FieldSourceRef:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSourceRef(v)
+		return nil
+	case userpoint.FieldRemark:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRemark(v)
+		return nil
+	case userpoint.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	case userpoint.FieldUpdatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown UserPoint field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *UserPointMutation) AddedFields() []string {
+	var fields []string
+	if m.adduser_id != nil {
+		fields = append(fields, userpoint.FieldUserID)
+	}
+	if m.addpoint_type != nil {
+		fields = append(fields, userpoint.FieldPointType)
+	}
+	if m.addbiz_type != nil {
+		fields = append(fields, userpoint.FieldBizType)
+	}
+	if m.addtotal_centi != nil {
+		fields = append(fields, userpoint.FieldTotalCenti)
+	}
+	if m.addbalance_centi != nil {
+		fields = append(fields, userpoint.FieldBalanceCenti)
+	}
+	if m.addfrozen_centi != nil {
+		fields = append(fields, userpoint.FieldFrozenCenti)
+	}
+	if m.addstatus != nil {
+		fields = append(fields, userpoint.FieldStatus)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *UserPointMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case userpoint.FieldUserID:
+		return m.AddedUserID()
+	case userpoint.FieldPointType:
+		return m.AddedPointType()
+	case userpoint.FieldBizType:
+		return m.AddedBizType()
+	case userpoint.FieldTotalCenti:
+		return m.AddedTotalCenti()
+	case userpoint.FieldBalanceCenti:
+		return m.AddedBalanceCenti()
+	case userpoint.FieldFrozenCenti:
+		return m.AddedFrozenCenti()
+	case userpoint.FieldStatus:
+		return m.AddedStatus()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *UserPointMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case userpoint.FieldUserID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddUserID(v)
+		return nil
+	case userpoint.FieldPointType:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddPointType(v)
+		return nil
+	case userpoint.FieldBizType:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddBizType(v)
+		return nil
+	case userpoint.FieldTotalCenti:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddTotalCenti(v)
+		return nil
+	case userpoint.FieldBalanceCenti:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddBalanceCenti(v)
+		return nil
+	case userpoint.FieldFrozenCenti:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddFrozenCenti(v)
+		return nil
+	case userpoint.FieldStatus:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddStatus(v)
+		return nil
+	}
+	return fmt.Errorf("unknown UserPoint numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *UserPointMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(userpoint.FieldExpireAt) {
+		fields = append(fields, userpoint.FieldExpireAt)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *UserPointMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *UserPointMutation) ClearField(name string) error {
+	switch name {
+	case userpoint.FieldExpireAt:
+		m.ClearExpireAt()
+		return nil
+	}
+	return fmt.Errorf("unknown UserPoint nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *UserPointMutation) ResetField(name string) error {
+	switch name {
+	case userpoint.FieldUserID:
+		m.ResetUserID()
+		return nil
+	case userpoint.FieldPointType:
+		m.ResetPointType()
+		return nil
+	case userpoint.FieldBizType:
+		m.ResetBizType()
+		return nil
+	case userpoint.FieldTotalCenti:
+		m.ResetTotalCenti()
+		return nil
+	case userpoint.FieldBalanceCenti:
+		m.ResetBalanceCenti()
+		return nil
+	case userpoint.FieldFrozenCenti:
+		m.ResetFrozenCenti()
+		return nil
+	case userpoint.FieldExpireAt:
+		m.ResetExpireAt()
+		return nil
+	case userpoint.FieldStatus:
+		m.ResetStatus()
+		return nil
+	case userpoint.FieldSourceRef:
+		m.ResetSourceRef()
+		return nil
+	case userpoint.FieldRemark:
+		m.ResetRemark()
+		return nil
+	case userpoint.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	case userpoint.FieldUpdatedAt:
+		m.ResetUpdatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown UserPoint field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *UserPointMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *UserPointMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *UserPointMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *UserPointMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *UserPointMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *UserPointMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *UserPointMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown UserPoint unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *UserPointMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown UserPoint edge %s", name)
+}
+
+// UserPointOpMutation represents an operation that mutates the UserPointOp nodes in the graph.
+type UserPointOpMutation struct {
+	config
+	op                         Op
+	typ                        string
+	id                         *int
+	op_no                      *string
+	user_id                    *int
+	adduser_id                 *int
+	op_type                    *int
+	addop_type                 *int
+	biz_type                   *int
+	addbiz_type                *int
+	idempotency_key            *string
+	ref_idempotency_key        *string
+	points_centi               *int64
+	addpoints_centi            *int64
+	actual_centi               *int64
+	addactual_centi            *int64
+	refunded_centi             *int64
+	addrefunded_centi          *int64
+	swap_perm_pending_centi    *int64
+	addswap_perm_pending_centi *int64
+	status                     *int
+	addstatus                  *int
+	allocations                *[]model.PointAllocation
+	appendallocations          []model.PointAllocation
+	point_type                 *int
+	addpoint_type              *int
+	expire_days                *int
+	addexpire_days             *int
+	scene                      *string
+	remark                     *string
+	operator_type              *int
+	addoperator_type           *int
+	operator_id                *int
+	addoperator_id             *int
+	created_at                 *time.Time
+	completed_at               *time.Time
+	clearedFields              map[string]struct{}
+	done                       bool
+	oldValue                   func(context.Context) (*UserPointOp, error)
+	predicates                 []predicate.UserPointOp
+}
+
+var _ ent.Mutation = (*UserPointOpMutation)(nil)
+
+// userpointopOption allows management of the mutation configuration using functional options.
+type userpointopOption func(*UserPointOpMutation)
+
+// newUserPointOpMutation creates new mutation for the UserPointOp entity.
+func newUserPointOpMutation(c config, op Op, opts ...userpointopOption) *UserPointOpMutation {
+	m := &UserPointOpMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeUserPointOp,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withUserPointOpID sets the ID field of the mutation.
+func withUserPointOpID(id int) userpointopOption {
+	return func(m *UserPointOpMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *UserPointOp
+		)
+		m.oldValue = func(ctx context.Context) (*UserPointOp, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().UserPointOp.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withUserPointOp sets the old UserPointOp of the mutation.
+func withUserPointOp(node *UserPointOp) userpointopOption {
+	return func(m *UserPointOpMutation) {
+		m.oldValue = func(context.Context) (*UserPointOp, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m UserPointOpMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m UserPointOpMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *UserPointOpMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *UserPointOpMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().UserPointOp.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetOpNo sets the "op_no" field.
+func (m *UserPointOpMutation) SetOpNo(s string) {
+	m.op_no = &s
+}
+
+// OpNo returns the value of the "op_no" field in the mutation.
+func (m *UserPointOpMutation) OpNo() (r string, exists bool) {
+	v := m.op_no
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldOpNo returns the old "op_no" field's value of the UserPointOp entity.
+// If the UserPointOp object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserPointOpMutation) OldOpNo(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldOpNo is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldOpNo requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldOpNo: %w", err)
+	}
+	return oldValue.OpNo, nil
+}
+
+// ResetOpNo resets all changes to the "op_no" field.
+func (m *UserPointOpMutation) ResetOpNo() {
+	m.op_no = nil
+}
+
+// SetUserID sets the "user_id" field.
+func (m *UserPointOpMutation) SetUserID(i int) {
+	m.user_id = &i
+	m.adduser_id = nil
+}
+
+// UserID returns the value of the "user_id" field in the mutation.
+func (m *UserPointOpMutation) UserID() (r int, exists bool) {
+	v := m.user_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUserID returns the old "user_id" field's value of the UserPointOp entity.
+// If the UserPointOp object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserPointOpMutation) OldUserID(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUserID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUserID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUserID: %w", err)
+	}
+	return oldValue.UserID, nil
+}
+
+// AddUserID adds i to the "user_id" field.
+func (m *UserPointOpMutation) AddUserID(i int) {
+	if m.adduser_id != nil {
+		*m.adduser_id += i
+	} else {
+		m.adduser_id = &i
+	}
+}
+
+// AddedUserID returns the value that was added to the "user_id" field in this mutation.
+func (m *UserPointOpMutation) AddedUserID() (r int, exists bool) {
+	v := m.adduser_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetUserID resets all changes to the "user_id" field.
+func (m *UserPointOpMutation) ResetUserID() {
+	m.user_id = nil
+	m.adduser_id = nil
+}
+
+// SetOpType sets the "op_type" field.
+func (m *UserPointOpMutation) SetOpType(i int) {
+	m.op_type = &i
+	m.addop_type = nil
+}
+
+// OpType returns the value of the "op_type" field in the mutation.
+func (m *UserPointOpMutation) OpType() (r int, exists bool) {
+	v := m.op_type
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldOpType returns the old "op_type" field's value of the UserPointOp entity.
+// If the UserPointOp object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserPointOpMutation) OldOpType(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldOpType is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldOpType requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldOpType: %w", err)
+	}
+	return oldValue.OpType, nil
+}
+
+// AddOpType adds i to the "op_type" field.
+func (m *UserPointOpMutation) AddOpType(i int) {
+	if m.addop_type != nil {
+		*m.addop_type += i
+	} else {
+		m.addop_type = &i
+	}
+}
+
+// AddedOpType returns the value that was added to the "op_type" field in this mutation.
+func (m *UserPointOpMutation) AddedOpType() (r int, exists bool) {
+	v := m.addop_type
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetOpType resets all changes to the "op_type" field.
+func (m *UserPointOpMutation) ResetOpType() {
+	m.op_type = nil
+	m.addop_type = nil
+}
+
+// SetBizType sets the "biz_type" field.
+func (m *UserPointOpMutation) SetBizType(i int) {
+	m.biz_type = &i
+	m.addbiz_type = nil
+}
+
+// BizType returns the value of the "biz_type" field in the mutation.
+func (m *UserPointOpMutation) BizType() (r int, exists bool) {
+	v := m.biz_type
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBizType returns the old "biz_type" field's value of the UserPointOp entity.
+// If the UserPointOp object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserPointOpMutation) OldBizType(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBizType is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBizType requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBizType: %w", err)
+	}
+	return oldValue.BizType, nil
+}
+
+// AddBizType adds i to the "biz_type" field.
+func (m *UserPointOpMutation) AddBizType(i int) {
+	if m.addbiz_type != nil {
+		*m.addbiz_type += i
+	} else {
+		m.addbiz_type = &i
+	}
+}
+
+// AddedBizType returns the value that was added to the "biz_type" field in this mutation.
+func (m *UserPointOpMutation) AddedBizType() (r int, exists bool) {
+	v := m.addbiz_type
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetBizType resets all changes to the "biz_type" field.
+func (m *UserPointOpMutation) ResetBizType() {
+	m.biz_type = nil
+	m.addbiz_type = nil
+}
+
+// SetIdempotencyKey sets the "idempotency_key" field.
+func (m *UserPointOpMutation) SetIdempotencyKey(s string) {
+	m.idempotency_key = &s
+}
+
+// IdempotencyKey returns the value of the "idempotency_key" field in the mutation.
+func (m *UserPointOpMutation) IdempotencyKey() (r string, exists bool) {
+	v := m.idempotency_key
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldIdempotencyKey returns the old "idempotency_key" field's value of the UserPointOp entity.
+// If the UserPointOp object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserPointOpMutation) OldIdempotencyKey(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldIdempotencyKey is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldIdempotencyKey requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldIdempotencyKey: %w", err)
+	}
+	return oldValue.IdempotencyKey, nil
+}
+
+// ResetIdempotencyKey resets all changes to the "idempotency_key" field.
+func (m *UserPointOpMutation) ResetIdempotencyKey() {
+	m.idempotency_key = nil
+}
+
+// SetRefIdempotencyKey sets the "ref_idempotency_key" field.
+func (m *UserPointOpMutation) SetRefIdempotencyKey(s string) {
+	m.ref_idempotency_key = &s
+}
+
+// RefIdempotencyKey returns the value of the "ref_idempotency_key" field in the mutation.
+func (m *UserPointOpMutation) RefIdempotencyKey() (r string, exists bool) {
+	v := m.ref_idempotency_key
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRefIdempotencyKey returns the old "ref_idempotency_key" field's value of the UserPointOp entity.
+// If the UserPointOp object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserPointOpMutation) OldRefIdempotencyKey(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRefIdempotencyKey is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRefIdempotencyKey requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRefIdempotencyKey: %w", err)
+	}
+	return oldValue.RefIdempotencyKey, nil
+}
+
+// ResetRefIdempotencyKey resets all changes to the "ref_idempotency_key" field.
+func (m *UserPointOpMutation) ResetRefIdempotencyKey() {
+	m.ref_idempotency_key = nil
+}
+
+// SetPointsCenti sets the "points_centi" field.
+func (m *UserPointOpMutation) SetPointsCenti(i int64) {
+	m.points_centi = &i
+	m.addpoints_centi = nil
+}
+
+// PointsCenti returns the value of the "points_centi" field in the mutation.
+func (m *UserPointOpMutation) PointsCenti() (r int64, exists bool) {
+	v := m.points_centi
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPointsCenti returns the old "points_centi" field's value of the UserPointOp entity.
+// If the UserPointOp object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserPointOpMutation) OldPointsCenti(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPointsCenti is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPointsCenti requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPointsCenti: %w", err)
+	}
+	return oldValue.PointsCenti, nil
+}
+
+// AddPointsCenti adds i to the "points_centi" field.
+func (m *UserPointOpMutation) AddPointsCenti(i int64) {
+	if m.addpoints_centi != nil {
+		*m.addpoints_centi += i
+	} else {
+		m.addpoints_centi = &i
+	}
+}
+
+// AddedPointsCenti returns the value that was added to the "points_centi" field in this mutation.
+func (m *UserPointOpMutation) AddedPointsCenti() (r int64, exists bool) {
+	v := m.addpoints_centi
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetPointsCenti resets all changes to the "points_centi" field.
+func (m *UserPointOpMutation) ResetPointsCenti() {
+	m.points_centi = nil
+	m.addpoints_centi = nil
+}
+
+// SetActualCenti sets the "actual_centi" field.
+func (m *UserPointOpMutation) SetActualCenti(i int64) {
+	m.actual_centi = &i
+	m.addactual_centi = nil
+}
+
+// ActualCenti returns the value of the "actual_centi" field in the mutation.
+func (m *UserPointOpMutation) ActualCenti() (r int64, exists bool) {
+	v := m.actual_centi
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldActualCenti returns the old "actual_centi" field's value of the UserPointOp entity.
+// If the UserPointOp object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserPointOpMutation) OldActualCenti(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldActualCenti is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldActualCenti requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldActualCenti: %w", err)
+	}
+	return oldValue.ActualCenti, nil
+}
+
+// AddActualCenti adds i to the "actual_centi" field.
+func (m *UserPointOpMutation) AddActualCenti(i int64) {
+	if m.addactual_centi != nil {
+		*m.addactual_centi += i
+	} else {
+		m.addactual_centi = &i
+	}
+}
+
+// AddedActualCenti returns the value that was added to the "actual_centi" field in this mutation.
+func (m *UserPointOpMutation) AddedActualCenti() (r int64, exists bool) {
+	v := m.addactual_centi
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetActualCenti resets all changes to the "actual_centi" field.
+func (m *UserPointOpMutation) ResetActualCenti() {
+	m.actual_centi = nil
+	m.addactual_centi = nil
+}
+
+// SetRefundedCenti sets the "refunded_centi" field.
+func (m *UserPointOpMutation) SetRefundedCenti(i int64) {
+	m.refunded_centi = &i
+	m.addrefunded_centi = nil
+}
+
+// RefundedCenti returns the value of the "refunded_centi" field in the mutation.
+func (m *UserPointOpMutation) RefundedCenti() (r int64, exists bool) {
+	v := m.refunded_centi
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRefundedCenti returns the old "refunded_centi" field's value of the UserPointOp entity.
+// If the UserPointOp object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserPointOpMutation) OldRefundedCenti(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRefundedCenti is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRefundedCenti requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRefundedCenti: %w", err)
+	}
+	return oldValue.RefundedCenti, nil
+}
+
+// AddRefundedCenti adds i to the "refunded_centi" field.
+func (m *UserPointOpMutation) AddRefundedCenti(i int64) {
+	if m.addrefunded_centi != nil {
+		*m.addrefunded_centi += i
+	} else {
+		m.addrefunded_centi = &i
+	}
+}
+
+// AddedRefundedCenti returns the value that was added to the "refunded_centi" field in this mutation.
+func (m *UserPointOpMutation) AddedRefundedCenti() (r int64, exists bool) {
+	v := m.addrefunded_centi
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetRefundedCenti resets all changes to the "refunded_centi" field.
+func (m *UserPointOpMutation) ResetRefundedCenti() {
+	m.refunded_centi = nil
+	m.addrefunded_centi = nil
+}
+
+// SetSwapPermPendingCenti sets the "swap_perm_pending_centi" field.
+func (m *UserPointOpMutation) SetSwapPermPendingCenti(i int64) {
+	m.swap_perm_pending_centi = &i
+	m.addswap_perm_pending_centi = nil
+}
+
+// SwapPermPendingCenti returns the value of the "swap_perm_pending_centi" field in the mutation.
+func (m *UserPointOpMutation) SwapPermPendingCenti() (r int64, exists bool) {
+	v := m.swap_perm_pending_centi
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSwapPermPendingCenti returns the old "swap_perm_pending_centi" field's value of the UserPointOp entity.
+// If the UserPointOp object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserPointOpMutation) OldSwapPermPendingCenti(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSwapPermPendingCenti is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSwapPermPendingCenti requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSwapPermPendingCenti: %w", err)
+	}
+	return oldValue.SwapPermPendingCenti, nil
+}
+
+// AddSwapPermPendingCenti adds i to the "swap_perm_pending_centi" field.
+func (m *UserPointOpMutation) AddSwapPermPendingCenti(i int64) {
+	if m.addswap_perm_pending_centi != nil {
+		*m.addswap_perm_pending_centi += i
+	} else {
+		m.addswap_perm_pending_centi = &i
+	}
+}
+
+// AddedSwapPermPendingCenti returns the value that was added to the "swap_perm_pending_centi" field in this mutation.
+func (m *UserPointOpMutation) AddedSwapPermPendingCenti() (r int64, exists bool) {
+	v := m.addswap_perm_pending_centi
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetSwapPermPendingCenti resets all changes to the "swap_perm_pending_centi" field.
+func (m *UserPointOpMutation) ResetSwapPermPendingCenti() {
+	m.swap_perm_pending_centi = nil
+	m.addswap_perm_pending_centi = nil
+}
+
+// SetStatus sets the "status" field.
+func (m *UserPointOpMutation) SetStatus(i int) {
+	m.status = &i
+	m.addstatus = nil
+}
+
+// Status returns the value of the "status" field in the mutation.
+func (m *UserPointOpMutation) Status() (r int, exists bool) {
+	v := m.status
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldStatus returns the old "status" field's value of the UserPointOp entity.
+// If the UserPointOp object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserPointOpMutation) OldStatus(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldStatus is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldStatus requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldStatus: %w", err)
+	}
+	return oldValue.Status, nil
+}
+
+// AddStatus adds i to the "status" field.
+func (m *UserPointOpMutation) AddStatus(i int) {
+	if m.addstatus != nil {
+		*m.addstatus += i
+	} else {
+		m.addstatus = &i
+	}
+}
+
+// AddedStatus returns the value that was added to the "status" field in this mutation.
+func (m *UserPointOpMutation) AddedStatus() (r int, exists bool) {
+	v := m.addstatus
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetStatus resets all changes to the "status" field.
+func (m *UserPointOpMutation) ResetStatus() {
+	m.status = nil
+	m.addstatus = nil
+}
+
+// SetAllocations sets the "allocations" field.
+func (m *UserPointOpMutation) SetAllocations(ma []model.PointAllocation) {
+	m.allocations = &ma
+	m.appendallocations = nil
+}
+
+// Allocations returns the value of the "allocations" field in the mutation.
+func (m *UserPointOpMutation) Allocations() (r []model.PointAllocation, exists bool) {
+	v := m.allocations
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAllocations returns the old "allocations" field's value of the UserPointOp entity.
+// If the UserPointOp object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserPointOpMutation) OldAllocations(ctx context.Context) (v []model.PointAllocation, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAllocations is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAllocations requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAllocations: %w", err)
+	}
+	return oldValue.Allocations, nil
+}
+
+// AppendAllocations adds ma to the "allocations" field.
+func (m *UserPointOpMutation) AppendAllocations(ma []model.PointAllocation) {
+	m.appendallocations = append(m.appendallocations, ma...)
+}
+
+// AppendedAllocations returns the list of values that were appended to the "allocations" field in this mutation.
+func (m *UserPointOpMutation) AppendedAllocations() ([]model.PointAllocation, bool) {
+	if len(m.appendallocations) == 0 {
+		return nil, false
+	}
+	return m.appendallocations, true
+}
+
+// ClearAllocations clears the value of the "allocations" field.
+func (m *UserPointOpMutation) ClearAllocations() {
+	m.allocations = nil
+	m.appendallocations = nil
+	m.clearedFields[userpointop.FieldAllocations] = struct{}{}
+}
+
+// AllocationsCleared returns if the "allocations" field was cleared in this mutation.
+func (m *UserPointOpMutation) AllocationsCleared() bool {
+	_, ok := m.clearedFields[userpointop.FieldAllocations]
+	return ok
+}
+
+// ResetAllocations resets all changes to the "allocations" field.
+func (m *UserPointOpMutation) ResetAllocations() {
+	m.allocations = nil
+	m.appendallocations = nil
+	delete(m.clearedFields, userpointop.FieldAllocations)
+}
+
+// SetPointType sets the "point_type" field.
+func (m *UserPointOpMutation) SetPointType(i int) {
+	m.point_type = &i
+	m.addpoint_type = nil
+}
+
+// PointType returns the value of the "point_type" field in the mutation.
+func (m *UserPointOpMutation) PointType() (r int, exists bool) {
+	v := m.point_type
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPointType returns the old "point_type" field's value of the UserPointOp entity.
+// If the UserPointOp object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserPointOpMutation) OldPointType(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPointType is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPointType requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPointType: %w", err)
+	}
+	return oldValue.PointType, nil
+}
+
+// AddPointType adds i to the "point_type" field.
+func (m *UserPointOpMutation) AddPointType(i int) {
+	if m.addpoint_type != nil {
+		*m.addpoint_type += i
+	} else {
+		m.addpoint_type = &i
+	}
+}
+
+// AddedPointType returns the value that was added to the "point_type" field in this mutation.
+func (m *UserPointOpMutation) AddedPointType() (r int, exists bool) {
+	v := m.addpoint_type
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetPointType resets all changes to the "point_type" field.
+func (m *UserPointOpMutation) ResetPointType() {
+	m.point_type = nil
+	m.addpoint_type = nil
+}
+
+// SetExpireDays sets the "expire_days" field.
+func (m *UserPointOpMutation) SetExpireDays(i int) {
+	m.expire_days = &i
+	m.addexpire_days = nil
+}
+
+// ExpireDays returns the value of the "expire_days" field in the mutation.
+func (m *UserPointOpMutation) ExpireDays() (r int, exists bool) {
+	v := m.expire_days
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldExpireDays returns the old "expire_days" field's value of the UserPointOp entity.
+// If the UserPointOp object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserPointOpMutation) OldExpireDays(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldExpireDays is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldExpireDays requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldExpireDays: %w", err)
+	}
+	return oldValue.ExpireDays, nil
+}
+
+// AddExpireDays adds i to the "expire_days" field.
+func (m *UserPointOpMutation) AddExpireDays(i int) {
+	if m.addexpire_days != nil {
+		*m.addexpire_days += i
+	} else {
+		m.addexpire_days = &i
+	}
+}
+
+// AddedExpireDays returns the value that was added to the "expire_days" field in this mutation.
+func (m *UserPointOpMutation) AddedExpireDays() (r int, exists bool) {
+	v := m.addexpire_days
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetExpireDays resets all changes to the "expire_days" field.
+func (m *UserPointOpMutation) ResetExpireDays() {
+	m.expire_days = nil
+	m.addexpire_days = nil
+}
+
+// SetScene sets the "scene" field.
+func (m *UserPointOpMutation) SetScene(s string) {
+	m.scene = &s
+}
+
+// Scene returns the value of the "scene" field in the mutation.
+func (m *UserPointOpMutation) Scene() (r string, exists bool) {
+	v := m.scene
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldScene returns the old "scene" field's value of the UserPointOp entity.
+// If the UserPointOp object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserPointOpMutation) OldScene(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldScene is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldScene requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldScene: %w", err)
+	}
+	return oldValue.Scene, nil
+}
+
+// ResetScene resets all changes to the "scene" field.
+func (m *UserPointOpMutation) ResetScene() {
+	m.scene = nil
+}
+
+// SetRemark sets the "remark" field.
+func (m *UserPointOpMutation) SetRemark(s string) {
+	m.remark = &s
+}
+
+// Remark returns the value of the "remark" field in the mutation.
+func (m *UserPointOpMutation) Remark() (r string, exists bool) {
+	v := m.remark
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRemark returns the old "remark" field's value of the UserPointOp entity.
+// If the UserPointOp object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserPointOpMutation) OldRemark(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRemark is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRemark requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRemark: %w", err)
+	}
+	return oldValue.Remark, nil
+}
+
+// ResetRemark resets all changes to the "remark" field.
+func (m *UserPointOpMutation) ResetRemark() {
+	m.remark = nil
+}
+
+// SetOperatorType sets the "operator_type" field.
+func (m *UserPointOpMutation) SetOperatorType(i int) {
+	m.operator_type = &i
+	m.addoperator_type = nil
+}
+
+// OperatorType returns the value of the "operator_type" field in the mutation.
+func (m *UserPointOpMutation) OperatorType() (r int, exists bool) {
+	v := m.operator_type
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldOperatorType returns the old "operator_type" field's value of the UserPointOp entity.
+// If the UserPointOp object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserPointOpMutation) OldOperatorType(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldOperatorType is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldOperatorType requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldOperatorType: %w", err)
+	}
+	return oldValue.OperatorType, nil
+}
+
+// AddOperatorType adds i to the "operator_type" field.
+func (m *UserPointOpMutation) AddOperatorType(i int) {
+	if m.addoperator_type != nil {
+		*m.addoperator_type += i
+	} else {
+		m.addoperator_type = &i
+	}
+}
+
+// AddedOperatorType returns the value that was added to the "operator_type" field in this mutation.
+func (m *UserPointOpMutation) AddedOperatorType() (r int, exists bool) {
+	v := m.addoperator_type
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetOperatorType resets all changes to the "operator_type" field.
+func (m *UserPointOpMutation) ResetOperatorType() {
+	m.operator_type = nil
+	m.addoperator_type = nil
+}
+
+// SetOperatorID sets the "operator_id" field.
+func (m *UserPointOpMutation) SetOperatorID(i int) {
+	m.operator_id = &i
+	m.addoperator_id = nil
+}
+
+// OperatorID returns the value of the "operator_id" field in the mutation.
+func (m *UserPointOpMutation) OperatorID() (r int, exists bool) {
+	v := m.operator_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldOperatorID returns the old "operator_id" field's value of the UserPointOp entity.
+// If the UserPointOp object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserPointOpMutation) OldOperatorID(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldOperatorID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldOperatorID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldOperatorID: %w", err)
+	}
+	return oldValue.OperatorID, nil
+}
+
+// AddOperatorID adds i to the "operator_id" field.
+func (m *UserPointOpMutation) AddOperatorID(i int) {
+	if m.addoperator_id != nil {
+		*m.addoperator_id += i
+	} else {
+		m.addoperator_id = &i
+	}
+}
+
+// AddedOperatorID returns the value that was added to the "operator_id" field in this mutation.
+func (m *UserPointOpMutation) AddedOperatorID() (r int, exists bool) {
+	v := m.addoperator_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetOperatorID resets all changes to the "operator_id" field.
+func (m *UserPointOpMutation) ResetOperatorID() {
+	m.operator_id = nil
+	m.addoperator_id = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *UserPointOpMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *UserPointOpMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the UserPointOp entity.
+// If the UserPointOp object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserPointOpMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *UserPointOpMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// SetCompletedAt sets the "completed_at" field.
+func (m *UserPointOpMutation) SetCompletedAt(t time.Time) {
+	m.completed_at = &t
+}
+
+// CompletedAt returns the value of the "completed_at" field in the mutation.
+func (m *UserPointOpMutation) CompletedAt() (r time.Time, exists bool) {
+	v := m.completed_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCompletedAt returns the old "completed_at" field's value of the UserPointOp entity.
+// If the UserPointOp object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserPointOpMutation) OldCompletedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCompletedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCompletedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCompletedAt: %w", err)
+	}
+	return oldValue.CompletedAt, nil
+}
+
+// ClearCompletedAt clears the value of the "completed_at" field.
+func (m *UserPointOpMutation) ClearCompletedAt() {
+	m.completed_at = nil
+	m.clearedFields[userpointop.FieldCompletedAt] = struct{}{}
+}
+
+// CompletedAtCleared returns if the "completed_at" field was cleared in this mutation.
+func (m *UserPointOpMutation) CompletedAtCleared() bool {
+	_, ok := m.clearedFields[userpointop.FieldCompletedAt]
+	return ok
+}
+
+// ResetCompletedAt resets all changes to the "completed_at" field.
+func (m *UserPointOpMutation) ResetCompletedAt() {
+	m.completed_at = nil
+	delete(m.clearedFields, userpointop.FieldCompletedAt)
+}
+
+// Where appends a list predicates to the UserPointOpMutation builder.
+func (m *UserPointOpMutation) Where(ps ...predicate.UserPointOp) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the UserPointOpMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *UserPointOpMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.UserPointOp, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *UserPointOpMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *UserPointOpMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (UserPointOp).
+func (m *UserPointOpMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *UserPointOpMutation) Fields() []string {
+	fields := make([]string, 0, 20)
+	if m.op_no != nil {
+		fields = append(fields, userpointop.FieldOpNo)
+	}
+	if m.user_id != nil {
+		fields = append(fields, userpointop.FieldUserID)
+	}
+	if m.op_type != nil {
+		fields = append(fields, userpointop.FieldOpType)
+	}
+	if m.biz_type != nil {
+		fields = append(fields, userpointop.FieldBizType)
+	}
+	if m.idempotency_key != nil {
+		fields = append(fields, userpointop.FieldIdempotencyKey)
+	}
+	if m.ref_idempotency_key != nil {
+		fields = append(fields, userpointop.FieldRefIdempotencyKey)
+	}
+	if m.points_centi != nil {
+		fields = append(fields, userpointop.FieldPointsCenti)
+	}
+	if m.actual_centi != nil {
+		fields = append(fields, userpointop.FieldActualCenti)
+	}
+	if m.refunded_centi != nil {
+		fields = append(fields, userpointop.FieldRefundedCenti)
+	}
+	if m.swap_perm_pending_centi != nil {
+		fields = append(fields, userpointop.FieldSwapPermPendingCenti)
+	}
+	if m.status != nil {
+		fields = append(fields, userpointop.FieldStatus)
+	}
+	if m.allocations != nil {
+		fields = append(fields, userpointop.FieldAllocations)
+	}
+	if m.point_type != nil {
+		fields = append(fields, userpointop.FieldPointType)
+	}
+	if m.expire_days != nil {
+		fields = append(fields, userpointop.FieldExpireDays)
+	}
+	if m.scene != nil {
+		fields = append(fields, userpointop.FieldScene)
+	}
+	if m.remark != nil {
+		fields = append(fields, userpointop.FieldRemark)
+	}
+	if m.operator_type != nil {
+		fields = append(fields, userpointop.FieldOperatorType)
+	}
+	if m.operator_id != nil {
+		fields = append(fields, userpointop.FieldOperatorID)
+	}
+	if m.created_at != nil {
+		fields = append(fields, userpointop.FieldCreatedAt)
+	}
+	if m.completed_at != nil {
+		fields = append(fields, userpointop.FieldCompletedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *UserPointOpMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case userpointop.FieldOpNo:
+		return m.OpNo()
+	case userpointop.FieldUserID:
+		return m.UserID()
+	case userpointop.FieldOpType:
+		return m.OpType()
+	case userpointop.FieldBizType:
+		return m.BizType()
+	case userpointop.FieldIdempotencyKey:
+		return m.IdempotencyKey()
+	case userpointop.FieldRefIdempotencyKey:
+		return m.RefIdempotencyKey()
+	case userpointop.FieldPointsCenti:
+		return m.PointsCenti()
+	case userpointop.FieldActualCenti:
+		return m.ActualCenti()
+	case userpointop.FieldRefundedCenti:
+		return m.RefundedCenti()
+	case userpointop.FieldSwapPermPendingCenti:
+		return m.SwapPermPendingCenti()
+	case userpointop.FieldStatus:
+		return m.Status()
+	case userpointop.FieldAllocations:
+		return m.Allocations()
+	case userpointop.FieldPointType:
+		return m.PointType()
+	case userpointop.FieldExpireDays:
+		return m.ExpireDays()
+	case userpointop.FieldScene:
+		return m.Scene()
+	case userpointop.FieldRemark:
+		return m.Remark()
+	case userpointop.FieldOperatorType:
+		return m.OperatorType()
+	case userpointop.FieldOperatorID:
+		return m.OperatorID()
+	case userpointop.FieldCreatedAt:
+		return m.CreatedAt()
+	case userpointop.FieldCompletedAt:
+		return m.CompletedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *UserPointOpMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case userpointop.FieldOpNo:
+		return m.OldOpNo(ctx)
+	case userpointop.FieldUserID:
+		return m.OldUserID(ctx)
+	case userpointop.FieldOpType:
+		return m.OldOpType(ctx)
+	case userpointop.FieldBizType:
+		return m.OldBizType(ctx)
+	case userpointop.FieldIdempotencyKey:
+		return m.OldIdempotencyKey(ctx)
+	case userpointop.FieldRefIdempotencyKey:
+		return m.OldRefIdempotencyKey(ctx)
+	case userpointop.FieldPointsCenti:
+		return m.OldPointsCenti(ctx)
+	case userpointop.FieldActualCenti:
+		return m.OldActualCenti(ctx)
+	case userpointop.FieldRefundedCenti:
+		return m.OldRefundedCenti(ctx)
+	case userpointop.FieldSwapPermPendingCenti:
+		return m.OldSwapPermPendingCenti(ctx)
+	case userpointop.FieldStatus:
+		return m.OldStatus(ctx)
+	case userpointop.FieldAllocations:
+		return m.OldAllocations(ctx)
+	case userpointop.FieldPointType:
+		return m.OldPointType(ctx)
+	case userpointop.FieldExpireDays:
+		return m.OldExpireDays(ctx)
+	case userpointop.FieldScene:
+		return m.OldScene(ctx)
+	case userpointop.FieldRemark:
+		return m.OldRemark(ctx)
+	case userpointop.FieldOperatorType:
+		return m.OldOperatorType(ctx)
+	case userpointop.FieldOperatorID:
+		return m.OldOperatorID(ctx)
+	case userpointop.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	case userpointop.FieldCompletedAt:
+		return m.OldCompletedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown UserPointOp field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *UserPointOpMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case userpointop.FieldOpNo:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetOpNo(v)
+		return nil
+	case userpointop.FieldUserID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUserID(v)
+		return nil
+	case userpointop.FieldOpType:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetOpType(v)
+		return nil
+	case userpointop.FieldBizType:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBizType(v)
+		return nil
+	case userpointop.FieldIdempotencyKey:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetIdempotencyKey(v)
+		return nil
+	case userpointop.FieldRefIdempotencyKey:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRefIdempotencyKey(v)
+		return nil
+	case userpointop.FieldPointsCenti:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPointsCenti(v)
+		return nil
+	case userpointop.FieldActualCenti:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetActualCenti(v)
+		return nil
+	case userpointop.FieldRefundedCenti:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRefundedCenti(v)
+		return nil
+	case userpointop.FieldSwapPermPendingCenti:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSwapPermPendingCenti(v)
+		return nil
+	case userpointop.FieldStatus:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetStatus(v)
+		return nil
+	case userpointop.FieldAllocations:
+		v, ok := value.([]model.PointAllocation)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAllocations(v)
+		return nil
+	case userpointop.FieldPointType:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPointType(v)
+		return nil
+	case userpointop.FieldExpireDays:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetExpireDays(v)
+		return nil
+	case userpointop.FieldScene:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetScene(v)
+		return nil
+	case userpointop.FieldRemark:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRemark(v)
+		return nil
+	case userpointop.FieldOperatorType:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetOperatorType(v)
+		return nil
+	case userpointop.FieldOperatorID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetOperatorID(v)
+		return nil
+	case userpointop.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	case userpointop.FieldCompletedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCompletedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown UserPointOp field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *UserPointOpMutation) AddedFields() []string {
+	var fields []string
+	if m.adduser_id != nil {
+		fields = append(fields, userpointop.FieldUserID)
+	}
+	if m.addop_type != nil {
+		fields = append(fields, userpointop.FieldOpType)
+	}
+	if m.addbiz_type != nil {
+		fields = append(fields, userpointop.FieldBizType)
+	}
+	if m.addpoints_centi != nil {
+		fields = append(fields, userpointop.FieldPointsCenti)
+	}
+	if m.addactual_centi != nil {
+		fields = append(fields, userpointop.FieldActualCenti)
+	}
+	if m.addrefunded_centi != nil {
+		fields = append(fields, userpointop.FieldRefundedCenti)
+	}
+	if m.addswap_perm_pending_centi != nil {
+		fields = append(fields, userpointop.FieldSwapPermPendingCenti)
+	}
+	if m.addstatus != nil {
+		fields = append(fields, userpointop.FieldStatus)
+	}
+	if m.addpoint_type != nil {
+		fields = append(fields, userpointop.FieldPointType)
+	}
+	if m.addexpire_days != nil {
+		fields = append(fields, userpointop.FieldExpireDays)
+	}
+	if m.addoperator_type != nil {
+		fields = append(fields, userpointop.FieldOperatorType)
+	}
+	if m.addoperator_id != nil {
+		fields = append(fields, userpointop.FieldOperatorID)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *UserPointOpMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case userpointop.FieldUserID:
+		return m.AddedUserID()
+	case userpointop.FieldOpType:
+		return m.AddedOpType()
+	case userpointop.FieldBizType:
+		return m.AddedBizType()
+	case userpointop.FieldPointsCenti:
+		return m.AddedPointsCenti()
+	case userpointop.FieldActualCenti:
+		return m.AddedActualCenti()
+	case userpointop.FieldRefundedCenti:
+		return m.AddedRefundedCenti()
+	case userpointop.FieldSwapPermPendingCenti:
+		return m.AddedSwapPermPendingCenti()
+	case userpointop.FieldStatus:
+		return m.AddedStatus()
+	case userpointop.FieldPointType:
+		return m.AddedPointType()
+	case userpointop.FieldExpireDays:
+		return m.AddedExpireDays()
+	case userpointop.FieldOperatorType:
+		return m.AddedOperatorType()
+	case userpointop.FieldOperatorID:
+		return m.AddedOperatorID()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *UserPointOpMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case userpointop.FieldUserID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddUserID(v)
+		return nil
+	case userpointop.FieldOpType:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddOpType(v)
+		return nil
+	case userpointop.FieldBizType:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddBizType(v)
+		return nil
+	case userpointop.FieldPointsCenti:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddPointsCenti(v)
+		return nil
+	case userpointop.FieldActualCenti:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddActualCenti(v)
+		return nil
+	case userpointop.FieldRefundedCenti:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddRefundedCenti(v)
+		return nil
+	case userpointop.FieldSwapPermPendingCenti:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddSwapPermPendingCenti(v)
+		return nil
+	case userpointop.FieldStatus:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddStatus(v)
+		return nil
+	case userpointop.FieldPointType:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddPointType(v)
+		return nil
+	case userpointop.FieldExpireDays:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddExpireDays(v)
+		return nil
+	case userpointop.FieldOperatorType:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddOperatorType(v)
+		return nil
+	case userpointop.FieldOperatorID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddOperatorID(v)
+		return nil
+	}
+	return fmt.Errorf("unknown UserPointOp numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *UserPointOpMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(userpointop.FieldAllocations) {
+		fields = append(fields, userpointop.FieldAllocations)
+	}
+	if m.FieldCleared(userpointop.FieldCompletedAt) {
+		fields = append(fields, userpointop.FieldCompletedAt)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *UserPointOpMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *UserPointOpMutation) ClearField(name string) error {
+	switch name {
+	case userpointop.FieldAllocations:
+		m.ClearAllocations()
+		return nil
+	case userpointop.FieldCompletedAt:
+		m.ClearCompletedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown UserPointOp nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *UserPointOpMutation) ResetField(name string) error {
+	switch name {
+	case userpointop.FieldOpNo:
+		m.ResetOpNo()
+		return nil
+	case userpointop.FieldUserID:
+		m.ResetUserID()
+		return nil
+	case userpointop.FieldOpType:
+		m.ResetOpType()
+		return nil
+	case userpointop.FieldBizType:
+		m.ResetBizType()
+		return nil
+	case userpointop.FieldIdempotencyKey:
+		m.ResetIdempotencyKey()
+		return nil
+	case userpointop.FieldRefIdempotencyKey:
+		m.ResetRefIdempotencyKey()
+		return nil
+	case userpointop.FieldPointsCenti:
+		m.ResetPointsCenti()
+		return nil
+	case userpointop.FieldActualCenti:
+		m.ResetActualCenti()
+		return nil
+	case userpointop.FieldRefundedCenti:
+		m.ResetRefundedCenti()
+		return nil
+	case userpointop.FieldSwapPermPendingCenti:
+		m.ResetSwapPermPendingCenti()
+		return nil
+	case userpointop.FieldStatus:
+		m.ResetStatus()
+		return nil
+	case userpointop.FieldAllocations:
+		m.ResetAllocations()
+		return nil
+	case userpointop.FieldPointType:
+		m.ResetPointType()
+		return nil
+	case userpointop.FieldExpireDays:
+		m.ResetExpireDays()
+		return nil
+	case userpointop.FieldScene:
+		m.ResetScene()
+		return nil
+	case userpointop.FieldRemark:
+		m.ResetRemark()
+		return nil
+	case userpointop.FieldOperatorType:
+		m.ResetOperatorType()
+		return nil
+	case userpointop.FieldOperatorID:
+		m.ResetOperatorID()
+		return nil
+	case userpointop.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	case userpointop.FieldCompletedAt:
+		m.ResetCompletedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown UserPointOp field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *UserPointOpMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *UserPointOpMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *UserPointOpMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *UserPointOpMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *UserPointOpMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *UserPointOpMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *UserPointOpMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown UserPointOp unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *UserPointOpMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown UserPointOp edge %s", name)
 }
 
 // UserSessionMutation represents an operation that mutates the UserSession nodes in the graph.

@@ -116,6 +116,16 @@ function client(overrides: Partial<AdminClient> = {}): AdminClient {
     deletePaymentAccount: vi.fn(),
     getProductPaymentChannels: vi.fn(),
     updateProductPaymentChannels: vi.fn(),
+    getPointsSetting: vi
+      .fn()
+      .mockResolvedValue({ activityMaxPoints: 1000, activityExpireDays: 30 }),
+    updatePointsSetting: vi.fn(),
+    getUserPoints: vi.fn(),
+    grantUserPoints: vi.fn(),
+    deductUserPoints: vi.fn(),
+    listPointOps: vi.fn().mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 20 }),
+    requeuePointOp: vi.fn(),
+    listPointLogs: vi.fn().mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 20 }),
     ...overrides,
   };
 }

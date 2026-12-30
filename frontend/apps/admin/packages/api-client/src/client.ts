@@ -9,6 +9,7 @@ import { createAdminOAuthModule } from './modules/oauth';
 import { createAdminOrderModule } from './modules/order';
 import { createAdminPaymentAccountModule } from './modules/payment-account';
 import { createAdminPlanModule } from './modules/plan';
+import { createAdminPointModule } from './modules/point';
 import { createAdminProductModule } from './modules/product';
 import { createAdminProductUserModule } from './modules/product-user';
 import { createAdminSystemModule } from './modules/system';
@@ -30,5 +31,6 @@ export function createAdminClient(options: CreateAdminClientOptions): AdminClien
     ...createAdminMembershipModule(request),
     ...createAdminOrderModule(request),
     ...createAdminPaymentAccountModule(request),
+    ...createAdminPointModule(request),
   };
 }

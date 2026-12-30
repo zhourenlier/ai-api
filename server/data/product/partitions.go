@@ -9,15 +9,21 @@ import (
 	"regexp"
 	"strconv"
 	"time"
+
+	"project.com/data/product/point"
 )
 
 const (
 	// DefaultPartitionAheadMonths 表示默认提前预建未来月度分区的月数（当月 + 未来 3 个月）。
 	DefaultPartitionAheadMonths = 3
+	// DefaultPartitionAheadYears 表示默认提前预建未来独立年度积分记录物理分表的年数（当年 + 明年）。
+	DefaultPartitionAheadYears = point.DefaultLogTableAheadYears
 	// TableSourceEventLogs 为产品子库设备事件明细分区父表名。
 	TableSourceEventLogs = "source_event_logs"
 	// TableUserOperationLogs 为产品子库用户操作日志分区父表名。
 	TableUserOperationLogs = "user_operation_logs"
+	// TableUserPointLogs 为产品子库会员积分变动记录按年独立物理分表统一前缀。
+	TableUserPointLogs = point.PointLogTablePrefix
 )
 
 // ManagedMonthlyPartitionTables 列出所有由产品子库自动维护按月范围分区的日志表白名单。
@@ -85,7 +91,7 @@ func ParseMonthlyPartitionEnd(parentTable, partitionName string, loc *time.Locat
 	return time.Date(year, time.Month(month), 1, 0, 0, 0, 0, loc).AddDate(0, 1, 0), true
 }
 
-// EnsureLogPartitions 幂等为产品子库全部托管日志分区表创建 DEFAULT 兜底分区及当月与未来数月的按月子分区，返回本次新建分区数。
+// EnsureLogPartitions 幂等为产品子库全部托管月度分区表创建未来子分区，并预建当年与明年独立积分记录物理分表，返回本次新建总数。
 func EnsureLogPartitions(ctx context.Context, db *stdsql.DB, loc *time.Location, now time.Time, aheadMonths int) (int64, error) {
 	if db == nil {
 		return 0, fmt.Errorf("product sql db is unavailable")
@@ -98,7 +104,34 @@ func EnsureLogPartitions(ctx context.Context, db *stdsql.DB, loc *time.Location,
 		}
 		created += count
 	}
-	return created, nil
+	yearlyCount, err := EnsureYearlyPointLogTables(ctx, db, loc, now, DefaultPartitionAheadYears)
+	if err != nil {
+		return created + yearlyCount, err
+	}
+	return created + yearlyCount, nil
+}
+
+// BuildYearlyPartitionWindows 根据参考时间、业务时区与提前预建年数，生成当年及未来数年的按年独立积分记录物理分表窗口列表。
+func BuildYearlyPartitionWindows(tablePrefix string, loc *time.Location, now time.Time, aheadYears int) ([]PartitionMonthWindow, error) {
+	if tablePrefix != TableUserPointLogs {
+		return nil, fmt.Errorf("unsupported yearly sharded table prefix: %q", tablePrefix)
+	}
+	rawWindows := point.BuildYearlyLogTableWindows(loc, now, aheadYears)
+	windows := make([]PartitionMonthWindow, 0, len(rawWindows))
+	for _, w := range rawWindows {
+		windows = append(windows, PartitionMonthWindow{
+			ParentTable:   tablePrefix,
+			PartitionName: w.TableName,
+			StartAt:       w.StartAt,
+			EndAt:         w.EndAt,
+		})
+	}
+	return windows, nil
+}
+
+// EnsureYearlyPointLogTables 幂等为产品子库创建当年与未来 aheadYears 年的按年独立物理分表（如 user_point_logs_2026、user_point_logs_2027），返回本次新建表数。
+func EnsureYearlyPointLogTables(ctx context.Context, db *stdsql.DB, loc *time.Location, now time.Time, aheadYears int) (int64, error) {
+	return point.EnsureYearlyPointLogTables(ctx, db, normalizePartitionLocation(loc), now, aheadYears)
 }
 
 // EnsureTableMonthlyPartitions 幂等为单张托管日志分区父表确保 DEFAULT 兜底分区及当月与未来数月子分区存在。
@@ -267,6 +300,16 @@ func validatePartitionParentTable(parentTable string) error {
 		return fmt.Errorf("unsupported partitioned table: %q", parentTable)
 	}
 	return nil
+}
+
+// ResolvePartitionLocation 按配置时区名解析分区与年度查询共用时区，缺省回退至 Asia/Shanghai。
+func ResolvePartitionLocation(tz string) *time.Location {
+	if tz != "" {
+		if loc, err := time.LoadLocation(tz); err == nil && loc != nil {
+			return loc
+		}
+	}
+	return normalizePartitionLocation(nil)
 }
 
 // normalizePartitionLocation 返回分区计算使用的时区对象，缺省回退至 Asia/Shanghai（严禁依赖系统默认本地时区）。

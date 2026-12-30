@@ -3,7 +3,6 @@ package v1
 import (
 	"context"
 	"net/http"
-	"strconv"
 	"strings"
 
 	"github.com/gin-gonic/gin"
@@ -226,9 +225,8 @@ func (s *OrderServer) SyncPay(ctx *gin.Context) {
 
 // requireClientProduct 提取当前请求上下文中的产品目标对象，缺失时返回 400。
 func requireClientProduct(ctx *gin.Context) (model.ProductTarget, bool) {
-	productCtx, ok := httpmw.GetProductContext(ctx)
+	productCtx, ok := httpmw.RequireProductContext(ctx)
 	if !ok {
-		httpx.Failure(ctx, http.StatusBadRequest, "PRODUCT_KEY_REQUIRED", "请求头缺少产品标识 X-Product-Key")
 		return model.ProductTarget{}, false
 	}
 	return model.ProductTarget{
@@ -252,25 +250,15 @@ func (s *OrderServer) List(ctx *gin.Context) {
 	if !ok {
 		return
 	}
-	page, _ := strconv.Atoi(ctx.Query("page"))
-	pageSize, _ := strconv.Atoi(ctx.Query("pageSize"))
-	if page <= 0 {
-		page = 1
-	}
-	if pageSize <= 0 || pageSize > 100 {
-		pageSize = 20
-	}
+	page, pageSize := httpx.ParsePage(ctx)
 	items, total, err := s.orders.ListMyOrders(ctx.Request.Context(), prod, principal.UserID, page, pageSize)
 	if err != nil {
 		writeError(ctx, err)
 		return
 	}
-	httpx.Success(ctx, struct {
-		Items    []model.ClientOrderView `json:"items"`
-		Total    int                     `json:"total"`
-		Page     int                     `json:"page"`
-		PageSize int                     `json:"pageSize"`
-	}{Items: items, Total: total, Page: page, PageSize: pageSize}, "orders loaded")
+	httpx.Success(ctx, httpx.PageResponse[model.ClientOrderView]{
+		Items: items, Total: total, Page: page, PageSize: pageSize,
+	}, "orders loaded")
 }
 
 // Detail 按查询参数 orderNo 获取当前用户的订单详情（兼容未支付临时单与已支付正式单）。

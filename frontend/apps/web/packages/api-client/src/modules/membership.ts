@@ -1,6 +1,7 @@
 /**
  * 模块说明：Web 客户端 SDK 会员模块（查询个人实时会员双态与版本授权记录）。
  */
+import { appendQuery } from '../core/query';
 import type { InternalRequestOptions } from '../core/transport';
 import type {
   ClientMembershipGrantPage,
@@ -25,19 +26,17 @@ export function createMembershipModule(
         method: 'GET',
         productScoped: true,
       }),
-    listMyGrants: (query = {}, options = {}) => {
-      const params = new URLSearchParams();
-      if (query.page !== undefined) params.set('page', String(query.page));
-      if (query.pageSize !== undefined) params.set('pageSize', String(query.pageSize));
-      const qs = params.toString();
-      return request<ClientMembershipGrantPage>(
-        `/api/v1/users/me/membership-grants${qs ? `?${qs}` : ''}`,
+    listMyGrants: (query = {}, options = {}) =>
+      request<ClientMembershipGrantPage>(
+        appendQuery('/api/v1/users/me/membership-grants', {
+          page: query.page,
+          pageSize: query.pageSize,
+        }),
         {
           ...options,
           method: 'GET',
           productScoped: true,
         },
-      );
-    },
+      ),
   });
 }

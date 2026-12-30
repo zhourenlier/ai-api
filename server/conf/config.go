@@ -107,12 +107,13 @@ type QueueConfig struct {
 	MaxAttempts int           `yaml:"max_attempts" mapstructure:"max_attempts"`
 }
 
-// RabbitMQQueues 聚合平台队列、产品共用队列、独立短信队列与独立邮件队列的参数。
+// RabbitMQQueues 聚合平台队列、产品共用队列、独立短信/邮件队列与独立积分队列的参数。
 type RabbitMQQueues struct {
 	Platform QueueConfig `yaml:"platform" mapstructure:"platform"`
 	Product  QueueConfig `yaml:"product" mapstructure:"product"`
 	SMS      QueueConfig `yaml:"sms" mapstructure:"sms"`
 	Email    QueueConfig `yaml:"email" mapstructure:"email"`
+	Points   QueueConfig `yaml:"points" mapstructure:"points"`
 }
 
 // RabbitMQ 描述 RabbitMQ 连接地址、前缀、延迟交换机开关与队列参数。
@@ -189,14 +190,29 @@ func (t LogPartitionTask) IsEnabled() bool {
 	return t.Enabled == nil || *t.Enabled
 }
 
+// PointHistoryPurgeTask 描述积分历史终态操作单与死批次清理以及超时预冻结自动释放任务配置。
+type PointHistoryPurgeTask struct {
+	Enabled            *bool `yaml:"enabled" mapstructure:"enabled"`
+	RetentionDays      int   `yaml:"retention_days" mapstructure:"retention_days"`
+	FreezeTimeoutHours int   `yaml:"freeze_timeout_hours" mapstructure:"freeze_timeout_hours"`
+}
+
+// IsEnabled 返回积分历史与僵尸冻结清理任务是否开启，未显式配置时默认为开启。
+func (t PointHistoryPurgeTask) IsEnabled() bool {
+	return t.Enabled == nil || *t.Enabled
+}
+
 // HousekeepingTasks 聚合公共清理服务下全部可独立启停的清理与分区维护任务配置。
 type HousekeepingTasks struct {
-	LogPartitions   LogPartitionTask       `yaml:"log_partitions" mapstructure:"log_partitions"`
-	OutboxSent      HousekeepingTaskToggle `yaml:"outbox_sent" mapstructure:"outbox_sent"`
-	SourceAnalytics HousekeepingTaskToggle `yaml:"source_analytics" mapstructure:"source_analytics"`
-	AdminAuditLogs  AuditLogPurgeTask      `yaml:"admin_audit_logs" mapstructure:"admin_audit_logs"`
-	UserSessions    HousekeepingTaskToggle `yaml:"user_sessions" mapstructure:"user_sessions"`
-	TempOrders      HousekeepingTaskToggle `yaml:"temp_orders" mapstructure:"temp_orders"`
+	LogPartitions     LogPartitionTask       `yaml:"log_partitions" mapstructure:"log_partitions"`
+	OutboxSent        HousekeepingTaskToggle `yaml:"outbox_sent" mapstructure:"outbox_sent"`
+	SourceAnalytics   HousekeepingTaskToggle `yaml:"source_analytics" mapstructure:"source_analytics"`
+	AdminAuditLogs    AuditLogPurgeTask      `yaml:"admin_audit_logs" mapstructure:"admin_audit_logs"`
+	UserSessions      HousekeepingTaskToggle `yaml:"user_sessions" mapstructure:"user_sessions"`
+	TempOrders        HousekeepingTaskToggle `yaml:"temp_orders" mapstructure:"temp_orders"`
+	PointExpiration   HousekeepingTaskToggle `yaml:"point_expiration" mapstructure:"point_expiration"`
+	PointHistory      PointHistoryPurgeTask  `yaml:"point_history" mapstructure:"point_history"`
+	ProcessedMessages HousekeepingTaskToggle `yaml:"processed_messages" mapstructure:"processed_messages"`
 }
 
 // Housekeeping 描述 Worker 公共串行定时清理服务的调度周期与任务配置。
@@ -502,6 +518,12 @@ func applyHousekeepingDefaults(config *Configs) {
 	}
 	if hk.Tasks.AdminAuditLogs.LoginDays <= 0 {
 		hk.Tasks.AdminAuditLogs.LoginDays = 180
+	}
+	if hk.Tasks.PointHistory.RetentionDays <= 0 {
+		hk.Tasks.PointHistory.RetentionDays = 180
+	}
+	if hk.Tasks.PointHistory.FreezeTimeoutHours <= 0 {
+		hk.Tasks.PointHistory.FreezeTimeoutHours = 24
 	}
 }
 

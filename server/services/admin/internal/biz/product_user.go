@@ -214,11 +214,12 @@ func (u *ProductUserUsecase) RevokeSessions(ctx context.Context, productID, user
 	return nil
 }
 
-// invalidateUserCaches 同时清除用户公开资料缓存与用户鉴权状态缓存。
+// invalidateUserCaches 同时清除用户公开资料缓存、用户鉴权状态缓存与用户积分汇总缓存。
 func (u *ProductUserUsecase) invalidateUserCaches(ctx context.Context, productID, userID int) {
 	if u.cache == nil {
 		return
 	}
 	_ = u.cache.Delete(ctx, rediskeys.ProductUser(productID, userID))
 	_ = u.cache.Delete(ctx, rediskeys.ProductUserAuthState(productID, userID))
+	_ = u.cache.Delete(ctx, rediskeys.UserPointsSummary(productID, userID))
 }

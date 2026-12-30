@@ -109,5 +109,6 @@ func (u *UserUsecase) CancelSelf(ctx context.Context, target model.ProductTarget
 	}
 	u.invalidateUserProfileCache(ctx, target.ID, userID)
 	u.invalidateAuthStateCache(ctx, target.ID, userID)
+	u.invalidateUserPointsSummaryCache(ctx, target.ID, userID)
 	return nil
 }

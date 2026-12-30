@@ -7,7 +7,6 @@ import (
 
 	defaultdata "project.com/data/default"
 	productdata "project.com/data/product"
-	sharedmodel "project.com/model"
 )
 
 const (
@@ -64,52 +63,14 @@ func (t *userSessionsPurgeTask) Name() string {
 
 // Clean 串行遍历所有已就绪产品子库，分批删除超过保留期的已吊销或已过期会话记录（绝不删除在线会话）。
 func (t *userSessionsPurgeTask) Clean(ctx context.Context) (int64, error) {
-	items, err := t.products.ListMigrated(ctx)
-	if err != nil {
-		return 0, err
-	}
 	cutoff := time.Now().In(t.location).AddDate(0, 0, -t.retentionDays)
-	var totalDeleted int64
-	for _, prod := range items {
-		if ctx.Err() != nil {
-			return totalDeleted, ctx.Err()
-		}
-		if prod.Status != sharedmodel.ProductStatusReady {
-			continue
-		}
-		db, openErr := t.manager.Get(ctx, prod.ID)
-		if openErr != nil {
-			t.logger.Warn("skip user sessions purge for unavailable product", "product_id", prod.ID, "product_key", prod.ProductKey, "error", openErr)
-			continue
-		}
-		deleted, purgeErr := t.purgeProductSessions(ctx, db, cutoff)
-		totalDeleted += deleted
+	return forEachReadyProductDB(ctx, t.products, t.manager, t.logger, "skip user sessions purge for unavailable product", func(prodCtx context.Context, prod readyProductItem) (int64, error) {
+		deleted, purgeErr := runBatchLoop(prodCtx, t.batchSize, userSessionsPurgeBatchPause, 0, func(batchCtx context.Context, limit int) (int64, error) {
+			return prod.DB.UserSessions().PurgeExpiredBefore(batchCtx, cutoff, limit)
+		})
 		if purgeErr != nil {
 			t.logger.Warn("purge product user sessions interrupted", "product_id", prod.ID, "product_key", prod.ProductKey, "deleted", deleted, "error", purgeErr)
 		}
-	}
-	return totalDeleted, nil
-}
-
-// purgeProductSessions 对单个产品子库循环分批删除过期历史会话并在批次间短暂休眠以平滑 I/O。
-func (t *userSessionsPurgeTask) purgeProductSessions(ctx context.Context, db *productdata.ProductData, cutoff time.Time) (int64, error) {
-	var total int64
-	for {
-		if ctx.Err() != nil {
-			return total, ctx.Err()
-		}
-		deleted, err := db.UserSessions().PurgeExpiredBefore(ctx, cutoff, t.batchSize)
-		total += deleted
-		if err != nil {
-			return total, err
-		}
-		if deleted < int64(t.batchSize) {
-			return total, nil
-		}
-		select {
-		case <-ctx.Done():
-			return total, ctx.Err()
-		case <-time.After(userSessionsPurgeBatchPause):
-		}
-	}
+		return deleted, purgeErr
+	})
 }

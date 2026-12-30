@@ -230,4 +230,14 @@ func registerProductScopedAuthRoutes(productScoped *gin.RouterGroup, servers *v1
 		productScoped.GET("/order-callbacks", authorize("product.order.callback"), servers.Order.ListCallbacks)
 		productScoped.POST("/order-callbacks/:id/retry", middlewares.auditAuth("product.order.callback", "order-callback.retry", "order_callback", servers.Order.RetryCallback)...)
 	}
+	if servers.Point != nil {
+		productScoped.GET("/product-settings/points", authorize("product.setting.read"), servers.Point.GetSetting)
+		productScoped.PATCH("/product-settings/points", middlewares.auditAuth("product.setting.update", "product-points-setting.update", "product_setting", servers.Point.UpdateSetting)...)
+		productScoped.GET("/product-users/:id/points", authorize("product.points.read"), servers.Point.GetUserPoints)
+		productScoped.POST("/point-grants", middlewares.auditAuth("product.points.grant", "point-grant.create", "user_point", servers.Point.GrantByAdmin)...)
+		productScoped.POST("/point-deductions", middlewares.auditAuth("product.points.deduct", "point-deduction.create", "user_point", servers.Point.DeductByAdmin)...)
+		productScoped.GET("/point-ops", authorize("product.points.read"), servers.Point.ListOps)
+		productScoped.POST("/point-ops/:id/requeue", middlewares.auditAuth("product.points.grant", "point-op.requeue", "user_point_op", servers.Point.RequeueOp)...)
+		productScoped.GET("/point-logs", authorize("product.points.read"), servers.Point.ListLogs)
+	}
 }

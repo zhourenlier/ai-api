@@ -270,6 +270,24 @@ func RequireUserAuth() gin.HandlerFunc {
 	}
 }
 
+// RequireInternalSysKey 返回仅允许受信任内部子系统 sysKey 调用的 Gin 中间件，禁止普通客户端 Bearer Token 访问敏感资产写接口。
+func RequireInternalSysKey() gin.HandlerFunc {
+	return func(ctx *gin.Context) {
+		principal, ok := GetUserPrincipal(ctx)
+		if !ok || principal.UserID <= 0 {
+			httpx.Failure(ctx, http.StatusUnauthorized, "UNAUTHORIZED", "缺少有效的内部鉴权凭据")
+			ctx.Abort()
+			return
+		}
+		if !principal.Internal {
+			httpx.Failure(ctx, http.StatusForbidden, "INTERNAL_AUTH_REQUIRED", "该接口仅限内部子系统 sysKey 调用")
+			ctx.Abort()
+			return
+		}
+		ctx.Next()
+	}
+}
+
 // GetUserPrincipal 从 Gin 上下文中提取可选的已认证客户端用户信息。
 func GetUserPrincipal(ctx *gin.Context) (UserPrincipal, bool) {
 	if ctx == nil {

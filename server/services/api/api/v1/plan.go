@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/gin-gonic/gin"
+	sharedmodel "project.com/model"
 	"project.com/pkg/httpmw"
 	"project.com/pkg/httpx"
 	"project.com/services/api/model"
@@ -18,17 +19,18 @@ type clientPlanPaymentConfigResponse struct {
 }
 
 type clientMembershipPlanInfoResponse struct {
-	Version       int    `json:"version"`
-	Level         int    `json:"level"`
-	DurationUnit  string `json:"durationUnit"`
-	DurationValue int    `json:"durationValue"`
-	BonusPoints   int64  `json:"bonusPoints"`
+	Version       int                     `json:"version"`
+	Level         int                     `json:"level"`
+	DurationUnit  string                  `json:"durationUnit"`
+	DurationValue int                     `json:"durationValue"`
+	BonusPoints   sharedmodel.PointAmount `json:"bonusPoints"`
 }
 
 type clientPointsPlanInfoResponse struct {
-	Points      int64 `json:"points"`
-	BonusPoints int64 `json:"bonusPoints"`
-	ExpireDays  int   `json:"expireDays"`
+	Points          sharedmodel.PointAmount `json:"points"`
+	BonusPoints     sharedmodel.PointAmount `json:"bonusPoints"`
+	ExpireDays      int                     `json:"expireDays"`
+	BonusExpireDays *int                    `json:"bonusExpireDays,omitempty"`
 }
 
 type clientPlanResponse struct {
@@ -60,9 +62,8 @@ func NewPlanServer(plans PlanService) *PlanServer {
 
 // List 按必传查询参数 type（1=会员套餐, 2=积分套餐）返回当前产品的启用态套餐列表。
 func (s *PlanServer) List(ctx *gin.Context) {
-	prod, ok := httpmw.GetProductContext(ctx)
+	prod, ok := httpmw.RequireProductContext(ctx)
 	if !ok {
-		httpx.Failure(ctx, http.StatusBadRequest, "PRODUCT_KEY_REQUIRED", "请求头缺少产品标识 X-Product-Key")
 		return
 	}
 	rawType := strings.TrimSpace(ctx.Query("type"))
@@ -91,9 +92,8 @@ func (s *PlanServer) List(ctx *gin.Context) {
 
 // Get 按路径参数 :id 返回当前产品下唯一启用态套餐详情，禁用或已软删除返回 404。
 func (s *PlanServer) Get(ctx *gin.Context) {
-	prod, ok := httpmw.GetProductContext(ctx)
+	prod, ok := httpmw.RequireProductContext(ctx)
 	if !ok {
-		httpx.Failure(ctx, http.StatusBadRequest, "PRODUCT_KEY_REQUIRED", "请求头缺少产品标识 X-Product-Key")
 		return
 	}
 	planID, err := strconv.Atoi(strings.TrimSpace(ctx.Param("id")))
@@ -148,9 +148,10 @@ func toClientPlanResponse(item model.ClientPlan) clientPlanResponse {
 	}
 	if item.PointsInfo != nil {
 		resp.PointsInfo = &clientPointsPlanInfoResponse{
-			Points:      item.PointsInfo.Points,
-			BonusPoints: item.PointsInfo.BonusPoints,
-			ExpireDays:  item.PointsInfo.ExpireDays,
+			Points:          item.PointsInfo.Points,
+			BonusPoints:     item.PointsInfo.BonusPoints,
+			ExpireDays:      item.PointsInfo.ExpireDays,
+			BonusExpireDays: item.PointsInfo.BonusExpireDays,
 		}
 	}
 	return resp

@@ -1,6 +1,7 @@
 /**
  * 模块说明：Web 客户端 SDK 优惠券模块（公开可领券列表、领券、口令兑券与我的优惠券分页查询）。
  */
+import { appendQuery } from '../core/query';
 import type { InternalRequestOptions } from '../core/transport';
 import type {
   ClientCoupon,
@@ -44,17 +45,18 @@ export function createCouponModule(
         body: { code },
         productScoped: true,
       }),
-    listMine: (query = {}, options = {}) => {
-      const params = new URLSearchParams();
-      if (query.status !== undefined) params.set('status', String(query.status));
-      if (query.page !== undefined) params.set('page', String(query.page));
-      if (query.pageSize !== undefined) params.set('pageSize', String(query.pageSize));
-      const qs = params.toString();
-      return request<ClientUserCouponPage>(`/api/v1/users/me/coupons${qs ? `?${qs}` : ''}`, {
-        ...options,
-        method: 'GET',
-        productScoped: true,
-      });
-    },
+    listMine: (query = {}, options = {}) =>
+      request<ClientUserCouponPage>(
+        appendQuery('/api/v1/users/me/coupons', {
+          status: query.status,
+          page: query.page,
+          pageSize: query.pageSize,
+        }),
+        {
+          ...options,
+          method: 'GET',
+          productScoped: true,
+        },
+      ),
   });
 }

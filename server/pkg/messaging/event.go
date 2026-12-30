@@ -31,6 +31,8 @@ const (
 	EventProductOrderRefunded = "product.order.refunded"
 	// EventProductOrderCallbackRequested 表示请求异步向业务子系统推送单条支付或退款 HTTP 回调通知（支持延迟重试）。
 	EventProductOrderCallbackRequested = "product.order.callback_requested"
+	// EventPointsOperationRequested 表示请求经独立 points 队列异步执行单笔会员积分扣减、原路回退或发放落账。
+	EventPointsOperationRequested = "points.operation.requested"
 )
 
 const (
@@ -140,6 +142,15 @@ type ProductOrderCallbackPayload struct {
 	EventType  int    `json:"eventType"`
 }
 
+// PointsOperationPayload 描述投递至独立 points 队列的单笔积分异步操作（扣减/回退/发放）载荷。
+type PointsOperationPayload struct {
+	OpID           int    `json:"opId"`
+	OpNo           string `json:"opNo"`
+	UserID         int    `json:"userId"`
+	OpType         int    `json:"opType"`
+	IdempotencyKey string `json:"idempotencyKey"`
+}
+
 // Event 是通过 RabbitMQ 交换的统一稳定事件信封。
 type Event struct {
 	ID            string          `json:"id"`
@@ -156,8 +167,8 @@ func (event Event) Validate() error {
 	if event.ID == "" || event.Type == "" || event.Version <= 0 || event.OccurredAt.IsZero() {
 		return fmt.Errorf("event id, type, positive version, and occurredAt are required")
 	}
-	if strings.HasPrefix(event.Type, "product.") && event.ProductID <= 0 {
-		return fmt.Errorf("product event %q requires positive productId", event.Type)
+	if (strings.HasPrefix(event.Type, "product.") || strings.HasPrefix(event.Type, "points.")) && event.ProductID <= 0 {
+		return fmt.Errorf("product/points event %q requires positive productId", event.Type)
 	}
 	if strings.HasPrefix(event.Type, "platform.") && event.ProductID != 0 {
 		return fmt.Errorf("platform event %q must not carry productId", event.Type)

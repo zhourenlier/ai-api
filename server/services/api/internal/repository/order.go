@@ -67,7 +67,10 @@ func (r *orderRepository) Preview(ctx context.Context, productID int, input mode
 	discountCents := int64(0)
 	payableCents := orderAmount
 	if input.UserCouponID > 0 {
-		uc, getErr := db.UserCoupons().GetByID(ctx, input.UserCouponID)
+		uc, getErr := db.UserCoupons().GetByUserAndID(ctx, input.UserID, input.UserCouponID)
+		if productent.IsNotFound(getErr) {
+			uc, getErr = db.UserCoupons().GetByID(ctx, input.UserCouponID)
+		}
 		if getErr != nil {
 			return model.OrderPreviewResult{}, mapClientOrderError(getErr)
 		}
@@ -126,7 +129,10 @@ func (r *orderRepository) CreateTempOrder(ctx context.Context, productID int, in
 		payableCents := orderAmount
 		couponID := 0
 		if input.UserCouponID > 0 {
-			uc, ucErr := tx.UserCoupons().GetByIDForUpdate(ctx, input.UserCouponID)
+			uc, ucErr := tx.UserCoupons().GetByUserAndIDForUpdate(ctx, input.UserID, input.UserCouponID)
+			if productent.IsNotFound(ucErr) {
+				uc, ucErr = tx.UserCoupons().GetByID(ctx, input.UserCouponID)
+			}
 			if ucErr != nil {
 				return mapClientOrderError(ucErr)
 			}
@@ -142,7 +148,7 @@ func (r *orderRepository) CreateTempOrder(ctx context.Context, productID int, in
 			if calcErr != nil {
 				return calcErr
 			}
-			locked, lockErr := tx.UserCoupons().LockForOrder(ctx, uc.ID, orderNo, now)
+			locked, lockErr := tx.UserCoupons().LockForOrder(ctx, input.UserID, uc.ID, orderNo, now)
 			if lockErr != nil {
 				return mapClientOrderError(lockErr)
 			}
@@ -339,7 +345,7 @@ func (r *orderRepository) GetMyOrderByNo(ctx context.Context, productID, userID 
 
 // consumeCouponOnPaidTx 在支付成功事务内完成优惠券核销、已使用人数维护与核销流水写入。
 func consumeCouponOnPaidTx(ctx context.Context, tx *productdata.ProductData, tmp *productent.TempOrder, now time.Time) error {
-	affected, err := tx.UserCoupons().MarkUsed(ctx, tmp.UserCouponID, tmp.OrderNo, now)
+	affected, err := tx.UserCoupons().MarkUsed(ctx, tmp.UserID, tmp.UserCouponID, tmp.OrderNo, now)
 	if err != nil {
 		return mapClientOrderError(err)
 	}
@@ -366,10 +372,10 @@ func consumeCouponOnPaidTx(ctx context.Context, tx *productdata.ProductData, tmp
 	return nil
 }
 
-// resolveOrderBaseAmount 校验套餐类型与改价权限（仅 sysKey 子系统且 allow_custom_price=true 允许改价）。
+// resolveOrderBaseAmount 校验套餐类型（支持会员套餐与积分套餐）与改价权限（仅 sysKey 子系统且 allow_custom_price=true 允许改价）。
 func resolveOrderBaseAmount(planRow *productent.Plan, customPriceCents *int64, isInternal bool) (int64, bool, error) {
-	if planRow.PlanType != sharedmodel.PlanTypeMembership {
-		return 0, false, model.NewError(model.ErrorInvalid, "PLAN_TYPE_NOT_SUPPORTED_YET", "当前仅支持会员套餐下单")
+	if !sharedmodel.IsValidPlanType(planRow.PlanType) {
+		return 0, false, model.NewError(model.ErrorInvalid, "PLAN_TYPE_NOT_SUPPORTED_YET", "当前套餐类型暂不支持下单")
 	}
 	if customPriceCents == nil {
 		return planRow.PriceCents, false, nil

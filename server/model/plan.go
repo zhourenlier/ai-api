@@ -71,20 +71,30 @@ type PlanPaymentConfig struct {
 	AutoRenew        bool   `json:"auto_renew,omitempty"`
 }
 
-// MembershipPlanInfo 描述会员套餐专属的权益配置（plan_type = 1）；会员授权仅按 Version（1~4）生效，Level 仅保留兼容字段。
+// MembershipPlanInfo 描述会员套餐专属的权益配置（plan_type = 1）；会员授权仅按 Version（1~4）生效，Level 仅保留兼容字段，BonusPoints 兼容最多 2 位小数。
 type MembershipPlanInfo struct {
-	Version       int    `json:"version"`
-	Level         int    `json:"level"`
-	DurationUnit  string `json:"duration_unit"`
-	DurationValue int    `json:"duration_value"`
-	BonusPoints   int64  `json:"bonus_points"`
+	Version       int         `json:"version"`
+	Level         int         `json:"level"`
+	DurationUnit  string      `json:"duration_unit"`
+	DurationValue int         `json:"duration_value"`
+	BonusPoints   PointAmount `json:"bonus_points"`
 }
 
-// PointsPlanInfo 描述积分套餐专属的权益配置（plan_type = 2）。
+// PointsPlanInfo 描述积分套餐专属的权益配置（plan_type = 2），Points 与 BonusPoints 均兼容最多 2 位小数。
+// BonusExpireDays 为 nil 时向后兼容跟随 ExpireDays；设为 0 表示赠送积分永久有效，>0 表示赠送积分按独立天数建立临时批次。
 type PointsPlanInfo struct {
-	Points      int64 `json:"points"`
-	BonusPoints int64 `json:"bonus_points"`
-	ExpireDays  int   `json:"expire_days"`
+	Points          PointAmount `json:"points"`
+	BonusPoints     PointAmount `json:"bonus_points"`
+	ExpireDays      int         `json:"expire_days"`
+	BonusExpireDays *int        `json:"bonus_expire_days,omitempty"`
+}
+
+// EffectiveBonusExpireDays 返回积分套餐赠送积分实际生效的有效天数（未独立指定时跟随基础积分 ExpireDays）。
+func (info PointsPlanInfo) EffectiveBonusExpireDays() int {
+	if info.BonusExpireDays != nil {
+		return *info.BonusExpireDays
+	}
+	return info.ExpireDays
 }
 
 // IsValidPlanType 校验套餐类型是否处于当前开放范围（1=会员套餐，2=积分套餐）。
@@ -218,7 +228,7 @@ func NormalizeMembershipPlanInfo(info MembershipPlanInfo) (MembershipPlanInfo, e
 	return info, nil
 }
 
-// NormalizePointsPlanInfo 校验积分套餐权益配置（基础积分必须为正，赠分与有效天数必须为非负）。
+// NormalizePointsPlanInfo 校验积分套餐权益配置（基础积分必须为正，赠分与有效天数非负且总积分不超过安全上限）。
 func NormalizePointsPlanInfo(info PointsPlanInfo) (PointsPlanInfo, error) {
 	if info.Points <= 0 {
 		return PointsPlanInfo{}, errors.New("points must be > 0")
@@ -226,8 +236,14 @@ func NormalizePointsPlanInfo(info PointsPlanInfo) (PointsPlanInfo, error) {
 	if info.BonusPoints < 0 {
 		return PointsPlanInfo{}, errors.New("points bonus_points must be >= 0")
 	}
+	if info.Points.Centi()+info.BonusPoints.Centi() > MaxPointCenti {
+		return PointsPlanInfo{}, errors.New("points + bonus_points exceeds max allowed limit")
+	}
 	if info.ExpireDays < 0 {
 		return PointsPlanInfo{}, errors.New("points expire_days must be >= 0")
+	}
+	if info.BonusExpireDays != nil && *info.BonusExpireDays < 0 {
+		return PointsPlanInfo{}, errors.New("points bonus_expire_days must be >= 0")
 	}
 	return info, nil
 }

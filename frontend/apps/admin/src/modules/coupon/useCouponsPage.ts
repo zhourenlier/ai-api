@@ -1,7 +1,7 @@
 /**
  * 模块说明：管理后台优惠券管理页组合式逻辑（模板 CRUD、定向派发、持券明细作废与使用记录分页）。
  */
-import { ElMessage, ElMessageBox } from 'element-plus';
+import { ElMessage } from 'element-plus';
 import { onMounted, reactive, ref, watch } from 'vue';
 import type {
   AdminCoupon,
@@ -10,6 +10,8 @@ import type {
   AdminUserCoupon,
 } from '@project/api-client';
 import { useAdminApi } from '../../app/services';
+import { parseOptionalPositiveInt } from '../../shared/number-input';
+import { runWithConfirm } from '../../shared/useConfirmMutation';
 import { useAdminSessionStore } from '../auth/session';
 import { useAdminProductStore } from '../product/product-store';
 
@@ -108,11 +110,10 @@ export function useCouponsPage() {
         coupons.value = res.items;
         couponsTotal.value = res.total;
       } else if (activeTab.value === 'userCoupons') {
-        const uid = Number(filterUserId.value);
         const res = await api.listUserCoupons({
           page: userCouponsPage.value,
           pageSize: 20,
-          userId: Number.isInteger(uid) && uid > 0 ? uid : undefined,
+          userId: parseOptionalPositiveInt(filterUserId.value),
         });
         userCoupons.value = res.items;
         userCouponsTotal.value = res.total;
@@ -202,20 +203,16 @@ export function useCouponsPage() {
 
   /** 软删除指定优惠券模板。 */
   async function handleDelete(row: AdminCoupon) {
-    await ElMessageBox.confirm(
-      `确认软删除优惠券「${row.name}」吗？已发放的历史持券不受影响。`,
-      '删除确认',
-      {
-        type: 'warning',
+    await runWithConfirm({
+      message: `确认软删除优惠券「${row.name}」吗？已发放的历史持券不受影响。`,
+      title: '删除确认',
+      action: async () => {
+        await api.deleteCoupon(row.id);
       },
-    );
-    try {
-      await api.deleteCoupon(row.id);
-      ElMessage.success('已删除');
-      await loadCurrentTab();
-    } catch (err) {
-      error.value = err;
-    }
+      successMessage: '已删除',
+      onSuccess: loadCurrentTab,
+      errorRef: error,
+    });
   }
 
   /** 打开定向派发优惠券弹窗。 */
@@ -244,20 +241,16 @@ export function useCouponsPage() {
 
   /** 紧急作废单张未使用的用户优惠券。 */
   async function handleRevokeUserCoupon(row: AdminUserCoupon) {
-    await ElMessageBox.confirm(
-      `确认作废用户 #${row.userId} 的优惠券「${row.couponName}」吗？`,
-      '作废确认',
-      {
-        type: 'warning',
+    await runWithConfirm({
+      message: `确认作废用户 #${row.userId} 的优惠券「${row.couponName}」吗？`,
+      title: '作废确认',
+      action: async () => {
+        await api.revokeUserCoupon(row.id);
       },
-    );
-    try {
-      await api.revokeUserCoupon(row.id);
-      ElMessage.success('已作废');
-      await loadCurrentTab();
-    } catch (err) {
-      error.value = err;
-    }
+      successMessage: '已作废',
+      onSuccess: loadCurrentTab,
+      errorRef: error,
+    });
   }
 
   watch(

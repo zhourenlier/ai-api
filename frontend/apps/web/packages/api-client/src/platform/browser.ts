@@ -9,6 +9,7 @@ import type {
   PlatformAdapter,
   StorageAdapter,
 } from './types';
+import { createFetchHttpClient } from './memory';
 import { createWebCryptoAdapter } from './webcrypto';
 
 const DEFAULT_DEVICE_CODE_KEY = 'project_web_device_code';
@@ -22,25 +23,6 @@ export interface BrowserPlatformOptions {
   fetcher?: typeof fetch;
   /** 自定义密码学适配器（默认使用标准 WebCrypto）。 */
   crypto?: CryptoAdapter;
-}
-
-/** 将标准 Fetch API 包装为平台无关的 HttpClient 接口。 */
-function createFetchHttpClient(fetcher: typeof fetch): HttpClient {
-  return {
-    async request(req) {
-      const response = await fetcher(req.url, {
-        method: req.method,
-        headers: req.headers,
-        body: req.body,
-        signal: req.signal,
-      });
-      return {
-        status: response.status,
-        ok: response.ok,
-        json: () => response.json(),
-      };
-    },
-  };
 }
 
 /** 生成默认随机标识，优先使用 Web Crypto API。 */

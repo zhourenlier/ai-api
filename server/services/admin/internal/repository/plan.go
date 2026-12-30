@@ -2,7 +2,6 @@ package repository
 
 import (
 	"context"
-	"errors"
 	"log/slog"
 	"time"
 
@@ -32,7 +31,7 @@ func NewPlanRepository(manager *productdata.ProductDBManager) PlanRepository {
 
 // ListByType 按套餐类型与筛选条件分页查询指定产品子库中的未软删套餐列表。
 func (r *planRepository) ListByType(ctx context.Context, productID, planType int, filter model.PlanListFilter, page model.Page) ([]model.Plan, int, error) {
-	db, err := openPlanProductDB(ctx, r.manager, productID)
+	db, err := OpenProductDB(ctx, r.manager, productID)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -58,7 +57,7 @@ func (r *planRepository) ListByType(ctx context.Context, productID, planType int
 
 // GetByIDAndType 按主键与套餐类型查询单条未软删套餐并转换为领域对象。
 func (r *planRepository) GetByIDAndType(ctx context.Context, productID, planID, planType int) (model.Plan, error) {
-	db, err := openPlanProductDB(ctx, r.manager, productID)
+	db, err := OpenProductDB(ctx, r.manager, productID)
 	if err != nil {
 		return model.Plan{}, err
 	}
@@ -71,7 +70,7 @@ func (r *planRepository) GetByIDAndType(ctx context.Context, productID, planID, 
 
 // Create 在指定产品子库中新增套餐并转换唯一索引冲突为稳定领域错误码。
 func (r *planRepository) Create(ctx context.Context, productID int, input model.PlanPersistCreateInput) (model.Plan, error) {
-	db, err := openPlanProductDB(ctx, r.manager, productID)
+	db, err := OpenProductDB(ctx, r.manager, productID)
 	if err != nil {
 		return model.Plan{}, err
 	}
@@ -100,7 +99,7 @@ func (r *planRepository) Create(ctx context.Context, productID int, input model.
 
 // Update 按主键与套餐类型更新未软删套餐记录并返回最新领域对象。
 func (r *planRepository) Update(ctx context.Context, productID, planID, planType int, input model.PlanPersistUpdateInput) (model.Plan, error) {
-	db, err := openPlanProductDB(ctx, r.manager, productID)
+	db, err := OpenProductDB(ctx, r.manager, productID)
 	if err != nil {
 		return model.Plan{}, err
 	}
@@ -128,7 +127,7 @@ func (r *planRepository) Update(ctx context.Context, productID, planID, planType
 
 // SoftDelete 按主键与套餐类型执行软删除，返回实际更新行数供用例判断是否存在。
 func (r *planRepository) SoftDelete(ctx context.Context, productID, planID, planType int, deletedAt time.Time) (int, error) {
-	db, err := openPlanProductDB(ctx, r.manager, productID)
+	db, err := OpenProductDB(ctx, r.manager, productID)
 	if err != nil {
 		return 0, err
 	}
@@ -137,24 +136,6 @@ func (r *planRepository) SoftDelete(ctx context.Context, productID, planID, plan
 		return 0, mapPlanError(err)
 	}
 	return affected, nil
-}
-
-// openPlanProductDB 经 ProductDBManager 获取复用产品子库连接池并映射为管理端稳定领域错误。
-func openPlanProductDB(ctx context.Context, manager *productdata.ProductDBManager, productID int) (*productdata.ProductData, error) {
-	db, err := manager.Get(ctx, productID)
-	if err == nil {
-		return db, nil
-	}
-	switch {
-	case errors.Is(err, productdata.ErrProductNotFound):
-		return nil, model.NewError(model.ErrorNotFound, "PRODUCT_NOT_FOUND", "指定产品不存在")
-	case errors.Is(err, productdata.ErrProductNotReady):
-		return nil, model.NewError(model.ErrorForbidden, "PRODUCT_UNAVAILABLE", "指定产品尚未就绪或已停用")
-	case errors.Is(err, productdata.ErrProductDBUnavailable):
-		return nil, model.WrapError(model.ErrorUnavailable, "PRODUCT_DB_UNAVAILABLE", "目标产品数据库暂不可用", err)
-	default:
-		return nil, model.WrapError(model.ErrorInternal, "INTERNAL_ERROR", "服务暂时不可用", err)
-	}
 }
 
 // toAdminPlanModel 将产品子库 Ent 套餐实体映射为纯领域对象，绝不向 biz 泄漏 *ent.Plan。

@@ -27,14 +27,12 @@ func NewStorageServer(storage StorageService) *StorageServer {
 
 // CreateUploadSign 为已登录用户签发限时对象存储 PUT 直传地址与规范对象 Key。
 func (s *StorageServer) CreateUploadSign(ctx *gin.Context) {
-	prod, ok := httpmw.GetProductContext(ctx)
+	prod, ok := httpmw.RequireProductContext(ctx)
 	if !ok {
-		httpx.Failure(ctx, http.StatusBadRequest, "PRODUCT_KEY_REQUIRED", "请求头缺少产品标识 X-Product-Key")
 		return
 	}
-	principal, authed := httpmw.GetUserPrincipal(ctx)
-	if !authed || principal.UserID <= 0 {
-		httpx.Failure(ctx, http.StatusUnauthorized, "UNAUTHORIZED", "请先登录")
+	principal, ok := httpmw.RequireUserPrincipal(ctx)
+	if !ok {
 		return
 	}
 	var body uploadSignRequest

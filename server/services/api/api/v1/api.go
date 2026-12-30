@@ -75,6 +75,7 @@ type Servers struct {
 	Coupon     *CouponServer
 	Membership *MembershipServer
 	Order      *OrderServer
+	Point      *PointServer
 }
 
 // NewWiredUserServer 在 Wire 装配时为用户处理器挂载会员摘要查询服务，同时保留单参数 NewUserServer 兼容历史单测。
@@ -97,5 +98,6 @@ var ProviderSet = wire.NewSet(
 	NewCouponServer,
 	NewMembershipServer,
 	NewOrderServer,
+	NewPointServer,
 	wire.Struct(new(Servers), "*"),
 )

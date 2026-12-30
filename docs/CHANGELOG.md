@@ -2,6 +2,46 @@
 
 本文件是项目唯一的核心业务更新日志。新增条目必须按日期倒序放在最前方，并使用规定标题和完整字段。
 
+## [2026-12-30] 架构治理 — 全仓重度重复编码收敛与复制粘贴漂移缺陷修复（Phase 0~2 核心落地）
+
+- 需求/业务域编号：CODE-DEDUP-GOVERNANCE-001（覆盖后端 `admin`/`api`/`common`/`worker`/`pkg`/`data` 与前端 `apps/admin`/`apps/web` 双端隔离应用）。
+- 变更范围：
+  1. Phase 0 缺陷修复：修正 `services/admin/api/v1/commerce/provider.go` 审计上下文键名由 `"audit.target_id"` 统一为 `"admin_audit_target_id"`（修复商业化 15 处写接口审计 `target_id` 丢失）；为 `services/admin/internal/server/auth.go` 补全 `ErrorUnavailable -> 503` 状态码映射；将 Worker `adapter_order.go` 与 `adapter_point.go` 统一接入 `resolveReadyProductTarget`/`resolveReadyProductDB` 规范错误映射；移除 Admin `ProductUsersPage.vue` 操作列重复渲染的第二个“积分”按钮；为 `PaymentAccountsPage.vue` 支付渠道 Tab 补充 `productStore.currentProductKey` 切换刷新监听；为 6 处 `ElMessageBox` 补齐取消静默处理。
+  2. Phase 1 后端服务内低风险去重：新增 `pkg/httpx/bind.go`（`RequestID`/`ParsePathID`/`ParsePage` 含 100 上限截断/`ParseOptNonNegativeInt`/`ParseOptBool`/`PageResponse[T]`）、`pkg/httpmw/context_require.go`（`RequireProductContext`/`RequireUserPrincipal`）与 `services/admin/api/v1/httpkit/`（收口管理端唯一 `AuditTargetIDKey`、`WriteError`、`RequestMeta`、`CurrentPrincipal`、`WritePointBindError`），并在 `services/api/api/v1/` 全部必选路由落地替换（`RequireUserPrincipalWithMessage` 保留各接口既有 401 文案，`email`/`sms`/`order` 3 处可选登录场景维持原样）；在 `admin` 与 `api` 仓储包内分别收敛唯一 `OpenProductDB`/`openClientProductDB`；新增 `services/worker/internal/worker/product_runner.go` 统一 6 个清理任务与 `order_reconciler.go` 的 `forEachReadyProductDB` 与 `runBatchLoop`；在 `pkg/redisx/cache.go` 新增 `DeleteDetached` 并将 `admin` / `worker` 2 处积分配置手写缓存收敛至 `redisx.GetOrLoad`；补充 `server/tests/unit/phase1_refactor_test.go`（含商业化创建接口写入 `admin_audit_target_id` 键、分页截断与自定义 401 文案回归测试；审计中间件本身受 Go `internal` 规则限制未做端到端覆盖）。
+  3. Phase 1 前端公共封装与 SDK 收敛：Admin `src/shared/` 新增 `useConfirmMutation.ts`（未传 `errorRef` 时兜底 `ElMessage.error`）、`number-input.ts`、`ProductContextBanner.vue`（全量替换 9 处产品未选告警横幅）、`AdminPagination.vue` 并扩展 `format.ts`（`formatMoneyCents`/`centsToYuan`），Admin SDK `oauth.ts` 统一复用 `appendQuery`；Web SDK 新增 `core/query.ts`（替换 4 模块手写 `URLSearchParams`）、`SessionManager.saveLoginSession`（收口 4 处登录双 Token 落盘）并在 `platform/memory.ts` 导出 `createFetchHttpClient` 供 `platform/browser.ts` 复用。
+  4. Phase 2 组件与数据层收敛：后端 `data/product/setting.go` 使用泛型 `getJSONSetting[T]`/`saveJSONSetting` 收敛 4 组 JSONB 配置读写；`pkg/app/http.go` 新增 `RunWithSignal`（退出时保留 `defer cleanup()` 释放连接池）统一 3 个 HTTP 服务 `cmd/server/main.go`；Admin 落地 `PlanCrudPageShell.vue` 消除双套餐页 75%+ 镜像模板；Web 落地 `useHealthStatusView.ts` 与 `HomeSandboxPanel.vue`（沿用原有 `styles/{pc,mobile}/home.css` 保持零视觉变更）消除 PC/Mobile 首页双套克隆并补齐 Mobile 端短信登录、滑动拼图验证、刷新 Token 与退出登录能力。
+  5. 本轮延后项（规划至下一迭代独立评估/推进）：Admin `useProductScopedQuery`、`commerce-status.ts`、剩余列表页 `AdminPagination` 与 `ElMessageBox` 迁移、Web `ProductSwitcherBar.vue`、后端 `withIdempotentProductTx`/`refund_tx`/Wire 公共 Provider 以及高风险 Phase 3（加密合并与支付/OTP 核心链路重构）。
+- API/数据/权限/消息影响：无数据库表结构、OpenAPI 契约、权限码或 MQ 拓扑变更；修复 `admin` 鉴权中间件 `ErrorUnavailable` 由 500 改为正确返回 503。**分页行为变更**：原 Admin 平台接口（管理员/权限组/日志/产品等）与 API 用户端列表接口（我的优惠券/订单/会员授权/积分流水）在 `pageSize > 100` 时退回 20，现统一截断为 100（与 Admin 商业化接口及 OpenAPI `maximum: 100` 保持一致）；合法取值 `1~100` 行为不变。
+- 验证：本机未安装 `task` CLI，已逐项运行全部前后端校验门禁——`check-docs`、`check-changelog`、`check-flow-logging`、`check-performance`、`check-secrets`、`check-frontend-limits`、`check-go-format`、`check-import-boundaries`、`check-code-limits`、`check-business-comments`、`check-provider-boundaries`、`check-contract`、`check-wire`、`check-ent-schema`、`check-postgres-architecture`、`go vet ./...`、`go test -race -count=1 ./tests/unit/... ./tests/contract/...`，以及 Admin/Web 双端 `check-isolation`、`check-sdk`、`check-openapi`、`check-no-manual-request`/`check-no-manual-api`、`format`、`lint`、`typecheck`、`test` 与 `build`；全部通过。
+- 流程日志与性能影响：保持全部结构化流程日志事件名不变；`admin` 与 `worker` 积分配置查询改走 `redisx.GetOrLoad` 获得内置 singleflight 防击穿保护。
+- 风险和回滚：除上述分页超限截断统一外，封装保持既有接口、401 文案、日志事件与前端视觉向后兼容，可按阶段独立回滚。
+
+## [2026-12-30] 会员积分 — P0+P1+P2 全量增强（后台核减/操作单排障、套餐双桶、两阶段预冻结、跨年分页、注销清零与 180 天容量治理）
+
+- 需求/业务域编号：MEMBER-POINTS-001（详见 `docs/features/member-points.md`）。
+- 变更范围：
+  1. 产品子库增量迁移（`20261230000001_enhance_member_points.sql`，`ProductSchemaVersion = "20261230000001"`）：`user_points` 新增桶级预冻结列 `frozen_centi`（`CHECK (frozen_centi >= 0 AND frozen_centi <= balance_centi)`）及 180 天死批次部分索引；`user_point_ops` 新增 `swap_perm_pending_centi`（跨桶垫扣永久分待置换余额）、放宽 `settle=0` 约束及查询/清理索引；同步更新 Ent Schema 与共享模型（新增 `PointBizAdminDeduct=9`、`PointBizUserCancel=10`、`PointOpTypeFreeze/Settle/Unfreeze=4/5/6`、`PointOpStatusFrozen/Cancelled=4/5` 与 `PointsPlanInfo.BonusExpireDays`）。
+  2. P0 运营闭环与套餐双桶：Admin 新增独立高危权限 `product.points.deduct` 与 `POST /admin/v1/point-deductions`（默认严格拦截，支持 `allowPartial` 扣尽净可用积分至 0）、`GET /admin/v1/point-ops` 操作单多维排障、`POST /admin/v1/point-ops/:id/requeue` 滞留单重推，以及 `GET /admin/v1/product-users/:id/points` 分页批次查询；订单履约支持积分套餐基础分与赠送分独立有效期拆桶入账（`order_paid` + `order_bonus`）；Admin 积分页拆分为高内聚子组件（新增操作单监控 Tab、核减弹窗、用户页“积分”一键跳转），Web 商业化沙盒接入 `PointsSandboxCard.vue` 个人积分与跨年流水看板。
+  3. P1 账务与体验增强：C 端 `GET /api/v1/users/me/point-logs` 支持 `[Y, Y-1]` 相邻双年表分段偏移无缝跨年分页；账号注销 `CancelUserWithLog` 同事务取消冻结、清零有效积分记 `biz_type=10` 流水并写入 `points_snapshot` 备份且失效积分缓存；订单退款跨桶垫扣永久分后，原临时桶消费取消回退时自动优先置换归还用户永久桶；新增 `POST /api/v1/points/{freeze,settle,unfreeze}` 两阶段桶级预冻结/按实消耗结算/取消解冻能力（支持 0 消耗结算、冻结期过期临时桶不复活、结算实扣单支持原路回退）。
+  4. P2 容量治理与可观测性：新增 `worker.housekeeping.tasks.point_history`（默认 24h 超时僵尸冻结自动解冻 + 180 天终态 `user_point_ops` 与死批次 `user_points` 分批物理清理，永久行/活动行/未结清退单欠额受保护）；`pkg/observability/metrics.go` 新增 5 项积分运行指标并完成 API/Worker 埋点。
+- API/数据/权限/消息影响：新增 6 条 OpenAPI 接口（Admin 3 条、API 3 条）、1 个管理权限码（`product.points.deduct`）与 1 个产品库增量迁移（`20261230000001`）；重新生成双端 Wire 与 `@project/api-client`。
+- 验证：已通过后端静态门禁、`-race` 单元与契约测试、本地 PostgreSQL 真实迁移（`20261230000001`）与 18/18 项真实数据库集成测试，以及 Admin / Web 双前端 `format:check`、`lint`、`typecheck`、`api:check`、`isolation:check`、`check-frontend-limits`、`test` 与 `build`。
+- 流程日志与性能影响：跨年分段分页命中单年表 `(user_id, created_at DESC)` 索引避免 `UNION ALL` 重排；180 天死批次清理命中部分索引 `idx_user_points_purge_inactive`；Admin 批次查询改为分页消除老用户死批次全量拉取。
+- 风险和回滚：纯增量非破坏性字段与索引演进，存量套餐与历史接口 100% 向后兼容；若需回滚代码，关闭新增路由与 `point_history` 任务开关即可。
+
+## [2026-12-29] 会员积分 — 支持 2 位小数定点存储、永久/临时/活动池、按年自动分表与独立队列幂等扣退
+
+- 需求/业务域编号：MEMBER-POINTS-001（详见 `docs/features/member-points.md`）。
+- 变更范围：
+  1. 2 位小数零浮点误差底座：新增 `server/model/point.go`（内置 `PointAmount` 定点整数 `BIGINT × 100`，`1 = 0.01` 积分，超 2 位小数明确拒绝返回 `400 INVALID_POINTS_PRECISION`，以及积分领域枚举与活动封顶续期算法）；无缝升级 `plan.go`（存量 `plans.plan_info` JSONB 零迁移兼容 2 位小数）与 `product_setting.go`（新增 `settings.points` 活动积分上限与有效天数）。
+  2. 产品子库分区/独立分表模型与双库幂等清理：新增主库迁移 `20261229000001_index_processed_messages.sql` 与产品库迁移 `20261229000001_add_member_points.sql`（`ProductSchemaVersion = "20261229000001"`），落地 `user_points`（按 `user_id` Hash 20 分区 `user_points_p00~p19`，永久单行+活动单行+普通临时多批次，全路径 `1/20` 单分区裁剪）、`user_point_ops`（`idempotency_key` 全表唯一约束与 `0.01` 粒度 `allocations` 拆桶快照，异参或跨类型复用返回 `409 IDEMPOTENCY_KEY_CONFLICT`）、`user_point_logs_<YYYY>`（顶层按年独立物理分表，建库及每日 `log_partitions` 任务自动预建当年与明年独立表 + 写入前非事务建表双保险）；无损在线升级 `user_coupons` 为按 `user_id` Hash 20 分区 `user_coupons_p00~p19`；新增双库 `processed_messages` 索引与 Worker `housekeeping.tasks.processed_messages` 30 天保留期定时分批清理任务。
+  3. 独立 `points` 队列与核心账本引擎：扩展 `pkg/messaging` 独立工作队列 `{prefix}.points.worker`（绑定 `points.shared.#`，路由键预留 `points.<shared|dedicated>.<productKey>.operation.requested`）与 `httpmw.RequireInternalSysKey()` 守卫；新增 `data/product/point/` 子包实现 FEFO（先临时按 `expire_at ASC, id ASC` 后永久）拆桶扣减、精准原路回退（支持全额与逆序部分回退）、活动积分上限封顶/过期先清零防复活/增分续期、订单支付/退款业务级 `user_point_ops` 幂等防重、跨期退款守恒与反套利欠额追偿、`WithTx` 外层 `23505` 冲突回查；Worker 接入积分消费者（活动配置按需懒加载 + Redis 5 分钟缓存、不可恢复单据直接收敛）、每日 `point_expiration`（`FOR UPDATE SKIP LOCKED` + 批量失效用户缓存）与 60s 滞留单自愈。
+  4. 前后端全链路与 OpenAPI：同步 `openapi.yaml` 11 条积分接口（`GET /api/v1/points/ops` 凭全表唯一 `idempotencyKey` 即可查询，`opType` 为可选过滤参数）、新增 `product.points.{read,grant}` 权限并重生成四服务 Wire 与双端 `@project/api-client`；Admin 新增 `/points` 会员积分管理页（含用户批次状态列与空值防护）并开放套餐表单 2 位小数输入，Web SDK 新增 `point` 模块。
+- API/数据/权限/消息影响：产品子库新增 3 张表与 1 个版本化迁移；新增独立 `{prefix}.points.worker` 队列；新增 11 条 OpenAPI 接口（扣/退/发积分写接口仅限 `sysKey` 调用）与 2 个管理权限码。
+- 验证：本机未安装 `task` CLI，已逐项等效执行 `Taskfile.yml` 全套门禁并全部通过——包括 Ent 生成（14 模型）、Atlas 哈希校验、`wire` 四服务生成与校验、全部文档/日志/格式/注释/规模/导入边界/契约/密钥/流程日志/性能门禁、`go -C server vet ./...`、`go -C server test -race -count=1 ./...`（含新增 `member_points_test.go`）、`check-frontend-limits.mjs`，以及 `frontend/apps/admin` 与 `frontend/apps/web` 全套 `format:check`/`lint`/`typecheck`/`api:check`/`api:no-manual-request:check`/`isolation:check`/`test`/`build`；未执行真实外部 PostgreSQL/RabbitMQ 集成测试（待本地联调或部署环境执行 `migration:run` 后验证）。
+- 流程日志与性能影响：FEFO 选桶命中部分索引 `idx_user_points_deduct_order`；API 侧通过单用户锚点行锁 + 在途待扣额预占杜绝高并发超扣；积分流水按年原生分区裁剪避免全表膨胀。
+- 风险和回滚：纯增量表与队列扩展，存量套餐 JSONB 100% 向后兼容；若需回滚代码，停用新路由与 Worker 处理器即可，不破坏既有表结构。
+
 ## [2026-12-29] 后端路由架构 — 三服务路由按授权信任边界分层重构与契约门禁升级
 
 - 需求/业务域编号：ROUTE-AUTH-BOUNDARY-001（详见 `server/docs/architecture.md` 与 `server/services/{api,admin,common}/api/README.md`）。

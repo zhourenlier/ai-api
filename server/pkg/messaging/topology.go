@@ -30,11 +30,12 @@ type TopologyConfig struct {
 	Product                QueueSpec
 	SMS                    QueueSpec
 	Email                  QueueSpec
+	Points                 QueueSpec
 }
 
 // AllQueues 返回当前拓扑中注册的全部工作队列规格列表。
 func (t TopologyConfig) AllQueues() []QueueSpec {
-	return []QueueSpec{t.Platform, t.Product, t.SMS, t.Email}
+	return []QueueSpec{t.Platform, t.Product, t.SMS, t.Email, t.Points}
 }
 
 // QueueByName 按队列领域别名（platform/product）或完整工作队列名解析目标队列规格。
@@ -97,6 +98,9 @@ func BuildTopology(cfg conf.RabbitMQ) TopologyConfig {
 		}),
 		Email: buildQueueSpec(prefix, DomainEmail, "email.#", cfg.Queues.Email, conf.QueueConfig{
 			QoS: 10, Consumers: 2, RetryTTL: 15 * time.Second, MaxAttempts: 3,
+		}),
+		Points: buildQueueSpec(prefix, DomainPoints, "points.shared.#", cfg.Queues.Points, conf.QueueConfig{
+			QoS: 20, Consumers: 4, RetryTTL: 10 * time.Second, MaxAttempts: 5,
 		}),
 	}
 }

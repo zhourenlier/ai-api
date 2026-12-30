@@ -17,6 +17,8 @@ const (
 	DomainSMS = "sms"
 	// DomainEmail 表示独立邮件下发通道域（与平台、产品及短信队列物理隔离）。
 	DomainEmail = "email"
+	// DomainPoints 表示独立会员积分扣减、回退与发放通道域（高吞吐隔离消费）。
+	DomainPoints = "points"
 	// QueueModeShared 表示产品走共用队列（product.shared.<key>.*）。
 	QueueModeShared = sharedmodel.ProductQueueModeShared
 	// QueueModeDedicated 表示产品走独享队列（product.dedicated.<key>.*）。
@@ -59,10 +61,31 @@ func DeadQueueName(workQueue string) string {
 }
 
 // BuildRoutingKey 按事件类型与队列模式构造 AMQP 路由键：
-// 平台/短信/邮件事件保持各自前缀路由键；产品事件生成 product.<shared|dedicated>.<productKey>.<entity>.<action>。
+// 平台/短信/邮件事件保持各自前缀路由键；
+// 积分事件生成 points.<shared|dedicated>.<productKey>.<suffix>（匹配 points.# 且预留按产品拆队列能力）；
+// 产品事件生成 product.<shared|dedicated>.<productKey>.<entity>.<action>。
 func BuildRoutingKey(eventType, queueMode, productKey string) (string, error) {
-	if strings.HasPrefix(eventType, "platform.") || strings.HasPrefix(eventType, "sms.") || strings.HasPrefix(eventType, "email.") {
+	if strings.HasPrefix(eventType, "platform.") ||
+		strings.HasPrefix(eventType, "sms.") ||
+		strings.HasPrefix(eventType, "email.") {
 		return eventType, nil
+	}
+	if strings.HasPrefix(eventType, "points.") {
+		suffix := strings.TrimPrefix(eventType, "points.")
+		if suffix == "" {
+			return "", fmt.Errorf("invalid points event type %q", eventType)
+		}
+		if !conf.IsValidProductKey(productKey) {
+			return eventType, nil
+		}
+		mode := queueMode
+		if mode == "" {
+			mode = QueueModeShared
+		}
+		if mode != QueueModeShared && mode != QueueModeDedicated {
+			return "", fmt.Errorf("invalid queue mode %q", mode)
+		}
+		return fmt.Sprintf("points.%s.%s.%s", mode, productKey, suffix), nil
 	}
 	if strings.HasPrefix(eventType, "product.") {
 		if !conf.IsValidProductKey(productKey) {

@@ -43,9 +43,8 @@ func NewCaptchaServer(captcha CaptchaService) *CaptchaServer {
 
 // CreateSlide 生成滑动拼图验证码底图与拼图块，并将目标坐标写入 Redis 绑定当前产品与设备。
 func (s *CaptchaServer) CreateSlide(ctx *gin.Context) {
-	prod, ok := httpmw.GetProductContext(ctx)
+	prod, ok := httpmw.RequireProductContext(ctx)
 	if !ok {
-		httpx.Failure(ctx, http.StatusBadRequest, "PRODUCT_KEY_REQUIRED", "请求头缺少产品标识 X-Product-Key")
 		return
 	}
 	res, err := s.captcha.CreateSlide(ctx.Request.Context(), productTarget(prod), httpmw.GetDeviceCode(ctx))
@@ -69,9 +68,8 @@ func (s *CaptchaServer) CreateSlide(ctx *gin.Context) {
 
 // VerifySlide 核验客户端提交的滑动拼图坐标，验证通过后返回一次性短时效票据 captchaTicket。
 func (s *CaptchaServer) VerifySlide(ctx *gin.Context) {
-	prod, ok := httpmw.GetProductContext(ctx)
+	prod, ok := httpmw.RequireProductContext(ctx)
 	if !ok {
-		httpx.Failure(ctx, http.StatusBadRequest, "PRODUCT_KEY_REQUIRED", "请求头缺少产品标识 X-Product-Key")
 		return
 	}
 	var body slideCaptchaVerifyRequest

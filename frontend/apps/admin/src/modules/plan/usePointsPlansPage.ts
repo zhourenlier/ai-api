@@ -5,11 +5,13 @@ import type { AdminPointsPlan, AdminPointsPlanCreateInput } from '@project/api-c
 import { useAdminApi } from '../../app/services';
 import { usePlanCrudPage } from './usePlanCrudPage';
 
-/** 积分套餐专属权益表单状态。 */
+/** 积分套餐专属权益表单状态（支持为赠送积分设置独立有效天数，如买永久分送 7 天临时分）。 */
 export interface PointsInfoFormState {
   points: number;
   bonusPoints: number;
   expireDays: number;
+  separateBonusExpire: boolean;
+  bonusExpireDays: number;
 }
 
 /** 构造新建积分套餐的默认权益表单。 */
@@ -18,6 +20,8 @@ function createDefaultPointsInfoForm(): PointsInfoFormState {
     points: 100,
     bonusPoints: 0,
     expireDays: 0,
+    separateBonusExpire: false,
+    bonusExpireDays: 7,
   };
 }
 
@@ -27,17 +31,26 @@ export function usePointsPlansPage() {
   return usePlanCrudPage<AdminPointsPlan, PointsInfoFormState, AdminPointsPlanCreateInput>({
     label: '积分套餐',
     createDefaultInfo: createDefaultPointsInfoForm,
-    extractInfo: (row) => ({
-      points: row.planInfo.points,
-      bonusPoints: row.planInfo.bonusPoints,
-      expireDays: row.planInfo.expireDays,
-    }),
+    extractInfo: (row) => {
+      const hasSeparate =
+        row.planInfo.bonusExpireDays !== undefined && row.planInfo.bonusExpireDays !== null;
+      return {
+        points: row.planInfo.points,
+        bonusPoints: row.planInfo.bonusPoints,
+        expireDays: row.planInfo.expireDays,
+        separateBonusExpire: hasSeparate,
+        bonusExpireDays: hasSeparate ? Number(row.planInfo.bonusExpireDays) : 7,
+      };
+    },
     buildPayload: (base, info) => ({
       ...base,
       planInfo: {
         points: info.points,
         bonusPoints: info.bonusPoints,
         expireDays: info.expireDays,
+        ...(info.bonusPoints > 0 && info.separateBonusExpire
+          ? { bonusExpireDays: info.bonusExpireDays }
+          : {}),
       },
     }),
     list: (query) => api.listPointsPlans(query),

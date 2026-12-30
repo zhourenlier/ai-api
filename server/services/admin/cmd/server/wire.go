@@ -75,6 +75,7 @@ func wireApp() (*app.HTTPApplication, func(), error) {
 		wire.Bind(new(admincommerce.MembershipService), new(*commercebiz.MembershipUsecase)),
 		wire.Bind(new(admincommerce.OrderService), new(*commercebiz.OrderUsecase)),
 		wire.Bind(new(admincommerce.PaymentAccountService), new(*commercebiz.PaymentAccountUsecase)),
+		wire.Bind(new(admincommerce.PointService), new(*commercebiz.PointUsecase)),
 		appserver.ProviderSet,
 		app.NewHTTPApplication,
 	))

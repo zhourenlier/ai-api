@@ -175,6 +175,18 @@ func registerRequiredAuthRoutes(base *gin.RouterGroup, servers *v1.Servers, midd
 		requiredGroup.GET("/orders", servers.Order.List)
 		requiredGroup.GET("/orders/detail", servers.Order.Detail)
 	}
+	if servers.Point != nil {
+		requiredGroup.GET("/users/me/points", servers.Point.MySummary)
+		requiredGroup.GET("/users/me/point-logs", servers.Point.ListMyLogs)
+		internalOnly := httpmw.RequireInternalSysKey()
+		requiredGroup.POST("/points/deduct", internalOnly, servers.Point.Deduct)
+		requiredGroup.POST("/points/refund", internalOnly, servers.Point.Refund)
+		requiredGroup.POST("/points/grant", internalOnly, servers.Point.Grant)
+		requiredGroup.POST("/points/freeze", internalOnly, servers.Point.Freeze)
+		requiredGroup.POST("/points/settle", internalOnly, servers.Point.Settle)
+		requiredGroup.POST("/points/unfreeze", internalOnly, servers.Point.Unfreeze)
+		requiredGroup.GET("/points/ops", internalOnly, servers.Point.GetOp)
+	}
 }
 
 // applyMiddlewares 过滤空中间件并按声明顺序依次挂载至目标路由组。

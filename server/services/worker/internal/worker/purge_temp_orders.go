@@ -7,7 +7,6 @@ import (
 
 	defaultdata "project.com/data/default"
 	productdata "project.com/data/product"
-	sharedmodel "project.com/model"
 )
 
 const (
@@ -51,43 +50,22 @@ func (t *tempOrdersPurgeTask) Name() string {
 
 // Clean 遍历全部就绪产品子库，分批删除已过 3 天有效期的未支付临时订单并同步作废关联优惠券（order_extras 零孤儿）。
 func (t *tempOrdersPurgeTask) Clean(ctx context.Context) (int64, error) {
-	items, err := t.products.ListMigrated(ctx)
-	if err != nil {
-		return 0, err
-	}
 	now := time.Now().UTC()
-	var totalDeleted int64
-	for _, prod := range items {
-		if ctx.Err() != nil {
-			return totalDeleted, ctx.Err()
-		}
-		if prod.Status != sharedmodel.ProductStatusReady {
-			continue
-		}
-		db, openErr := t.manager.Get(ctx, prod.ID)
-		if openErr != nil {
-			t.logger.Warn("skip temp orders purge for unavailable product", "product_id", prod.ID, "product_key", prod.ProductKey, "error", openErr)
-			continue
-		}
-		deleted, purgeErr := t.purgeProductTempOrders(ctx, db, now)
-		totalDeleted += deleted
+	return forEachReadyProductDB(ctx, t.products, t.manager, t.logger, "skip temp orders purge for unavailable product", func(prodCtx context.Context, prod readyProductItem) (int64, error) {
+		deleted, purgeErr := t.purgeProductTempOrders(prodCtx, prod.DB, now)
 		if purgeErr != nil {
 			t.logger.Warn("purge product temp orders interrupted", "product_id", prod.ID, "product_key", prod.ProductKey, "deleted", deleted, "error", purgeErr)
 		}
-	}
-	return totalDeleted, nil
+		return deleted, purgeErr
+	})
 }
 
 // purgeProductTempOrders 对单个产品子库循环分批锁定过期临时单，先置绑券失效再物理删除 temp_orders。
 func (t *tempOrdersPurgeTask) purgeProductTempOrders(ctx context.Context, db *productdata.ProductData, now time.Time) (int64, error) {
-	var total int64
-	for {
-		if ctx.Err() != nil {
-			return total, ctx.Err()
-		}
+	return runBatchLoop(ctx, t.batchSize, tempOrdersPurgeBatchPause, 0, func(batchCtx context.Context, limit int) (int64, error) {
 		var batchDeleted int
-		err := db.WithTx(ctx, func(tx *productdata.ProductData) error {
-			batch, lockErr := tx.TempOrders().LockExpiredBatch(ctx, now, t.batchSize)
+		err := db.WithTx(batchCtx, func(tx *productdata.ProductData) error {
+			batch, lockErr := tx.TempOrders().LockExpiredBatch(batchCtx, now, limit)
 			if lockErr != nil {
 				return lockErr
 			}
@@ -103,28 +81,17 @@ func (t *tempOrdersPurgeTask) purgeProductTempOrders(ctx context.Context, db *pr
 				}
 			}
 			if len(couponIDs) > 0 {
-				if _, invErr := tx.UserCoupons().InvalidateByIDs(ctx, couponIDs, now); invErr != nil {
+				if _, invErr := tx.UserCoupons().InvalidateByIDs(batchCtx, couponIDs, now); invErr != nil {
 					return invErr
 				}
 			}
-			deleted, delErr := tx.TempOrders().DeleteByIDs(ctx, tempIDs)
+			deleted, delErr := tx.TempOrders().DeleteByIDs(batchCtx, tempIDs)
 			if delErr != nil {
 				return delErr
 			}
 			batchDeleted = deleted
 			return nil
 		})
-		if err != nil {
-			return total, err
-		}
-		total += int64(batchDeleted)
-		if batchDeleted < t.batchSize {
-			return total, nil
-		}
-		select {
-		case <-ctx.Done():
-			return total, ctx.Err()
-		case <-time.After(tempOrdersPurgeBatchPause):
-		}
-	}
+		return int64(batchDeleted), err
+	})
 }

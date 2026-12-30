@@ -36,6 +36,15 @@ func (r *settingRepository) GetAuth(ctx context.Context, productID int) (sharedm
 	return item, nil
 }
 
+// openClientProductDB 经 ProductDBManager 获取复用的产品子库连接池，并映射用户端领域错误。
+func openClientProductDB(ctx context.Context, manager *productdata.ProductDBManager, productID int) (*productdata.ProductData, error) {
+	db, err := manager.Get(ctx, productID)
+	if err != nil {
+		return nil, mapProductDBOpenError(err)
+	}
+	return db, nil
+}
+
 // mapProductDBOpenError 统一将 ProductDBManager 返回的连接与路由错误映射为用户端领域错误。
 func mapProductDBOpenError(err error) error {
 	switch {

@@ -286,6 +286,43 @@ export interface ListOrderCallbacksQuery {
   eventType?: number;
   status?: number;
 }
+export type AdminPointSetting = components['schemas']['AdminPointSetting'];
+export type AdminUserPointBucket = components['schemas']['AdminUserPointBucket'];
+export type AdminUserPointsDetail = components['schemas']['AdminUserPointsDetail'];
+export interface GetAdminUserPointsQuery {
+  includeInactive?: boolean;
+  page?: number;
+  pageSize?: number;
+}
+export type AdminPointGrantInput = components['schemas']['AdminPointGrantRequest'];
+export type AdminPointGrantResult = components['schemas']['AdminPointGrantResultEnvelope']['data'];
+export type AdminPointDeductInput = components['schemas']['AdminPointDeductRequest'];
+export type AdminPointDeductResult =
+  components['schemas']['AdminPointDeductResultEnvelope']['data'];
+export type AdminPointOpAllocation = components['schemas']['AdminPointOpAllocation'];
+export type AdminPointOpItem = components['schemas']['AdminPointOpItem'];
+export type AdminPointOpPage = components['schemas']['AdminPointOpListEnvelope']['data'];
+export interface ListAdminPointOpsQuery {
+  userId?: number;
+  opType?: number;
+  bizType?: number;
+  status?: number;
+  idempotencyKey?: string;
+  refIdempotencyKey?: string;
+  page?: number;
+  pageSize?: number;
+}
+export type AdminPointLogItem = components['schemas']['AdminPointLogItem'];
+export type AdminPointLogPage = components['schemas']['AdminPointLogListEnvelope']['data'];
+export interface ListAdminPointLogsQuery {
+  userId?: number;
+  year?: number;
+  bizType?: number;
+  direction?: number;
+  idempotencyKey?: string;
+  page?: number;
+  pageSize?: number;
+}
 
 export interface AdminClient {
   getHealth(options?: RequestOptions): Promise<HealthData>;
@@ -542,4 +579,28 @@ export interface AdminClient {
     input: PaymentChannelsSetting,
     options?: RequestOptions,
   ): Promise<AdminProductPaymentChannelsView>;
+  getPointsSetting(options?: RequestOptions): Promise<AdminPointSetting>;
+  updatePointsSetting(
+    input: AdminPointSetting,
+    options?: RequestOptions,
+  ): Promise<AdminPointSetting>;
+  getUserPoints(
+    userId: number,
+    query?: GetAdminUserPointsQuery,
+    options?: RequestOptions,
+  ): Promise<AdminUserPointsDetail>;
+  grantUserPoints(
+    input: AdminPointGrantInput,
+    options?: RequestOptions,
+  ): Promise<AdminPointGrantResult>;
+  deductUserPoints(
+    input: AdminPointDeductInput,
+    options?: RequestOptions,
+  ): Promise<AdminPointDeductResult>;
+  listPointOps(query?: ListAdminPointOpsQuery, options?: RequestOptions): Promise<AdminPointOpPage>;
+  requeuePointOp(id: number, options?: RequestOptions): Promise<AdminPointOpItem>;
+  listPointLogs(
+    query?: ListAdminPointLogsQuery,
+    options?: RequestOptions,
+  ): Promise<AdminPointLogPage>;
 }

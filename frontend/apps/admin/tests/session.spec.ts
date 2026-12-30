@@ -110,6 +110,14 @@ function clientMock(overrides: Partial<AdminClient> = {}): AdminClient {
     deletePaymentAccount: vi.fn(),
     getProductPaymentChannels: vi.fn(),
     updateProductPaymentChannels: vi.fn(),
+    getPointsSetting: vi.fn(),
+    updatePointsSetting: vi.fn(),
+    getUserPoints: vi.fn(),
+    grantUserPoints: vi.fn(),
+    deductUserPoints: vi.fn(),
+    listPointOps: vi.fn(),
+    requeuePointOp: vi.fn(),
+    listPointLogs: vi.fn(),
     ...overrides,
   };
 }

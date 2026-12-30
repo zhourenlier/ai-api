@@ -3,7 +3,8 @@
  */
 
 /** 将查询对象序列化为 URL 查询参数，过滤空值与未定义字段。 */
-export function appendQuery(path: string, query: object): string {
+export function appendQuery(path: string, query?: object): string {
+  if (!query) return path;
   const search = new URLSearchParams();
   for (const [key, value] of Object.entries(query)) {
     if (

@@ -32,3 +32,41 @@ func (p *ProcessedMessageProvider) MarkProcessed(ctx context.Context, consumer, 
 func (p *ProcessedMessageProvider) BeginProcessing(ctx context.Context, consumer, messageID string) (bool, error) {
 	return p.MarkProcessed(ctx, consumer, messageID)
 }
+
+// PurgeBefore 按 processed_at 索引分批删除早于 cutoff 的主库历史消费幂等记录，返回本批删除行数。
+func (p *ProcessedMessageProvider) PurgeBefore(ctx context.Context, cutoff time.Time, limit int) (int64, error) {
+	if limit <= 0 {
+		limit = 1000
+	}
+	if p.data != nil && p.data.sqlDB != nil {
+		res, err := p.data.sqlDB.ExecContext(
+			ctx,
+			`DELETE FROM "processed_messages"
+			 WHERE "id" IN (
+				SELECT "id"
+				FROM "processed_messages"
+				WHERE "processed_at" < $1
+				ORDER BY "processed_at" ASC
+				LIMIT $2
+			 )`,
+			cutoff,
+			limit,
+		)
+		if err != nil {
+			return 0, err
+		}
+		return res.RowsAffected()
+	}
+	ids, err := p.data.client.ProcessedMessage.Query().
+		Where(processedmessage.ProcessedAtLT(cutoff)).
+		Order(ent.Asc(processedmessage.FieldProcessedAt)).
+		Limit(limit).
+		IDs(ctx)
+	if err != nil || len(ids) == 0 {
+		return 0, err
+	}
+	deleted, err := p.data.client.ProcessedMessage.Delete().
+		Where(processedmessage.IDIn(ids...)).
+		Exec(ctx)
+	return int64(deleted), err
+}

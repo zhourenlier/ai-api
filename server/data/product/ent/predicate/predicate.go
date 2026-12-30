@@ -63,5 +63,11 @@ type UserOAuthBinding func(*sql.Selector)
 // UserOperationLog is the predicate function for useroperationlog builders.
 type UserOperationLog func(*sql.Selector)
 
+// UserPoint is the predicate function for userpoint builders.
+type UserPoint func(*sql.Selector)
+
+// UserPointOp is the predicate function for userpointop builders.
+type UserPointOp func(*sql.Selector)
+
 // UserSession is the predicate function for usersession builders.
 type UserSession func(*sql.Selector)

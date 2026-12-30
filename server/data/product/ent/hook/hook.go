@@ -237,6 +237,30 @@ func (f UserOperationLogFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.V
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.UserOperationLogMutation", m)
 }
 
+// The UserPointFunc type is an adapter to allow the use of ordinary
+// function as UserPoint mutator.
+type UserPointFunc func(context.Context, *ent.UserPointMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f UserPointFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.UserPointMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.UserPointMutation", m)
+}
+
+// The UserPointOpFunc type is an adapter to allow the use of ordinary
+// function as UserPointOp mutator.
+type UserPointOpFunc func(context.Context, *ent.UserPointOpMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f UserPointOpFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.UserPointOpMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.UserPointOpMutation", m)
+}
+
 // The UserSessionFunc type is an adapter to allow the use of ordinary
 // function as UserSession mutator.
 type UserSessionFunc func(context.Context, *ent.UserSessionMutation) (ent.Value, error)

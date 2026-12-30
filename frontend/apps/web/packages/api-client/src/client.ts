@@ -10,6 +10,7 @@ import { createMembershipModule, type MembershipModule } from './modules/members
 import { createOAuthModule, type OAuthModule } from './modules/oauth';
 import { createOrderModule, type OrderModule } from './modules/order';
 import { createPlanModule, type PlanModule } from './modules/plan';
+import { createPointModule, type PointModule } from './modules/point';
 import { createStorageModule, type StorageModule } from './modules/storage';
 import { createSystemModule, type SystemModule } from './modules/system';
 import { createUserModule, type UserModule } from './modules/user';
@@ -29,6 +30,7 @@ export interface WebSdk {
   readonly plan: PlanModule;
   readonly coupon: CouponModule;
   readonly membership: MembershipModule;
+  readonly point: PointModule;
   readonly order: OrderModule;
   readonly system: SystemModule;
   readonly session: SessionManager;
@@ -73,6 +75,7 @@ export function createWebSdk(options: CreateWebSdkOptions): WebSdk {
   const plan = createPlanModule(request);
   const coupon = createCouponModule(request);
   const membership = createMembershipModule(request);
+  const point = createPointModule(request);
   const order = createOrderModule(request);
   const system = createSystemModule(request);
   const ready = session.hydrate(getProductKey()).then(() => undefined);
@@ -87,6 +90,7 @@ export function createWebSdk(options: CreateWebSdkOptions): WebSdk {
     plan,
     coupon,
     membership,
+    point,
     order,
     system,
     session,
