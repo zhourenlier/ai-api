@@ -23,7 +23,7 @@ import (
 func wireWorker(config *conf.Configs, opts worker.Options) (*worker.Application, func(), error) {
 	panic(wire.Build(
 		logging.New,
-		observability.NewMetrics,
+		provideMetrics,
 		defaultdata.ProviderSet,
 		redisx.ProviderSet,
 		provideSMSSender,
@@ -35,6 +35,15 @@ func wireWorker(config *conf.Configs, opts worker.Options) (*worker.Application,
 		wire.Struct(new(worker.Deps), "*"),
 		worker.NewApplicationFromDeps,
 	))
+}
+
+// provideMetrics 创建 Prometheus 指标实例并自动注册主库连接池统计采集器。
+func provideMetrics(master *defaultdata.Data) *observability.Metrics {
+	m := observability.NewMetrics()
+	if master != nil {
+		m.RegisterDBStats("master", master.SQLDB())
+	}
+	return m
 }
 
 // provideSMSSender 按配置、阿里云顶层凭证与运行环境构造 Worker 消费 sms 队列使用的统一短信下发通道。

@@ -12,6 +12,7 @@ import (
 	"project.com/conf"
 	defaultdata "project.com/data/default"
 	productdata "project.com/data/product"
+	"project.com/pkg/alert"
 	"project.com/pkg/email"
 	"project.com/pkg/messaging"
 	"project.com/pkg/observability"
@@ -28,32 +29,35 @@ import (
 
 // Deps 聚合由 Wire 注入的 Worker 核心依赖，避免手动重复编排资源清理。
 type Deps struct {
-	Config          *conf.Configs
-	Options         Options
-	Logger          *slog.Logger
-	Metrics         *observability.Metrics
-	Products        *defaultdata.ProductProvider
-	PaymentAccounts *defaultdata.PaymentAccountProvider
-	Outbox          *defaultdata.OutboxEventProvider
-	Processed       *defaultdata.ProcessedMessageProvider
-	OperationLogs   *defaultdata.AdminOperationLogProvider
-	LoginLogs       *defaultdata.AdminLoginLogProvider
-	MessageClient   *messaging.Client
-	FailedStore     messaging.FailedMessageStore
-	ProductDBs      *productdata.ProductDBManager
-	RedisCache      *redisx.Cache
-	RedisLocker     *redisx.Locker
-	SMSSender       sms.Sender
-	EmailSender     email.Sender
+	Config            *conf.Configs
+	Options           Options
+	Logger            *slog.Logger
+	Metrics           *observability.Metrics
+	Products          *defaultdata.ProductProvider
+	PaymentAccounts   *defaultdata.PaymentAccountProvider
+	Outbox            *defaultdata.OutboxEventProvider
+	Processed         *defaultdata.ProcessedMessageProvider
+	OperationLogs     *defaultdata.AdminOperationLogProvider
+	LoginLogs         *defaultdata.AdminLoginLogProvider
+	MessageClient     *messaging.Client
+	FailedStore       messaging.FailedMessageStore
+	ProductDBs        *productdata.ProductDBManager
+	RedisCache        *redisx.Cache
+	RedisLocker       *redisx.Locker
+	AlertDeduplicator *redisx.AlertDeduplicator
+	SMSSender         sms.Sender
+	EmailSender       email.Sender
 }
 
-// Application 承载公用队列消费者与可选 Outbox 补发/公共清理/订单自愈巡检任务的统一运行与优雅退出生命周期。
+// Application 承载公用队列消费者与可选 Outbox 补发/公共清理/订单自愈巡检/告警巡检/指标服务的统一生命周期。
 type Application struct {
-	consumers  []*consumer.Consumer
-	relay      *relay.Relay
-	purger     *purge.Scheduler
-	reconciler *orderReconciler
-	logger     *slog.Logger
+	consumers     []*consumer.Consumer
+	relay         *relay.Relay
+	purger        *purge.Scheduler
+	reconciler    *orderReconciler
+	inspector     *alertInspector
+	metricsServer *observability.MetricsServer
+	logger        *slog.Logger
 }
 
 // NewApplicationFromDeps 基于 Wire 注入的依赖构建 Worker 应用实例。
@@ -134,12 +138,21 @@ func NewApplicationFromDeps(deps Deps) (*Application, error) {
 		"consumer_count", len(consumers),
 		"auxiliary_enabled", runAux,
 	)
+	notifier := alert.NewNotifier(deps.Config, deps.AlertDeduplicator, deps.Metrics, logger)
+	var inspector *alertInspector
+	if deps.Config.Observability.Alert.IsEnabled() {
+		inspector = newAlertInspector(deps.Config.Observability.Alert.Inspect, deps.Outbox, deps.Metrics, notifier, logger)
+	}
+	metricsServer := observability.NewMetricsServer(deps.Config.Observability.Metrics, "worker", deps.Metrics, logger)
+
 	return &Application{
-		consumers:  consumers,
-		relay:      outboxRelay,
-		purger:     purger,
-		reconciler: reconciler,
-		logger:     logger,
+		consumers:     consumers,
+		relay:         outboxRelay,
+		purger:        purger,
+		reconciler:    reconciler,
+		inspector:     inspector,
+		metricsServer: metricsServer,
+		logger:        logger,
 	}, nil
 }
 
@@ -360,12 +373,14 @@ func buildHousekeepingScheduler(deps Deps, location *time.Location, logger *slog
 	return scheduler
 }
 
-// Run 并发启动目标队列消费者及可选的 Outbox 补发与公共清理调度器，等待全部协程优雅退出。
+// Run 并发启动目标队列消费者及可选的 Outbox 补发、公共清理、巡检告警与独立内网指标服务，等待全部协程优雅退出。
 func (application *Application) Run(ctx context.Context) error {
 	runCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 
-	errCh := make(chan error, len(application.consumers)+3)
+	application.metricsServer.Start(runCtx)
+
+	errCh := make(chan error, len(application.consumers)+4)
 	var wg sync.WaitGroup
 
 	for _, c := range application.consumers {
@@ -409,6 +424,16 @@ func (application *Application) Run(ctx context.Context) error {
 			}
 		}()
 	}
+	if application.inspector != nil {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if err := application.inspector.Run(runCtx); err != nil && runCtx.Err() == nil {
+				errCh <- err
+				cancel()
+			}
+		}()
+	}
 
 	wg.Wait()
 	close(errCh)
@@ -426,4 +451,12 @@ func (application *Application) RunHousekeepingOnce(ctx context.Context, taskNam
 		return 0, fmt.Errorf("housekeeping scheduler is not initialized")
 	}
 	return application.purger.PurgeTask(ctx, taskName)
+}
+
+// RunAlertInspectOnce 立即执行一次告警巡检（刷新 Outbox Gauge 并按阈值推送告警），供 -run-once=inspect:alerts 调用。
+func (application *Application) RunAlertInspectOnce(ctx context.Context) (int, error) {
+	if application.inspector == nil {
+		return 0, fmt.Errorf("alert inspector is not enabled")
+	}
+	return application.inspector.InspectOnce(ctx), nil
 }

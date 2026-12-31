@@ -15,18 +15,20 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"project.com/conf"
+	"project.com/pkg/observability"
 )
 
 const shutdownTimeout = 10 * time.Second
 
-// HTTPApplication 包装标准 http.Server 与日志器，统一控制 HTTP 服务启停。
+// HTTPApplication 包装标准 http.Server、日志器及可选的独立内网 /metrics 服务器，统一控制服务启停。
 type HTTPApplication struct {
-	server *http.Server
-	logger *slog.Logger
+	server        *http.Server
+	metricsServer *observability.MetricsServer
+	logger        *slog.Logger
 }
 
-// NewHTTPApplication 校验监听端口并构建带读头超时保护的 HTTP 应用实例。
-func NewHTTPApplication(config *conf.Configs, engine *gin.Engine, logger *slog.Logger) (*HTTPApplication, func(), error) {
+// NewHTTPApplication 校验监听端口并构建带读头超时保护与独立内网 /metrics 服务的 HTTP 应用实例。
+func NewHTTPApplication(config *conf.Configs, engine *gin.Engine, logger *slog.Logger, metrics *observability.Metrics) (*HTTPApplication, func(), error) {
 	if config.Server.Http.Port == 0 {
 		return nil, nil, fmt.Errorf("http server port must be positive")
 	}
@@ -39,13 +41,15 @@ func NewHTTPApplication(config *conf.Configs, engine *gin.Engine, logger *slog.L
 			WriteTimeout:      30 * time.Second,
 			IdleTimeout:       60 * time.Second,
 		},
-		logger: logger,
+		metricsServer: observability.NewMetricsServer(config.Observability.Metrics, config.Server.Service, metrics, logger),
+		logger:        logger,
 	}
 	return application, func() {}, nil
 }
 
-// Run 启动 HTTP 监听并在上下文取消时执行带超时上限的优雅关闭。
+// Run 启动 HTTP 与独立内网 /metrics 监听，并在上下文取消时执行带超时上限的优雅关闭。
 func (application *HTTPApplication) Run(ctx context.Context) error {
+	application.metricsServer.Start(ctx)
 	errorsChannel := make(chan error, 1)
 	go func() {
 		application.logger.Info("http server starting", "address", application.server.Addr)

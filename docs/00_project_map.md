@@ -111,7 +111,8 @@ cmd → internal/server → api/router → api/v1 → internal/biz → internal/
 | `server/pkg/httpx/` | 统一响应信封 `{ code, message, data, requestId }`、状态码映射（含 `429 TooManyRequests` + `Retry-After`）、纯 HTTP 参数/分页绑定（`bind.go`）与 Batch 子请求上下文 |
 | `server/pkg/logging/logging.go` | 结构化 `slog` 日志配置与脱敏 |
 | `server/pkg/messaging/` | RabbitMQ 拓扑（`topology.go`）、路由键（`routing.go`）、8 通道 Confirm 池与延迟交换机发布（`transport.go`）、统一发布与 Outbox 兜底（`publisher.go`）、事件信封（`event.go`） |
-| `server/pkg/observability/metrics.go` | 内存/Prometheus 风格关键业务指标（发布、Outbox、消费、Token 无效计数等） |
+| `server/pkg/observability/` | 基于 `prometheus/client_golang` 的独立 Registry 指标引擎（Go/Process/DBStats/HTTP 黄金指标/45 项业务 Counter/Gauge）、独立内网 IP 白名单 `/metrics` 服务器（`metrics_server.go`）与 W3C `traceparent` 全链路追踪（`trace.go`） |
+| `server/pkg/alert/` | 企业微信群机器人 Markdown 告警发送器（`wecom_sender.go`，URL `key` 脱敏）、日志桩（`log_sender.go`）与静默窗口去重调度器（`dispatcher.go`） |
 | `server/pkg/redisx/` & `keys/` | Redis 客户端、带降级回源的缓存辅助、Lua 分布式锁、Redis 5.x 兼容原子限流器与 16 分片有界 LRU 降级（`ratelimit.go` / `ratelimit_local.go`）、管理员安全存储（登录锁定/2FA 挑战与防重放 `admin_security_store.go`）、短信/拼图/第三方登录状态原子存储及按业务域集中的 Key 构造器（含 PII 摘要 `keys/ratelimit.go`） |
 | `server/pkg/totp/` | 零外部依赖 RFC 6238 TOTP 谷歌验证器动态码生成/核验与 `AES-256-GCM` 密钥加解密 |
 | `server/pkg/sms/` | 统一短信通道发送接口 `Sender`、错误分级与脱敏器、日志桩 `LogSender` 以及零新增 SDK 的阿里云 `ACS3-HMAC-SHA256`（`AliyunSender`）与腾讯云 `TC3-HMAC-SHA256`（`TencentSender`）原生驱动 |

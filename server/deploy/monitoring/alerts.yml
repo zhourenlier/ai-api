@@ -1,0 +1,82 @@
+groups:
+  - name: saas-platform-alerts
+    interval: 30s
+    rules:
+      - alert: HighHTTP5xxErrorRate
+        expr: |
+          (
+            sum by (service) (rate(http_requests_total{status=~"5.."}[5m]))
+            /
+            clamp_min(sum by (service) (rate(http_requests_total[5m])), 1)
+          ) > 0.05
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "服务 {{ $labels.service }} 5xx 错误率超过 5%"
+          description: "近 5 分钟 5xx 比例达到 {{ $value | humanizePercentage }}，请立即检查服务日志与依赖健康状态。"
+
+      - alert: HighHTTPP99Latency
+        expr: |
+          histogram_quantile(0.99, sum by (service, le) (rate(http_request_duration_seconds_bucket[5m]))) > 1.0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "服务 {{ $labels.service }} P99 响应延迟超过 1s"
+          description: "近 5 分钟 P99 延迟为 {{ $value | printf \"%.3f\" }}s，请检查慢 SQL 或外部依赖。"
+
+      - alert: OutboxDeadMessagesPresent
+        expr: outbox_dead_count > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "主库 Outbox 存在死信消息（{{ $value }} 条）"
+          description: "outbox_events 存在 dead 记录，需人工排查 RabbitMQ 或消费链路故障。"
+
+      - alert: OutboxPendingBacklogHigh
+        expr: outbox_pending_count >= 100
+        for: 3m
+        labels:
+          severity: warning
+        annotations:
+          summary: "主库 Outbox 待补发队列积压（{{ $value }} 条）"
+          description: "请检查 RabbitMQ 连通性与 Worker Relay 消费速率。"
+
+      - alert: RabbitMQDeadLetterGrowth
+        expr: increase(messages_dead_lettered_total[5m]) > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "近 5 分钟有 {{ $value }} 条消息进入 RabbitMQ 死信队列"
+          description: "请检查 Worker 消费日志中的 trace_id 与错误码。"
+
+      - alert: SMSGatewayDispatchFailures
+        expr: increase(sms_dispatched_failures_total[5m]) >= 5
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "近 5 分钟短信网关连续发送失败 {{ $value }} 次"
+          description: "请检查阿里云/腾讯云短信余额、签名与模板配置。"
+
+      - alert: RateLimitRedisFallbackActive
+        expr: increase(rate_limit_redis_fallback_total[5m]) > 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "限流组件触发 Redis 异常降级（已切本地有界 LRU）"
+          description: "请立即检查外部 Redis 实例连通性与延迟。"
+
+      - alert: MasterDBPoolExhausted
+        expr: |
+          (go_sql_in_use_connections{db_name="master"} / clamp_min(go_sql_max_open_connections{db_name="master"}, 1)) > 0.85
+        for: 3m
+        labels:
+          severity: warning
+        annotations:
+          summary: "主库 PostgreSQL 连接池使用率超过 85%"
+          description: "请排查是否存在长事务、慢 SQL 或需调大连接池上限。"

@@ -59,8 +59,15 @@ func main() {
 	}
 }
 
-// executeRunOnce 解析并单次执行 Worker 内置运维任务（支持 housekeeping 或 housekeeping:<task>）。
+// executeRunOnce 解析并单次执行 Worker 内置运维任务（支持 housekeeping、housekeeping:<task> 与 inspect:alerts）。
 func executeRunOnce(ctx context.Context, application *worker.Application, target string, logger interface{ Info(string, ...any) }) error {
+	if target == "inspect:alerts" {
+		sent, err := application.RunAlertInspectOnce(ctx)
+		if err == nil {
+			logger.Info("worker alert inspect run-once completed", "alerts_sent", sent)
+		}
+		return err
+	}
 	if target == "housekeeping" {
 		deleted, err := application.RunHousekeepingOnce(ctx, "all")
 		if err == nil {

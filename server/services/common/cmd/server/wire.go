@@ -32,7 +32,7 @@ func wireApp() (*app.HTTPApplication, func(), error) {
 		bridge.ProviderSet,
 		httpbridge.ProviderSet,
 		logging.New,
-		observability.NewMetrics,
+		provideMetrics,
 		redisx.ProviderSet,
 		providePayGatewayRegistry,
 		providePaySecretCipher,
@@ -47,6 +47,15 @@ func wireApp() (*app.HTTPApplication, func(), error) {
 		commonserver.ProviderSet,
 		app.NewHTTPApplication,
 	))
+}
+
+// provideMetrics 创建 Prometheus 指标实例并自动注册主库连接池统计采集器。
+func provideMetrics(master *defaultdata.Data) *observability.Metrics {
+	m := observability.NewMetrics()
+	if master != nil {
+		m.RegisterDBStats("master", master.SQLDB())
+	}
+	return m
 }
 
 // provideCommonConfig 加载配置、校验安全配置并将监听地址切换为 common.http（默认 :8002）。

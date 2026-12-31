@@ -42,7 +42,7 @@ func wireApp() (*app.HTTPApplication, func(), error) {
 		repository.ProviderSet,
 		commercerepo.ProviderSet,
 		logging.New,
-		observability.NewMetrics,
+		provideMetrics,
 		redisx.ProviderSet,
 		oauthx.ProviderSet,
 		providePayGatewayRegistry,
@@ -80,6 +80,15 @@ func wireApp() (*app.HTTPApplication, func(), error) {
 		appserver.ProviderSet,
 		app.NewHTTPApplication,
 	))
+}
+
+// provideMetrics 创建 Prometheus 指标实例并自动注册主库连接池统计采集器。
+func provideMetrics(master *data.Data) *observability.Metrics {
+	m := observability.NewMetrics()
+	if master != nil {
+		m.RegisterDBStats("master", master.SQLDB())
+	}
+	return m
 }
 
 // provideAdminConfig 加载配置、校验安全配置并将服务标识与监听端口切换为管理端配置。

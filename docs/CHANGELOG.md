@@ -2,6 +2,19 @@
 
 本文件是项目唯一的核心业务更新日志。新增条目必须按日期倒序放在最前方，并使用规定标题和完整字段。
 
+## [2026-12-31] 可观测性与运维告警 — 落地 Prometheus 指标端点、W3C `traceparent` 全链路追踪与企业微信巡检告警
+
+- 需求/业务域编号：OBSERVABILITY-001（详见 `docs/features/observability.md`）。
+- 变更范围：
+  1. 配置与 Prometheus 指标升级：新增 `server/conf/observability_config.go` 并挂载至 `Configs.Observability`（同步 `config.example.yaml`）；引入 `github.com/prometheus/client_golang@v1.22.0`（保持 `go 1.24`），重构 `server/pkg/observability/metrics.go` 为独立 Registry 指标引擎（100% 兼容原有 `Increment`/`Add`/`Snapshot`，新增 HTTP 黄金指标 `http_requests_total`/`http_request_duration_seconds`/`http_requests_in_flight`、主库 `sql.DBStats` 采集与 Outbox/告警指标）；新增 `metrics_server.go` 提供四服务独立内网 `/metrics` 监听（默认 `127.0.0.1:9000~9003`）与 IP/CIDR 白名单保护。
+  2. W3C `traceparent` 全链路追踪：新增 `server/pkg/observability/trace.go`（纯标准库解析/生成与包私有 Context 键），在 `pkg/httpmw/middleware.go` 接入 `traceparent` 解析/回写、HTTP 指标埋点与 `slog trace_id` 字段关联（CORS 放行 `traceparent`）；在 `pkg/messaging/{client,publisher}.go` 与 `services/worker/consumer/consumer.go` 实现 AMQP 消息头与 Outbox 兜底全链路透传 `traceparent`。
+  3. 企业微信群机器人告警与 Worker 周期巡检：新增 `server/pkg/alert/{alert,wecom_sender,log_sender,dispatcher}.go`（纯标准库企业微信 Markdown 卡片、生产官方 HTTPS 域名强校验、禁 30x、URL `key` 自动脱敏、未配置自动降级日志桩）；新增 `server/pkg/redisx/{alert_dedup.go,keys/alert.go}`（Redis 5.x 兼容 `SET NX EX` 静默去重 + 本地有界 Map 降级）；新增 `services/worker/internal/worker/alert_inspector.go` 周期巡检 Outbox 死信/积压、短信连续失败与 DLQ 增长并支持 `-run-once=inspect:alerts`；更新全部 4 服务 `wire.go`（自动注册主库 `DBStats`）并重生成 `wire_gen.go`。
+  4. 告警规则模板、测试与文档：新增 `server/deploy/monitoring/alerts.yml`（8 条生产级 Prometheus 规则）与集中单测 `server/tests/unit/observability_test.go`，同步 `docs/features/observability.md`、`docs/features/README.md`、`docs/01_requirements.md` 与 `docs/00_project_map.md`。
+- API/数据/权限/消息影响：无数据库迁移、无 OpenAPI 业务接口变更、无新增权限码；HTTP 响应头新增 `traceparent`，AMQP 消息头新增 `traceparent`（完全向后兼容）；四服务新增独立内网 `/metrics` 端口。
+- 验证：已运行全量 `node scripts/validate.mjs` 全部 35 项门禁 + `go test -race -count=1 ./...` + Admin/Web 双端单测与构建 100% 通过（耗时 210.0s）；已完成本地真机 E2E 审计（实测 `api`/`admin`/`worker` 三进程独立内网 `/metrics` 返回完整 Prometheus 文本含 `http_requests_total`/`http_request_duration_seconds`/`go_sql_open_connections{db_name="master"}`/`outbox_pending_count`/`outbox_dead_count`；携带自定义 W3C `traceparent` 经 `POST /api/v1/events/report` → RabbitMQ → Worker 消费并在 `api` 与 `worker` 结构化日志中同时检出同一 `trace_id`；实测企业微信群机器人真实 Markdown 推送返回 `errcode=0` 且同告警键在静默窗口内被真实 Redis 准确抑制 `sent=1/suppressed=1`；`worker -run-once=inspect:alerts` 巡检通过；20 并发 `/metrics` 抓取 20/20 通过 `goroutines=10->12`、`heapKB=742->705`；`outbox_events` 聚合查询 `EXPLAIN` 耗时 `0.128ms`、`0 idle in transaction`，三进程日志均为 `0 ERROR / 0 WARN`）。
+- 流程日志与性能影响：HTTP 请求与 Worker 消费结构化日志新增 `trace_id` 字段便于跨进程排查；Prometheus 采集使用独立无锁原子计数与直方图，热路径开销微秒级。
+- 风险和回滚：支持通过配置项一键关闭 `observability.metrics.enabled`、`observability.tracing.enabled` 或将 `observability.alert.provider` 切回 `log`，无数据结构变更。
+
 ## [2026-12-30] 管理员安全 — 落地登录失败锁定、全局 IP 白名单、密码策略与谷歌验证器 TOTP 2FA
 
 - 需求/业务域编号：ADMIN-SECURITY-001（详见 `docs/features/admin-security.md`）。

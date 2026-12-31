@@ -80,8 +80,13 @@ func (consumer *Consumer) Run(ctx context.Context) error {
 			RetryCount:  retryCount(delivery.Headers),
 			MaxAttempts: consumer.delivery.maxAttempts,
 		})
+		if tp := headerTraceparent(delivery.Headers); tp != "" {
+			if tc, ok := observability.ParseTraceparent(tp); ok {
+				deliveryCtx = observability.WithTraceContext(deliveryCtx, tc)
+			}
+		}
 		result := consumer.processor.Process(deliveryCtx, delivery.Body)
-		consumer.observe(delivery, result)
+		consumer.observe(deliveryCtx, delivery, result)
 		stop, err := consumer.delivery.Handle(ctx, delivery, result)
 		if err != nil {
 			return err
@@ -99,8 +104,24 @@ type ProcessedMessageRepository interface {
 	MarkProcessed(context.Context, string, string) (bool, error)
 }
 
+// headerTraceparent 从 AMQP 消息头提取 W3C traceparent 字符串。
+func headerTraceparent(headers amqp091.Table) string {
+	if headers == nil {
+		return ""
+	}
+	switch v := headers[observability.TraceparentHeader].(type) {
+	case string:
+		return v
+	case []byte:
+		return string(v)
+	default:
+		return ""
+	}
+}
+
 // observe 记录消息处理结果的结构化流程日志并更新进程指标。
-func (consumer *Consumer) observe(delivery amqp091.Delivery, result processResult) {
+func (consumer *Consumer) observe(ctx context.Context, delivery amqp091.Delivery, result processResult) {
+	traceID := observability.TraceIDFromContext(ctx)
 	if result.err != nil {
 		consumer.metrics.Increment(observability.MessageProcessingFailure)
 		consumer.logger.Error("message processing failed",
@@ -109,6 +130,7 @@ func (consumer *Consumer) observe(delivery amqp091.Delivery, result processResul
 			"event_type", result.event.Type,
 			"product_id", result.event.ProductID,
 			"correlation_id", result.event.CorrelationID,
+			"trace_id", traceID,
 			"retry_count", retryCount(delivery.Headers),
 			"result", "failure",
 			"code", result.code,
@@ -128,6 +150,7 @@ func (consumer *Consumer) observe(delivery amqp091.Delivery, result processResul
 		"event_type", result.event.Type,
 		"product_id", result.event.ProductID,
 		"correlation_id", result.event.CorrelationID,
+		"trace_id", traceID,
 		"result", outcome,
 		"code", code,
 	)

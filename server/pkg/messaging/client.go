@@ -111,6 +111,9 @@ func (client *Client) publishToExchange(ctx context.Context, exchange, routingKe
 		return fmt.Errorf("encode event: %w", err)
 	}
 	headers := mergeEventHeaders(event, extraHeaders)
+	if tp := observability.TraceparentFromContext(ctx); tp != "" {
+		headers[observability.TraceparentHeader] = tp
+	}
 	started := time.Now()
 	err = client.transport.PublishConfirmed(ctx, exchange, routingKey, publishing(event, body, headers))
 	if err != nil {

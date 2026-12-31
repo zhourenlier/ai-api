@@ -128,6 +128,12 @@ func (p *Publisher) PublishWithOptions(ctx context.Context, event Event, opts Pu
 	if isDelayed {
 		extraHeaders = amqp091.Table{HeaderDelay: int64(opts.Delay.Milliseconds())}
 	}
+	if tp := observability.TraceparentFromContext(ctx); tp != "" {
+		if extraHeaders == nil {
+			extraHeaders = amqp091.Table{}
+		}
+		extraHeaders[observability.TraceparentHeader] = tp
+	}
 	targetExchange := p.exchange
 	if isDelayed {
 		targetExchange = p.delayedExchange

@@ -315,6 +315,7 @@ type Configs struct {
 	Volcengine    Volcengine        `yaml:"volcengine" mapstructure:"volcengine"`
 	RateLimit     RateLimit         `yaml:"ratelimit" mapstructure:"ratelimit"`
 	AdminSecurity AdminSecurity     `yaml:"admin_security" mapstructure:"admin_security"`
+	Observability Observability     `yaml:"observability" mapstructure:"observability"`
 }
 
 var configPath string
@@ -486,6 +487,7 @@ func applyDefaults(config *Configs) {
 	applyStorageAndCloudDefaults(config)
 	applyRateLimitDefaults(&config.RateLimit)
 	applyAdminSecurityDefaults(&config.AdminSecurity)
+	applyObservabilityDefaults(&config.Observability)
 }
 
 // applyHousekeepingDefaults 填充公共清理服务默认值，并向后兼容旧 outbox.purge 配置项。

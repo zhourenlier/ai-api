@@ -94,3 +94,11 @@
 - **登录失败锁定与全局 IP 白名单**：Redis 记录管理员登录失败计数与锁定状态（默认连续 5 次锁 15 分钟），超管可在管理员列表一键解锁；支持配置 `admin_security.ip_whitelist`（IP/CIDR，留空默认放行），非白名单来源在认证层直接拦截返回 `403 ADMIN_IP_FORBIDDEN`。
 - **密码复杂度、自助改密与定期提醒**：强制至少 12 位且包含大/小写字母、数字、特殊字符中至少 3 类；管理员可在安全中心自助修改密码；距上次改密超过 90 天（可配 `0` 关闭）在管理后台顶部展示非阻塞提醒条。
 - **谷歌验证器（TOTP 2FA）**：零新增 Go 依赖实现 RFC 6238 TOTP + AES-256-GCM 密钥落主库 + Redis 90 秒防重放；支持两步登录与管理后台 `/security` 离线二维码绑定/关闭；手机丢失由超管一键重置 2FA。
+
+## OBSERVABILITY-001 可观测性与企业微信主动告警（Prometheus + W3C 追踪 + 企微告警）
+
+完整规格真源持久化于 [docs/features/observability.md](file:///e:/wwwroot/zhourenlier/new/docs/features/observability.md)：
+
+- **Prometheus 指标与独立内网端口**：四服务（`api`/`admin`/`common`/`worker`）分别在独立内网端口（默认 `127.0.0.1:9000~9003`）暴露 `/metrics` 并强制 IP/CIDR 白名单保护，采集 Go/Process、主库 `sql.DBStats`、HTTP 黄金指标与全部业务 Counter/Gauge。
+- **W3C `traceparent` 全链路贯通**：HTTP 中间件解析/生成 `traceparent` 并写入 `slog trace_id`，RabbitMQ 发布与 Outbox 补发自动透传 `traceparent` 至 Worker 消费日志。
+- **企业微信告警与主动巡检**：`pkg/alert` 提供企业微信群机器人 Markdown 发送器（URL `key` 脱敏 + 生产域名校验）与 Redis 静默窗口防风暴去重；Worker 周期巡检 Outbox 死信/积压、短信连续失败与 DLQ 增长并支持 `-run-once=inspect:alerts`，配套 `server/deploy/monitoring/alerts.yml`。

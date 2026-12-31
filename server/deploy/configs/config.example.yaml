@@ -292,3 +292,31 @@ admin_security:
   totp:
     issuer: "SaaS Admin"    # 谷歌验证器中展示的签发名称
     secret_key: ""          # TOTP 密钥 AES-GCM 加密主密钥（留空回退 oauth.secret_key / jwt_auth.key）
+
+# 可观测性与企业微信主动告警（OBSERVABILITY-001）
+observability:
+  metrics:
+    enabled: true           # 是否开启独立内网 /metrics 端点（Prometheus 文本格式）
+    api_addr: "127.0.0.1:9000"
+    admin_addr: "127.0.0.1:9001"
+    common_addr: "127.0.0.1:9002"
+    worker_addr: "127.0.0.1:9003"
+    ip_whitelist:           # 允许抓取 /metrics 的 IP/CIDR 白名单（留空默认仅放行回环地址）
+      - "127.0.0.1"
+      - "::1"
+  tracing:
+    enabled: true           # 开启 W3C traceparent 全链路透传与 slog trace_id 关联
+    otlp_endpoint: ""       # 预留：后续接入 Jaeger/Tempo/APM 的 OTLP 导出端点
+  alert:
+    enabled: true           # 是否启用主动运维告警
+    provider: "log"         # log（默认结构化日志桩）| wecom（企业微信群机器人）
+    silence_window: 15m     # 相同告警键的静默去重窗口（防止告警风暴）
+    wecom:
+      webhook_url: ""       # 仅填写在本地私有 config.yaml，严禁提交至 Git
+      timeout: 5s
+      mentioned_mobile_list: []
+    inspect:
+      interval: 1m          # Worker 周期巡检告警间隔
+      outbox_pending_threshold: 100
+      sms_failure_threshold: 5
+      dlq_threshold: 1
