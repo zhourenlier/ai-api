@@ -19,4 +19,5 @@ var ProviderSet = wire.NewSet(
 	NewSourceUsecase,
 	NewOAuthAppUsecase,
 	NewPlanUsecase,
+	NewSMSUsecase,
 )

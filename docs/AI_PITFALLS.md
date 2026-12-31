@@ -46,8 +46,8 @@
 
 ## 7. OpenAPI 契约与 Gin 路由门禁硬规则（`check-contract.go`）
 
-- 仅允许使用 `GET`、`POST`、`PATCH`、`DELETE`（禁用 `PUT`），路径参数仅允许 `:id`（OpenAPI 对应 `{id}`），禁止使用 `/:provider/` 等非 `:id` 路径参数；
-- Gin 路由是否挂载 `requireAuth` 必须与 OpenAPI `security` 是否非空 100% 一致：**未登录态登录接口与已登录态绑定接口必须拆分为独立路由**，禁止在同一公开路由上靠手动解析可选 Token 混用登录与绑定。
+- 仅允许使用 `GET`、`POST`、`PATCH`、`DELETE`（禁用 `PUT`）；路径参数现支持通用语义化 `:param` 自动映射 OpenAPI `{param}`（正则 `:([A-Za-z][A-Za-z0-9_]*)`），其中主键 `:id` 仍统一使用 `httpx.ParsePathID` / `httpx.RequirePositivePathID` 解析；同时兼容 `/open/v1` 前缀路由（原路径以 `/open/v1` 开头或挂在 `open`/`openV1` 路由组时不强加 `/api/v1`）；
+- 路由注册支持按业务域拆分至 `services/{admin,api}/api/router*.go`（受保护分组按 `registerRequiredAuth*` / `registerPlatformAuth*` / `registerProductScopedAuth*` 前缀识别，管理端公开分组按 `registerPublic*` 前缀豁免写审计）；Gin 路由是否受保护必须与 OpenAPI `security` 是否非空 100% 一致：**未登录态登录接口与已登录态绑定接口必须拆分为独立路由**，禁止在同一公开路由上靠手动解析可选 Token 混用登录与绑定。
 
 ## 8. 第三方开放平台实战避坑清单
 

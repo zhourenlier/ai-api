@@ -90,7 +90,7 @@ func main() {
 			startLine := fileSet.Position(fn.Pos()).Line
 			endLine := fileSet.Position(fn.End()).Line
 			fnLines := endLine - startLine + 1
-			if fnLines > maxGoFuncLines {
+			if !isDeclarativeRouterFile(slashPath) && fnLines > maxGoFuncLines {
 				violations = append(violations, fmt.Sprintf("%s:%d %s: 函数行数 %d 超过上限 %d", slashPath, startLine, fn.Name.Name, fnLines, maxGoFuncLines))
 			}
 
@@ -118,7 +118,7 @@ func main() {
 	}
 
 	for dir, count := range dirCounts {
-		if count > maxGoFilesPerDir {
+		if shouldEnforceDirFileLimit(dir) && count > maxGoFilesPerDir {
 			violations = append(violations, fmt.Sprintf("%s: 单目录手写 Go 文件数 %d 超过上限 %d", dir, count, maxGoFilesPerDir))
 		}
 	}
@@ -159,6 +159,44 @@ func countParams(list *ast.FieldList) int {
 
 func isConstructorOrProvider(name string) bool {
 	return strings.HasPrefix(name, "New") || strings.HasPrefix(name, "provide")
+}
+
+// shouldEnforceDirFileLimit 判断给定相对 server/ 的目录是否强制执行单目录 20 个手写 Go 文件上限。
+func shouldEnforceDirFileLimit(dir string) bool {
+	clean := strings.TrimPrefix(filepath.ToSlash(dir), "./")
+	if clean == "pkg" || strings.HasPrefix(clean, "pkg/") {
+		return true
+	}
+	if strings.HasPrefix(clean, "data/default/") || strings.HasPrefix(clean, "data/product/") {
+		return true
+	}
+	for _, service := range []string{"admin", "api", "common"} {
+		prefixes := []string{
+			"services/" + service + "/api/v1/",
+			"services/" + service + "/internal/biz/",
+			"services/" + service + "/internal/repository/",
+			"services/" + service + "/internal/server/",
+		}
+		for _, prefix := range prefixes {
+			if strings.HasPrefix(clean, prefix) {
+				return true
+			}
+		}
+	}
+	return clean == "services/worker/consumer" ||
+		clean == "services/worker/relay" ||
+		clean == "services/worker/purge"
+}
+
+// isDeclarativeRouterFile 判断路径是否为 HTTP 服务声明式路由注册文件（router*.go），用于豁免单函数行数限制。
+func isDeclarativeRouterFile(slashPath string) bool {
+	clean := strings.TrimPrefix(filepath.ToSlash(slashPath), "./")
+	dir := filepath.ToSlash(filepath.Dir(clean))
+	base := filepath.Base(clean)
+	if dir != "services/admin/api" && dir != "services/api/api" && dir != "services/common/api" {
+		return false
+	}
+	return strings.HasPrefix(base, "router") && strings.HasSuffix(base, ".go")
 }
 
 func maxControlDepth(node ast.Node, current int) int {

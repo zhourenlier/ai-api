@@ -172,13 +172,18 @@ func (s *UserServer) LoginByPhone(ctx *gin.Context) {
 	}
 	requestID, _ := ctx.Get(httpx.RequestIDKey)
 	requestIDValue, _ := requestID.(string)
+	skipRateLimit := false
+	if principal, authed := httpmw.GetUserPrincipal(ctx); authed && principal.Internal {
+		skipRateLimit = true
+	}
 	result, err := s.users.LoginByPhone(ctx.Request.Context(), productTarget(prod), model.UserPhoneLoginInput{
-		Phone:      body.Phone,
-		Code:       body.Code,
-		DeviceCode: httpmw.GetDeviceCode(ctx),
-		Os:         httpmw.GetDeviceOs(ctx),
-		IP:         ctx.ClientIP(),
-		UserAgent:  ctx.Request.UserAgent(),
+		Phone:         body.Phone,
+		Code:          body.Code,
+		DeviceCode:    httpmw.GetDeviceCode(ctx),
+		Os:            httpmw.GetDeviceOs(ctx),
+		IP:            ctx.ClientIP(),
+		UserAgent:     ctx.Request.UserAgent(),
+		SkipRateLimit: skipRateLimit,
 	}, requestIDValue)
 	if err != nil {
 		writeError(ctx, err)
@@ -207,13 +212,18 @@ func (s *UserServer) LoginByEmail(ctx *gin.Context) {
 	}
 	requestID, _ := ctx.Get(httpx.RequestIDKey)
 	requestIDValue, _ := requestID.(string)
+	skipRateLimit := false
+	if principal, authed := httpmw.GetUserPrincipal(ctx); authed && principal.Internal {
+		skipRateLimit = true
+	}
 	result, err := s.users.LoginByEmail(ctx.Request.Context(), productTarget(prod), model.UserEmailLoginInput{
-		Email:      body.Email,
-		Code:       body.Code,
-		DeviceCode: httpmw.GetDeviceCode(ctx),
-		Os:         httpmw.GetDeviceOs(ctx),
-		IP:         ctx.ClientIP(),
-		UserAgent:  ctx.Request.UserAgent(),
+		Email:         body.Email,
+		Code:          body.Code,
+		DeviceCode:    httpmw.GetDeviceCode(ctx),
+		Os:            httpmw.GetDeviceOs(ctx),
+		IP:            ctx.ClientIP(),
+		UserAgent:     ctx.Request.UserAgent(),
+		SkipRateLimit: skipRateLimit,
 	}, requestIDValue)
 	if err != nil {
 		writeError(ctx, err)

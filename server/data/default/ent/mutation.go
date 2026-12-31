@@ -57,30 +57,33 @@ const (
 // AdminMutation represents an operation that mutates the Admin nodes in the graph.
 type AdminMutation struct {
 	config
-	op               Op
-	typ              string
-	id               *int
-	username         *string
-	display_name     *string
-	password_hash    *string
-	status           *int
-	addstatus        *int
-	is_root          *bool
-	token_version    *int
-	addtoken_version *int
-	deleted_at       *time.Time
-	created_at       *time.Time
-	updated_at       *time.Time
-	clearedFields    map[string]struct{}
-	groups           map[int]struct{}
-	removedgroups    map[int]struct{}
-	clearedgroups    bool
-	sessions         map[int]struct{}
-	removedsessions  map[int]struct{}
-	clearedsessions  bool
-	done             bool
-	oldValue         func(context.Context) (*Admin, error)
-	predicates       []predicate.Admin
+	op                  Op
+	typ                 string
+	id                  *int
+	username            *string
+	display_name        *string
+	password_hash       *string
+	status              *int
+	addstatus           *int
+	is_root             *bool
+	token_version       *int
+	addtoken_version    *int
+	totp_secret_enc     *string
+	totp_enabled        *bool
+	password_changed_at *time.Time
+	deleted_at          *time.Time
+	created_at          *time.Time
+	updated_at          *time.Time
+	clearedFields       map[string]struct{}
+	groups              map[int]struct{}
+	removedgroups       map[int]struct{}
+	clearedgroups       bool
+	sessions            map[int]struct{}
+	removedsessions     map[int]struct{}
+	clearedsessions     bool
+	done                bool
+	oldValue            func(context.Context) (*Admin, error)
+	predicates          []predicate.Admin
 }
 
 var _ ent.Mutation = (*AdminMutation)(nil)
@@ -437,6 +440,127 @@ func (m *AdminMutation) ResetTokenVersion() {
 	m.addtoken_version = nil
 }
 
+// SetTotpSecretEnc sets the "totp_secret_enc" field.
+func (m *AdminMutation) SetTotpSecretEnc(s string) {
+	m.totp_secret_enc = &s
+}
+
+// TotpSecretEnc returns the value of the "totp_secret_enc" field in the mutation.
+func (m *AdminMutation) TotpSecretEnc() (r string, exists bool) {
+	v := m.totp_secret_enc
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTotpSecretEnc returns the old "totp_secret_enc" field's value of the Admin entity.
+// If the Admin object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AdminMutation) OldTotpSecretEnc(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTotpSecretEnc is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTotpSecretEnc requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTotpSecretEnc: %w", err)
+	}
+	return oldValue.TotpSecretEnc, nil
+}
+
+// ResetTotpSecretEnc resets all changes to the "totp_secret_enc" field.
+func (m *AdminMutation) ResetTotpSecretEnc() {
+	m.totp_secret_enc = nil
+}
+
+// SetTotpEnabled sets the "totp_enabled" field.
+func (m *AdminMutation) SetTotpEnabled(b bool) {
+	m.totp_enabled = &b
+}
+
+// TotpEnabled returns the value of the "totp_enabled" field in the mutation.
+func (m *AdminMutation) TotpEnabled() (r bool, exists bool) {
+	v := m.totp_enabled
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTotpEnabled returns the old "totp_enabled" field's value of the Admin entity.
+// If the Admin object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AdminMutation) OldTotpEnabled(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTotpEnabled is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTotpEnabled requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTotpEnabled: %w", err)
+	}
+	return oldValue.TotpEnabled, nil
+}
+
+// ResetTotpEnabled resets all changes to the "totp_enabled" field.
+func (m *AdminMutation) ResetTotpEnabled() {
+	m.totp_enabled = nil
+}
+
+// SetPasswordChangedAt sets the "password_changed_at" field.
+func (m *AdminMutation) SetPasswordChangedAt(t time.Time) {
+	m.password_changed_at = &t
+}
+
+// PasswordChangedAt returns the value of the "password_changed_at" field in the mutation.
+func (m *AdminMutation) PasswordChangedAt() (r time.Time, exists bool) {
+	v := m.password_changed_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPasswordChangedAt returns the old "password_changed_at" field's value of the Admin entity.
+// If the Admin object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AdminMutation) OldPasswordChangedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPasswordChangedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPasswordChangedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPasswordChangedAt: %w", err)
+	}
+	return oldValue.PasswordChangedAt, nil
+}
+
+// ClearPasswordChangedAt clears the value of the "password_changed_at" field.
+func (m *AdminMutation) ClearPasswordChangedAt() {
+	m.password_changed_at = nil
+	m.clearedFields[admin.FieldPasswordChangedAt] = struct{}{}
+}
+
+// PasswordChangedAtCleared returns if the "password_changed_at" field was cleared in this mutation.
+func (m *AdminMutation) PasswordChangedAtCleared() bool {
+	_, ok := m.clearedFields[admin.FieldPasswordChangedAt]
+	return ok
+}
+
+// ResetPasswordChangedAt resets all changes to the "password_changed_at" field.
+func (m *AdminMutation) ResetPasswordChangedAt() {
+	m.password_changed_at = nil
+	delete(m.clearedFields, admin.FieldPasswordChangedAt)
+}
+
 // SetDeletedAt sets the "deleted_at" field.
 func (m *AdminMutation) SetDeletedAt(t time.Time) {
 	m.deleted_at = &t
@@ -700,7 +824,7 @@ func (m *AdminMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *AdminMutation) Fields() []string {
-	fields := make([]string, 0, 9)
+	fields := make([]string, 0, 12)
 	if m.username != nil {
 		fields = append(fields, admin.FieldUsername)
 	}
@@ -718,6 +842,15 @@ func (m *AdminMutation) Fields() []string {
 	}
 	if m.token_version != nil {
 		fields = append(fields, admin.FieldTokenVersion)
+	}
+	if m.totp_secret_enc != nil {
+		fields = append(fields, admin.FieldTotpSecretEnc)
+	}
+	if m.totp_enabled != nil {
+		fields = append(fields, admin.FieldTotpEnabled)
+	}
+	if m.password_changed_at != nil {
+		fields = append(fields, admin.FieldPasswordChangedAt)
 	}
 	if m.deleted_at != nil {
 		fields = append(fields, admin.FieldDeletedAt)
@@ -748,6 +881,12 @@ func (m *AdminMutation) Field(name string) (ent.Value, bool) {
 		return m.IsRoot()
 	case admin.FieldTokenVersion:
 		return m.TokenVersion()
+	case admin.FieldTotpSecretEnc:
+		return m.TotpSecretEnc()
+	case admin.FieldTotpEnabled:
+		return m.TotpEnabled()
+	case admin.FieldPasswordChangedAt:
+		return m.PasswordChangedAt()
 	case admin.FieldDeletedAt:
 		return m.DeletedAt()
 	case admin.FieldCreatedAt:
@@ -775,6 +914,12 @@ func (m *AdminMutation) OldField(ctx context.Context, name string) (ent.Value, e
 		return m.OldIsRoot(ctx)
 	case admin.FieldTokenVersion:
 		return m.OldTokenVersion(ctx)
+	case admin.FieldTotpSecretEnc:
+		return m.OldTotpSecretEnc(ctx)
+	case admin.FieldTotpEnabled:
+		return m.OldTotpEnabled(ctx)
+	case admin.FieldPasswordChangedAt:
+		return m.OldPasswordChangedAt(ctx)
 	case admin.FieldDeletedAt:
 		return m.OldDeletedAt(ctx)
 	case admin.FieldCreatedAt:
@@ -831,6 +976,27 @@ func (m *AdminMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetTokenVersion(v)
+		return nil
+	case admin.FieldTotpSecretEnc:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTotpSecretEnc(v)
+		return nil
+	case admin.FieldTotpEnabled:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTotpEnabled(v)
+		return nil
+	case admin.FieldPasswordChangedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPasswordChangedAt(v)
 		return nil
 	case admin.FieldDeletedAt:
 		v, ok := value.(time.Time)
@@ -910,6 +1076,9 @@ func (m *AdminMutation) AddField(name string, value ent.Value) error {
 // mutation.
 func (m *AdminMutation) ClearedFields() []string {
 	var fields []string
+	if m.FieldCleared(admin.FieldPasswordChangedAt) {
+		fields = append(fields, admin.FieldPasswordChangedAt)
+	}
 	if m.FieldCleared(admin.FieldDeletedAt) {
 		fields = append(fields, admin.FieldDeletedAt)
 	}
@@ -927,6 +1096,9 @@ func (m *AdminMutation) FieldCleared(name string) bool {
 // error if the field is not defined in the schema.
 func (m *AdminMutation) ClearField(name string) error {
 	switch name {
+	case admin.FieldPasswordChangedAt:
+		m.ClearPasswordChangedAt()
+		return nil
 	case admin.FieldDeletedAt:
 		m.ClearDeletedAt()
 		return nil
@@ -955,6 +1127,15 @@ func (m *AdminMutation) ResetField(name string) error {
 		return nil
 	case admin.FieldTokenVersion:
 		m.ResetTokenVersion()
+		return nil
+	case admin.FieldTotpSecretEnc:
+		m.ResetTotpSecretEnc()
+		return nil
+	case admin.FieldTotpEnabled:
+		m.ResetTotpEnabled()
+		return nil
+	case admin.FieldPasswordChangedAt:
+		m.ResetPasswordChangedAt()
 		return nil
 	case admin.FieldDeletedAt:
 		m.ResetDeletedAt()

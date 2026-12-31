@@ -20,6 +20,9 @@ const session = useAdminSessionStore();
 const productStore = useAdminProductStore();
 const collapsed = ref(false);
 const navigation = computed(() => visibleAdminNavigation(session.permissions));
+const showPasswordExpiredBanner = computed(
+  () => Boolean(session.principal?.passwordExpired) && route.path !== '/security',
+);
 
 onMounted(() => {
   if (api && !productStore.loaded && session.principal) {
@@ -38,6 +41,10 @@ async function selectMenu(path: string) {
 }
 
 async function handleAccount(command: string) {
+  if (command === 'security') {
+    if (route.path !== '/security') await router.push('/security');
+    return;
+  }
   if (command !== 'logout') return;
   try {
     await session.logout();
@@ -104,13 +111,30 @@ async function handleAccount(command: string) {
             </button>
             <template #dropdown>
               <el-dropdown-menu>
-                <el-dropdown-item command="logout">退出登录</el-dropdown-item>
+                <el-dropdown-item command="security">账号安全</el-dropdown-item>
+                <el-dropdown-item command="logout" divided>退出登录</el-dropdown-item>
               </el-dropdown-menu>
             </template>
           </el-dropdown>
         </div>
       </el-header>
       <el-main class="page-content">
+        <el-alert
+          v-if="showPasswordExpiredBanner"
+          class="password-expired-banner"
+          type="warning"
+          :closable="false"
+          show-icon
+        >
+          <template #title>
+            <span>
+              您的管理员密码已超过
+              {{ session.principal?.passwordMaxAgeDays ?? 90 }} 天未更换（当前已使用
+              {{ session.principal?.passwordAgeDays ?? 0 }} 天），建议尽快更新密码。
+            </span>
+            <el-button link type="primary" @click="selectMenu('/security')">前往账号安全</el-button>
+          </template>
+        </el-alert>
         <slot />
       </el-main>
     </el-container>
@@ -237,5 +261,9 @@ async function handleAccount(command: string) {
 .page-content {
   min-width: 0;
   padding: 24px 28px 32px;
+}
+
+.password-expired-banner {
+  margin-bottom: 16px;
 }
 </style>

@@ -22,6 +22,7 @@ import (
 	"project.com/data/product/ent/predicate"
 	"project.com/data/product/ent/processedmessage"
 	"project.com/data/product/ent/setting"
+	"project.com/data/product/ent/smssendlog"
 	"project.com/data/product/ent/source"
 	"project.com/data/product/ent/sourcedailystat"
 	"project.com/data/product/ent/sourceeventlog"
@@ -56,6 +57,7 @@ const (
 	TypePlan             = "Plan"
 	TypeProcessedMessage = "ProcessedMessage"
 	TypeSetting          = "Setting"
+	TypeSmsSendLog       = "SmsSendLog"
 	TypeSource           = "Source"
 	TypeSourceDailyStat  = "SourceDailyStat"
 	TypeSourceEventLog   = "SourceEventLog"
@@ -13421,6 +13423,1190 @@ func (m *SettingMutation) ClearEdge(name string) error {
 // It returns an error if the edge is not defined in the schema.
 func (m *SettingMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown Setting edge %s", name)
+}
+
+// SmsSendLogMutation represents an operation that mutates the SmsSendLog nodes in the graph.
+type SmsSendLogMutation struct {
+	config
+	op                  Op
+	typ                 string
+	id                  *int
+	message_id          *string
+	correlation_id      *string
+	phone               *string
+	scene               *string
+	provider            *string
+	sign_name           *string
+	template_id         *string
+	status              *int
+	addstatus           *int
+	retry_count         *int
+	addretry_count      *int
+	duration_ms         *int64
+	addduration_ms      *int64
+	provider_request_id *string
+	provider_serial_no  *string
+	error_code          *string
+	error_message       *string
+	created_at          *time.Time
+	clearedFields       map[string]struct{}
+	done                bool
+	oldValue            func(context.Context) (*SmsSendLog, error)
+	predicates          []predicate.SmsSendLog
+}
+
+var _ ent.Mutation = (*SmsSendLogMutation)(nil)
+
+// smssendlogOption allows management of the mutation configuration using functional options.
+type smssendlogOption func(*SmsSendLogMutation)
+
+// newSmsSendLogMutation creates new mutation for the SmsSendLog entity.
+func newSmsSendLogMutation(c config, op Op, opts ...smssendlogOption) *SmsSendLogMutation {
+	m := &SmsSendLogMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeSmsSendLog,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withSmsSendLogID sets the ID field of the mutation.
+func withSmsSendLogID(id int) smssendlogOption {
+	return func(m *SmsSendLogMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *SmsSendLog
+		)
+		m.oldValue = func(ctx context.Context) (*SmsSendLog, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().SmsSendLog.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withSmsSendLog sets the old SmsSendLog of the mutation.
+func withSmsSendLog(node *SmsSendLog) smssendlogOption {
+	return func(m *SmsSendLogMutation) {
+		m.oldValue = func(context.Context) (*SmsSendLog, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m SmsSendLogMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m SmsSendLogMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *SmsSendLogMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *SmsSendLogMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().SmsSendLog.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetMessageID sets the "message_id" field.
+func (m *SmsSendLogMutation) SetMessageID(s string) {
+	m.message_id = &s
+}
+
+// MessageID returns the value of the "message_id" field in the mutation.
+func (m *SmsSendLogMutation) MessageID() (r string, exists bool) {
+	v := m.message_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMessageID returns the old "message_id" field's value of the SmsSendLog entity.
+// If the SmsSendLog object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SmsSendLogMutation) OldMessageID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMessageID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMessageID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMessageID: %w", err)
+	}
+	return oldValue.MessageID, nil
+}
+
+// ResetMessageID resets all changes to the "message_id" field.
+func (m *SmsSendLogMutation) ResetMessageID() {
+	m.message_id = nil
+}
+
+// SetCorrelationID sets the "correlation_id" field.
+func (m *SmsSendLogMutation) SetCorrelationID(s string) {
+	m.correlation_id = &s
+}
+
+// CorrelationID returns the value of the "correlation_id" field in the mutation.
+func (m *SmsSendLogMutation) CorrelationID() (r string, exists bool) {
+	v := m.correlation_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCorrelationID returns the old "correlation_id" field's value of the SmsSendLog entity.
+// If the SmsSendLog object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SmsSendLogMutation) OldCorrelationID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCorrelationID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCorrelationID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCorrelationID: %w", err)
+	}
+	return oldValue.CorrelationID, nil
+}
+
+// ResetCorrelationID resets all changes to the "correlation_id" field.
+func (m *SmsSendLogMutation) ResetCorrelationID() {
+	m.correlation_id = nil
+}
+
+// SetPhone sets the "phone" field.
+func (m *SmsSendLogMutation) SetPhone(s string) {
+	m.phone = &s
+}
+
+// Phone returns the value of the "phone" field in the mutation.
+func (m *SmsSendLogMutation) Phone() (r string, exists bool) {
+	v := m.phone
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPhone returns the old "phone" field's value of the SmsSendLog entity.
+// If the SmsSendLog object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SmsSendLogMutation) OldPhone(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPhone is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPhone requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPhone: %w", err)
+	}
+	return oldValue.Phone, nil
+}
+
+// ResetPhone resets all changes to the "phone" field.
+func (m *SmsSendLogMutation) ResetPhone() {
+	m.phone = nil
+}
+
+// SetScene sets the "scene" field.
+func (m *SmsSendLogMutation) SetScene(s string) {
+	m.scene = &s
+}
+
+// Scene returns the value of the "scene" field in the mutation.
+func (m *SmsSendLogMutation) Scene() (r string, exists bool) {
+	v := m.scene
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldScene returns the old "scene" field's value of the SmsSendLog entity.
+// If the SmsSendLog object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SmsSendLogMutation) OldScene(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldScene is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldScene requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldScene: %w", err)
+	}
+	return oldValue.Scene, nil
+}
+
+// ResetScene resets all changes to the "scene" field.
+func (m *SmsSendLogMutation) ResetScene() {
+	m.scene = nil
+}
+
+// SetProvider sets the "provider" field.
+func (m *SmsSendLogMutation) SetProvider(s string) {
+	m.provider = &s
+}
+
+// Provider returns the value of the "provider" field in the mutation.
+func (m *SmsSendLogMutation) Provider() (r string, exists bool) {
+	v := m.provider
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldProvider returns the old "provider" field's value of the SmsSendLog entity.
+// If the SmsSendLog object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SmsSendLogMutation) OldProvider(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldProvider is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldProvider requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldProvider: %w", err)
+	}
+	return oldValue.Provider, nil
+}
+
+// ResetProvider resets all changes to the "provider" field.
+func (m *SmsSendLogMutation) ResetProvider() {
+	m.provider = nil
+}
+
+// SetSignName sets the "sign_name" field.
+func (m *SmsSendLogMutation) SetSignName(s string) {
+	m.sign_name = &s
+}
+
+// SignName returns the value of the "sign_name" field in the mutation.
+func (m *SmsSendLogMutation) SignName() (r string, exists bool) {
+	v := m.sign_name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSignName returns the old "sign_name" field's value of the SmsSendLog entity.
+// If the SmsSendLog object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SmsSendLogMutation) OldSignName(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSignName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSignName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSignName: %w", err)
+	}
+	return oldValue.SignName, nil
+}
+
+// ResetSignName resets all changes to the "sign_name" field.
+func (m *SmsSendLogMutation) ResetSignName() {
+	m.sign_name = nil
+}
+
+// SetTemplateID sets the "template_id" field.
+func (m *SmsSendLogMutation) SetTemplateID(s string) {
+	m.template_id = &s
+}
+
+// TemplateID returns the value of the "template_id" field in the mutation.
+func (m *SmsSendLogMutation) TemplateID() (r string, exists bool) {
+	v := m.template_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTemplateID returns the old "template_id" field's value of the SmsSendLog entity.
+// If the SmsSendLog object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SmsSendLogMutation) OldTemplateID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTemplateID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTemplateID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTemplateID: %w", err)
+	}
+	return oldValue.TemplateID, nil
+}
+
+// ResetTemplateID resets all changes to the "template_id" field.
+func (m *SmsSendLogMutation) ResetTemplateID() {
+	m.template_id = nil
+}
+
+// SetStatus sets the "status" field.
+func (m *SmsSendLogMutation) SetStatus(i int) {
+	m.status = &i
+	m.addstatus = nil
+}
+
+// Status returns the value of the "status" field in the mutation.
+func (m *SmsSendLogMutation) Status() (r int, exists bool) {
+	v := m.status
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldStatus returns the old "status" field's value of the SmsSendLog entity.
+// If the SmsSendLog object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SmsSendLogMutation) OldStatus(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldStatus is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldStatus requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldStatus: %w", err)
+	}
+	return oldValue.Status, nil
+}
+
+// AddStatus adds i to the "status" field.
+func (m *SmsSendLogMutation) AddStatus(i int) {
+	if m.addstatus != nil {
+		*m.addstatus += i
+	} else {
+		m.addstatus = &i
+	}
+}
+
+// AddedStatus returns the value that was added to the "status" field in this mutation.
+func (m *SmsSendLogMutation) AddedStatus() (r int, exists bool) {
+	v := m.addstatus
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetStatus resets all changes to the "status" field.
+func (m *SmsSendLogMutation) ResetStatus() {
+	m.status = nil
+	m.addstatus = nil
+}
+
+// SetRetryCount sets the "retry_count" field.
+func (m *SmsSendLogMutation) SetRetryCount(i int) {
+	m.retry_count = &i
+	m.addretry_count = nil
+}
+
+// RetryCount returns the value of the "retry_count" field in the mutation.
+func (m *SmsSendLogMutation) RetryCount() (r int, exists bool) {
+	v := m.retry_count
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRetryCount returns the old "retry_count" field's value of the SmsSendLog entity.
+// If the SmsSendLog object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SmsSendLogMutation) OldRetryCount(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRetryCount is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRetryCount requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRetryCount: %w", err)
+	}
+	return oldValue.RetryCount, nil
+}
+
+// AddRetryCount adds i to the "retry_count" field.
+func (m *SmsSendLogMutation) AddRetryCount(i int) {
+	if m.addretry_count != nil {
+		*m.addretry_count += i
+	} else {
+		m.addretry_count = &i
+	}
+}
+
+// AddedRetryCount returns the value that was added to the "retry_count" field in this mutation.
+func (m *SmsSendLogMutation) AddedRetryCount() (r int, exists bool) {
+	v := m.addretry_count
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetRetryCount resets all changes to the "retry_count" field.
+func (m *SmsSendLogMutation) ResetRetryCount() {
+	m.retry_count = nil
+	m.addretry_count = nil
+}
+
+// SetDurationMs sets the "duration_ms" field.
+func (m *SmsSendLogMutation) SetDurationMs(i int64) {
+	m.duration_ms = &i
+	m.addduration_ms = nil
+}
+
+// DurationMs returns the value of the "duration_ms" field in the mutation.
+func (m *SmsSendLogMutation) DurationMs() (r int64, exists bool) {
+	v := m.duration_ms
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDurationMs returns the old "duration_ms" field's value of the SmsSendLog entity.
+// If the SmsSendLog object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SmsSendLogMutation) OldDurationMs(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDurationMs is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDurationMs requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDurationMs: %w", err)
+	}
+	return oldValue.DurationMs, nil
+}
+
+// AddDurationMs adds i to the "duration_ms" field.
+func (m *SmsSendLogMutation) AddDurationMs(i int64) {
+	if m.addduration_ms != nil {
+		*m.addduration_ms += i
+	} else {
+		m.addduration_ms = &i
+	}
+}
+
+// AddedDurationMs returns the value that was added to the "duration_ms" field in this mutation.
+func (m *SmsSendLogMutation) AddedDurationMs() (r int64, exists bool) {
+	v := m.addduration_ms
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetDurationMs resets all changes to the "duration_ms" field.
+func (m *SmsSendLogMutation) ResetDurationMs() {
+	m.duration_ms = nil
+	m.addduration_ms = nil
+}
+
+// SetProviderRequestID sets the "provider_request_id" field.
+func (m *SmsSendLogMutation) SetProviderRequestID(s string) {
+	m.provider_request_id = &s
+}
+
+// ProviderRequestID returns the value of the "provider_request_id" field in the mutation.
+func (m *SmsSendLogMutation) ProviderRequestID() (r string, exists bool) {
+	v := m.provider_request_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldProviderRequestID returns the old "provider_request_id" field's value of the SmsSendLog entity.
+// If the SmsSendLog object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SmsSendLogMutation) OldProviderRequestID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldProviderRequestID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldProviderRequestID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldProviderRequestID: %w", err)
+	}
+	return oldValue.ProviderRequestID, nil
+}
+
+// ResetProviderRequestID resets all changes to the "provider_request_id" field.
+func (m *SmsSendLogMutation) ResetProviderRequestID() {
+	m.provider_request_id = nil
+}
+
+// SetProviderSerialNo sets the "provider_serial_no" field.
+func (m *SmsSendLogMutation) SetProviderSerialNo(s string) {
+	m.provider_serial_no = &s
+}
+
+// ProviderSerialNo returns the value of the "provider_serial_no" field in the mutation.
+func (m *SmsSendLogMutation) ProviderSerialNo() (r string, exists bool) {
+	v := m.provider_serial_no
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldProviderSerialNo returns the old "provider_serial_no" field's value of the SmsSendLog entity.
+// If the SmsSendLog object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SmsSendLogMutation) OldProviderSerialNo(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldProviderSerialNo is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldProviderSerialNo requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldProviderSerialNo: %w", err)
+	}
+	return oldValue.ProviderSerialNo, nil
+}
+
+// ResetProviderSerialNo resets all changes to the "provider_serial_no" field.
+func (m *SmsSendLogMutation) ResetProviderSerialNo() {
+	m.provider_serial_no = nil
+}
+
+// SetErrorCode sets the "error_code" field.
+func (m *SmsSendLogMutation) SetErrorCode(s string) {
+	m.error_code = &s
+}
+
+// ErrorCode returns the value of the "error_code" field in the mutation.
+func (m *SmsSendLogMutation) ErrorCode() (r string, exists bool) {
+	v := m.error_code
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldErrorCode returns the old "error_code" field's value of the SmsSendLog entity.
+// If the SmsSendLog object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SmsSendLogMutation) OldErrorCode(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldErrorCode is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldErrorCode requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldErrorCode: %w", err)
+	}
+	return oldValue.ErrorCode, nil
+}
+
+// ResetErrorCode resets all changes to the "error_code" field.
+func (m *SmsSendLogMutation) ResetErrorCode() {
+	m.error_code = nil
+}
+
+// SetErrorMessage sets the "error_message" field.
+func (m *SmsSendLogMutation) SetErrorMessage(s string) {
+	m.error_message = &s
+}
+
+// ErrorMessage returns the value of the "error_message" field in the mutation.
+func (m *SmsSendLogMutation) ErrorMessage() (r string, exists bool) {
+	v := m.error_message
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldErrorMessage returns the old "error_message" field's value of the SmsSendLog entity.
+// If the SmsSendLog object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SmsSendLogMutation) OldErrorMessage(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldErrorMessage is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldErrorMessage requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldErrorMessage: %w", err)
+	}
+	return oldValue.ErrorMessage, nil
+}
+
+// ResetErrorMessage resets all changes to the "error_message" field.
+func (m *SmsSendLogMutation) ResetErrorMessage() {
+	m.error_message = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *SmsSendLogMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *SmsSendLogMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the SmsSendLog entity.
+// If the SmsSendLog object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SmsSendLogMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *SmsSendLogMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// Where appends a list predicates to the SmsSendLogMutation builder.
+func (m *SmsSendLogMutation) Where(ps ...predicate.SmsSendLog) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the SmsSendLogMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *SmsSendLogMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.SmsSendLog, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *SmsSendLogMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *SmsSendLogMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (SmsSendLog).
+func (m *SmsSendLogMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *SmsSendLogMutation) Fields() []string {
+	fields := make([]string, 0, 15)
+	if m.message_id != nil {
+		fields = append(fields, smssendlog.FieldMessageID)
+	}
+	if m.correlation_id != nil {
+		fields = append(fields, smssendlog.FieldCorrelationID)
+	}
+	if m.phone != nil {
+		fields = append(fields, smssendlog.FieldPhone)
+	}
+	if m.scene != nil {
+		fields = append(fields, smssendlog.FieldScene)
+	}
+	if m.provider != nil {
+		fields = append(fields, smssendlog.FieldProvider)
+	}
+	if m.sign_name != nil {
+		fields = append(fields, smssendlog.FieldSignName)
+	}
+	if m.template_id != nil {
+		fields = append(fields, smssendlog.FieldTemplateID)
+	}
+	if m.status != nil {
+		fields = append(fields, smssendlog.FieldStatus)
+	}
+	if m.retry_count != nil {
+		fields = append(fields, smssendlog.FieldRetryCount)
+	}
+	if m.duration_ms != nil {
+		fields = append(fields, smssendlog.FieldDurationMs)
+	}
+	if m.provider_request_id != nil {
+		fields = append(fields, smssendlog.FieldProviderRequestID)
+	}
+	if m.provider_serial_no != nil {
+		fields = append(fields, smssendlog.FieldProviderSerialNo)
+	}
+	if m.error_code != nil {
+		fields = append(fields, smssendlog.FieldErrorCode)
+	}
+	if m.error_message != nil {
+		fields = append(fields, smssendlog.FieldErrorMessage)
+	}
+	if m.created_at != nil {
+		fields = append(fields, smssendlog.FieldCreatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *SmsSendLogMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case smssendlog.FieldMessageID:
+		return m.MessageID()
+	case smssendlog.FieldCorrelationID:
+		return m.CorrelationID()
+	case smssendlog.FieldPhone:
+		return m.Phone()
+	case smssendlog.FieldScene:
+		return m.Scene()
+	case smssendlog.FieldProvider:
+		return m.Provider()
+	case smssendlog.FieldSignName:
+		return m.SignName()
+	case smssendlog.FieldTemplateID:
+		return m.TemplateID()
+	case smssendlog.FieldStatus:
+		return m.Status()
+	case smssendlog.FieldRetryCount:
+		return m.RetryCount()
+	case smssendlog.FieldDurationMs:
+		return m.DurationMs()
+	case smssendlog.FieldProviderRequestID:
+		return m.ProviderRequestID()
+	case smssendlog.FieldProviderSerialNo:
+		return m.ProviderSerialNo()
+	case smssendlog.FieldErrorCode:
+		return m.ErrorCode()
+	case smssendlog.FieldErrorMessage:
+		return m.ErrorMessage()
+	case smssendlog.FieldCreatedAt:
+		return m.CreatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *SmsSendLogMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case smssendlog.FieldMessageID:
+		return m.OldMessageID(ctx)
+	case smssendlog.FieldCorrelationID:
+		return m.OldCorrelationID(ctx)
+	case smssendlog.FieldPhone:
+		return m.OldPhone(ctx)
+	case smssendlog.FieldScene:
+		return m.OldScene(ctx)
+	case smssendlog.FieldProvider:
+		return m.OldProvider(ctx)
+	case smssendlog.FieldSignName:
+		return m.OldSignName(ctx)
+	case smssendlog.FieldTemplateID:
+		return m.OldTemplateID(ctx)
+	case smssendlog.FieldStatus:
+		return m.OldStatus(ctx)
+	case smssendlog.FieldRetryCount:
+		return m.OldRetryCount(ctx)
+	case smssendlog.FieldDurationMs:
+		return m.OldDurationMs(ctx)
+	case smssendlog.FieldProviderRequestID:
+		return m.OldProviderRequestID(ctx)
+	case smssendlog.FieldProviderSerialNo:
+		return m.OldProviderSerialNo(ctx)
+	case smssendlog.FieldErrorCode:
+		return m.OldErrorCode(ctx)
+	case smssendlog.FieldErrorMessage:
+		return m.OldErrorMessage(ctx)
+	case smssendlog.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown SmsSendLog field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *SmsSendLogMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case smssendlog.FieldMessageID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMessageID(v)
+		return nil
+	case smssendlog.FieldCorrelationID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCorrelationID(v)
+		return nil
+	case smssendlog.FieldPhone:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPhone(v)
+		return nil
+	case smssendlog.FieldScene:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetScene(v)
+		return nil
+	case smssendlog.FieldProvider:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetProvider(v)
+		return nil
+	case smssendlog.FieldSignName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSignName(v)
+		return nil
+	case smssendlog.FieldTemplateID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTemplateID(v)
+		return nil
+	case smssendlog.FieldStatus:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetStatus(v)
+		return nil
+	case smssendlog.FieldRetryCount:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRetryCount(v)
+		return nil
+	case smssendlog.FieldDurationMs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDurationMs(v)
+		return nil
+	case smssendlog.FieldProviderRequestID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetProviderRequestID(v)
+		return nil
+	case smssendlog.FieldProviderSerialNo:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetProviderSerialNo(v)
+		return nil
+	case smssendlog.FieldErrorCode:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetErrorCode(v)
+		return nil
+	case smssendlog.FieldErrorMessage:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetErrorMessage(v)
+		return nil
+	case smssendlog.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown SmsSendLog field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *SmsSendLogMutation) AddedFields() []string {
+	var fields []string
+	if m.addstatus != nil {
+		fields = append(fields, smssendlog.FieldStatus)
+	}
+	if m.addretry_count != nil {
+		fields = append(fields, smssendlog.FieldRetryCount)
+	}
+	if m.addduration_ms != nil {
+		fields = append(fields, smssendlog.FieldDurationMs)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *SmsSendLogMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case smssendlog.FieldStatus:
+		return m.AddedStatus()
+	case smssendlog.FieldRetryCount:
+		return m.AddedRetryCount()
+	case smssendlog.FieldDurationMs:
+		return m.AddedDurationMs()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *SmsSendLogMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case smssendlog.FieldStatus:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddStatus(v)
+		return nil
+	case smssendlog.FieldRetryCount:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddRetryCount(v)
+		return nil
+	case smssendlog.FieldDurationMs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddDurationMs(v)
+		return nil
+	}
+	return fmt.Errorf("unknown SmsSendLog numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *SmsSendLogMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *SmsSendLogMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *SmsSendLogMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown SmsSendLog nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *SmsSendLogMutation) ResetField(name string) error {
+	switch name {
+	case smssendlog.FieldMessageID:
+		m.ResetMessageID()
+		return nil
+	case smssendlog.FieldCorrelationID:
+		m.ResetCorrelationID()
+		return nil
+	case smssendlog.FieldPhone:
+		m.ResetPhone()
+		return nil
+	case smssendlog.FieldScene:
+		m.ResetScene()
+		return nil
+	case smssendlog.FieldProvider:
+		m.ResetProvider()
+		return nil
+	case smssendlog.FieldSignName:
+		m.ResetSignName()
+		return nil
+	case smssendlog.FieldTemplateID:
+		m.ResetTemplateID()
+		return nil
+	case smssendlog.FieldStatus:
+		m.ResetStatus()
+		return nil
+	case smssendlog.FieldRetryCount:
+		m.ResetRetryCount()
+		return nil
+	case smssendlog.FieldDurationMs:
+		m.ResetDurationMs()
+		return nil
+	case smssendlog.FieldProviderRequestID:
+		m.ResetProviderRequestID()
+		return nil
+	case smssendlog.FieldProviderSerialNo:
+		m.ResetProviderSerialNo()
+		return nil
+	case smssendlog.FieldErrorCode:
+		m.ResetErrorCode()
+		return nil
+	case smssendlog.FieldErrorMessage:
+		m.ResetErrorMessage()
+		return nil
+	case smssendlog.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown SmsSendLog field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *SmsSendLogMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *SmsSendLogMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *SmsSendLogMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *SmsSendLogMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *SmsSendLogMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *SmsSendLogMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *SmsSendLogMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown SmsSendLog unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *SmsSendLogMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown SmsSendLog edge %s", name)
 }
 
 // SourceMutation represents an operation that mutates the Source nodes in the graph.

@@ -297,5 +297,65 @@ describe('Admin private API client', () => {
 
     expect(error).toBeInstanceOf(Error);
     expect(error.name).toBe('ApiError');
+    expect(error.isRateLimited).toBe(false);
+    expect(error.retryAfterSeconds).toBeNull();
+  });
+
+  it('parses HTTP 429 Retry-After seconds and HTTP-date headers', async () => {
+    const futureDate = new Date(Date.now() + 15_000).toUTCString();
+    const fetcher = fetchMock()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            code: 'RATE_LIMITED',
+            message: '请求过于频繁，请稍后重试',
+            requestId: 'rl-sec',
+            data: null,
+          }),
+          {
+            status: 429,
+            headers: { 'Content-Type': 'application/json', 'Retry-After': '12' },
+          },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            code: 'QUOTA_EXCEEDED',
+            message: '配额已用尽',
+            requestId: 'rl-date',
+            data: null,
+          }),
+          {
+            status: 429,
+            headers: { 'Content-Type': 'application/json', 'Retry-After': futureDate },
+          },
+        ),
+      );
+    const client = createAdminClient({
+      baseUrl: 'http://localhost:8001',
+      fetch: fetcher,
+      createRequestId: () => 'client-rl',
+    });
+
+    await expect(client.me()).rejects.toMatchObject({
+      httpStatus: 429,
+      code: 'RATE_LIMITED',
+      isRateLimited: true,
+      retryAfterSeconds: 12,
+      requestId: 'rl-sec',
+    });
+
+    let dateError: unknown;
+    try {
+      await client.me();
+    } catch (err) {
+      dateError = err;
+    }
+    expect(dateError).toBeInstanceOf(ApiError);
+    const typed = dateError as ApiError;
+    expect(typed.isRateLimited).toBe(true);
+    expect(typed.retryAfterSeconds).toBeGreaterThanOrEqual(1);
+    expect(typed.retryAfterSeconds).toBeLessThanOrEqual(20);
   });
 });

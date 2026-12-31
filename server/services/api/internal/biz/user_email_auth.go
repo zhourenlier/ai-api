@@ -32,6 +32,9 @@ func (u *UserUsecase) LoginByEmail(ctx context.Context, target model.ProductTarg
 	if u.email == nil || u.issuer == nil || u.sessions == nil {
 		return model.UserLoginResult{}, model.NewError(model.ErrorInternal, "AUTH_UNAVAILABLE", "登录服务暂不可用")
 	}
+	if err := u.rateGuard.Check(ctx, target.ID, "user_login_email", "email", addr, input.SkipRateLimit); err != nil {
+		return model.UserLoginResult{}, err
+	}
 	if err := u.email.VerifyAndConsume(ctx, target.ID, sharedmodel.EmailSceneLogin, addr, code); err != nil {
 		return model.UserLoginResult{}, err
 	}

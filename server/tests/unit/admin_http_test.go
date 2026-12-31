@@ -31,6 +31,8 @@ func (fakeAdminService) Update(context.Context, int, model.AdminInput) (*model.A
 }
 func (fakeAdminService) Delete(context.Context, int) error                { return nil }
 func (fakeAdminService) ResetPassword(context.Context, int, string) error { return nil }
+func (fakeAdminService) ResetTOTP(context.Context, int) error             { return nil }
+func (fakeAdminService) Unlock(context.Context, int) error                { return nil }
 
 func TestAdminCreateMapsConflictAndPreservesEnvelope(t *testing.T) {
 	gin.SetMode(gin.TestMode)

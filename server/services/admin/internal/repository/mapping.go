@@ -17,7 +17,21 @@ func adminModel(item *ent.Admin) *model.Admin {
 	for _, group := range item.Edges.Groups {
 		groups = append(groups, *groupModel(group, len(group.Edges.Admins)))
 	}
-	return &model.Admin{ID: item.ID, Username: item.Username, DisplayName: item.DisplayName, PasswordHash: item.PasswordHash, Status: item.Status, IsRoot: item.IsRoot, TokenVersion: item.TokenVersion, DeletedAt: item.DeletedAt, CreatedAt: item.CreatedAt, Groups: groups}
+	return &model.Admin{
+		ID:                item.ID,
+		Username:          item.Username,
+		DisplayName:       item.DisplayName,
+		PasswordHash:      item.PasswordHash,
+		Status:            item.Status,
+		IsRoot:            item.IsRoot,
+		TokenVersion:      item.TokenVersion,
+		TOTPSecretEnc:     item.TotpSecretEnc,
+		TOTPEnabled:       item.TotpEnabled,
+		PasswordChangedAt: item.PasswordChangedAt,
+		DeletedAt:         item.DeletedAt,
+		CreatedAt:         item.CreatedAt,
+		Groups:            groups,
+	}
 }
 
 // groupModel 将 Ent 管理员组及权限边映射为领域模型。

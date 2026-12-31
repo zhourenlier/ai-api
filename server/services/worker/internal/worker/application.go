@@ -80,6 +80,7 @@ func NewApplicationFromDeps(deps Deps) (*Application, error) {
 		Locker:              deps.RedisLocker,
 		Publisher:           retryPublisher,
 		SMSSender:           deps.SMSSender,
+		SMSCfg:              deps.Config.SMS,
 		EmailSender:         deps.EmailSender,
 		Metrics:             deps.Metrics,
 		Location:            analyticsLoc,
@@ -164,6 +165,7 @@ type unifiedRegistryInput struct {
 	Locker              *redisx.Locker
 	Publisher           *messaging.Publisher
 	SMSSender           sms.Sender
+	SMSCfg              conf.SMS
 	EmailSender         email.Sender
 	Metrics             *observability.Metrics
 	Location            *time.Location
@@ -188,7 +190,13 @@ func buildUnifiedRegistry(input unifiedRegistryInput) (*consumer.Registry, error
 		input.Location,
 		input.Logger,
 	)
-	smsHandler := handlers.NewSmsSendHandler(input.SMSSender, input.Metrics, input.Logger)
+	smsStore := &productSMSStoreAdapter{
+		products: input.Products,
+		manager:  input.Manager,
+		cache:    input.Cache,
+		logger:   input.Logger,
+	}
+	smsHandler := handlers.NewSmsSendHandler(input.SMSSender, input.Metrics, input.Logger).WithStore(smsStore, input.SMSCfg)
 	emailHandler := handlers.NewEmailSendHandler(input.EmailSender, input.Metrics, input.Logger)
 	orderStore := &productOrderEventStoreAdapter{
 		products:            input.Products,
@@ -338,6 +346,16 @@ func buildHousekeepingScheduler(deps Deps, location *time.Location, logger *slog
 			BatchSize:       hk.BatchSize,
 			Logger:          logger,
 		}))
+	}
+	if hk.Tasks.SMSSendLogs.IsEnabled() {
+		scheduler.AddTask(newSMSSendLogsPurgeTask(
+			deps.Products,
+			deps.ProductDBs,
+			location,
+			hk.Tasks.SMSSendLogs.RetentionDays,
+			hk.BatchSize,
+			deps.Metrics,
+		).withLogger(logger))
 	}
 	return scheduler
 }

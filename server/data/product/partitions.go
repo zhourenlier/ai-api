@@ -22,6 +22,8 @@ const (
 	TableSourceEventLogs = "source_event_logs"
 	// TableUserOperationLogs 为产品子库用户操作日志分区父表名。
 	TableUserOperationLogs = "user_operation_logs"
+	// TableSMSSendLogs 为产品子库短信发送流水按月分区父表名。
+	TableSMSSendLogs = "sms_send_logs"
 	// TableUserPointLogs 为产品子库会员积分变动记录按年独立物理分表统一前缀。
 	TableUserPointLogs = point.PointLogTablePrefix
 )
@@ -30,12 +32,14 @@ const (
 var ManagedMonthlyPartitionTables = []string{
 	TableSourceEventLogs,
 	TableUserOperationLogs,
+	TableSMSSendLogs,
 }
 
 var (
 	allowedPartitionTables = map[string]struct{}{
 		TableSourceEventLogs:   {},
 		TableUserOperationLogs: {},
+		TableSMSSendLogs:       {},
 	}
 	monthlyPartitionNamePattern = regexp.MustCompile(`^([a-z_]+)_(\d{4})_(\d{2})$`)
 )

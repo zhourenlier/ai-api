@@ -59,6 +59,7 @@ func wireApp() (*app.HTTPApplication, func(), error) {
 		httpmw.NewCachedProductMaintenance,
 		provideOptionalUserAuth,
 		httpmw.NewDeviceResolverMiddleware,
+		httpmw.NewRateLimitMiddleware,
 		httpmw.ProviderSet,
 		biz.ProviderSet,
 		commercebiz.ProviderSet,

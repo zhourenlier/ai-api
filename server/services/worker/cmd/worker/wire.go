@@ -37,9 +37,9 @@ func wireWorker(config *conf.Configs, opts worker.Options) (*worker.Application,
 	))
 }
 
-// provideSMSSender 按配置构造 Worker 消费 sms 队列使用的统一短信下发通道（默认日志桩实现）。
+// provideSMSSender 按配置、阿里云顶层凭证与运行环境构造 Worker 消费 sms 队列使用的统一短信下发通道。
 func provideSMSSender(config *conf.Configs, logger *slog.Logger) sms.Sender {
-	return sms.NewFromConfig(config.SMS, logger)
+	return sms.NewFromConfig(config.SMS, config.Aliyun, config.Server.Env, logger)
 }
 
 // provideEmailSender 按配置构造 Worker 消费 email 队列使用的统一邮件下发通道（默认日志桩实现）。

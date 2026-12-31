@@ -63,7 +63,7 @@ paths:
     post:
       tags: [AdminAuth]
       operationId: loginAdmin
-      summary: 管理员登录
+      summary: 管理员登录（支持可选 2FA 一步或两步登录）
       requestBody:
         required: true
         content:
@@ -73,6 +73,25 @@ paths:
         '200': { $ref: '#/components/responses/Login' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /admin/v1/auth/login/totp:
+    post:
+      tags: [AdminAuth]
+      operationId: loginAdminTotp
+      summary: 管理员两步登录 TOTP 动态码核验
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginTotpRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/Login' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
         '500': { $ref: '#/components/responses/InternalError' }
   /admin/v1/auth/logout:
     post:
@@ -94,6 +113,78 @@ paths:
         '200': { $ref: '#/components/responses/Principal' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '500': { $ref: '#/components/responses/InternalError' }
+  /admin/v1/auth/security:
+    get:
+      tags: [AdminAuth]
+      operationId: getMyAdminSecurity
+      summary: 获取当前管理员安全状态（2FA/改密提醒/IP白名单）
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/AdminSecurityStatus' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /admin/v1/auth/password:
+    post:
+      tags: [AdminAuth]
+      operationId: changeMyAdminPassword
+      summary: 当前管理员自助修改密码
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ChangeMyPasswordRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/Empty' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /admin/v1/auth/security/totp/setup:
+    post:
+      tags: [AdminAuth]
+      operationId: setupMyAdminTotp
+      summary: 生成谷歌验证器绑定密钥与扫码 URI
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/TotpSetup' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /admin/v1/auth/security/totp/enable:
+    post:
+      tags: [AdminAuth]
+      operationId: enableMyAdminTotp
+      summary: 校验 6 位动态码并启用谷歌验证器
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EnableTotpRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/Empty' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /admin/v1/auth/security/totp/disable:
+    post:
+      tags: [AdminAuth]
+      operationId: disableMyAdminTotp
+      summary: 校验密码与动态码后关闭谷歌验证器
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DisableTotpRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/Empty' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
   /admin/v1/batch/query:
     post:
       tags: [BatchQuery]
@@ -110,6 +201,7 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
   /admin/v1/permissions:
     get:
       tags: [Permissions]
@@ -220,6 +312,36 @@ paths:
       responses:
         '200': { $ref: '#/components/responses/Empty' }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /admin/v1/admins/{id}/reset-totp:
+    parameters:
+      - { $ref: '#/components/parameters/ResourceID' }
+    post:
+      tags: [Admins]
+      operationId: resetAdminTotp
+      summary: 重置普通管理员两步验证绑定
+      x-permission: system.admin.update
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/Empty' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /admin/v1/admins/{id}/unlock:
+    parameters:
+      - { $ref: '#/components/parameters/ResourceID' }
+    post:
+      tags: [Admins]
+      operationId: unlockAdmin
+      summary: 解除管理员登录失败锁定
+      x-permission: system.admin.update
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/Empty' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -1407,6 +1529,7 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/InternalError' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
   /api/v1/auth/oauth/callback:
     post:
       tags: [Users]
@@ -1430,6 +1553,7 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
         '500': { $ref: '#/components/responses/InternalError' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
   /api/v1/auth/oauth/miniapp/login:
     post:
       tags: [Users]
@@ -1453,6 +1577,7 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
         '500': { $ref: '#/components/responses/InternalError' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
   /api/v1/users/me/oauth-bindings:
     get:
       tags: [Users]
@@ -1589,6 +1714,7 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
         '500': { $ref: '#/components/responses/InternalError' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
   /api/v1/users/login:
     post:
       tags: [Users]
@@ -1612,6 +1738,7 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
         '500': { $ref: '#/components/responses/InternalError' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
   /api/v1/captcha/slide:
     post:
       tags: [Captcha]
@@ -1627,6 +1754,7 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/InternalError' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
   /api/v1/captcha/slide/verify:
     post:
       tags: [Captcha]
@@ -1648,6 +1776,7 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/InternalError' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
   /api/v1/sms/send:
     post:
       tags: [Sms]
@@ -1671,6 +1800,7 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
         '500': { $ref: '#/components/responses/InternalError' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
   /api/v1/email/send:
     post:
       tags: [Email]
@@ -1694,6 +1824,7 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
         '500': { $ref: '#/components/responses/InternalError' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
   /api/v1/users/login/phone:
     post:
       tags: [Users]
@@ -1717,6 +1848,7 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
         '500': { $ref: '#/components/responses/InternalError' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
   /api/v1/users/login/email:
     post:
       tags: [Users]
@@ -1740,6 +1872,7 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
         '500': { $ref: '#/components/responses/InternalError' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
   /api/v1/users/token/refresh:
     post:
       tags: [Users]
@@ -1762,6 +1895,7 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/InternalError' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
   /api/v1/users/logout:
     post:
       tags: [Users]
@@ -1972,6 +2106,7 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/InternalError' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
   /api/v1/storage/upload-sign:
     post:
       tags: [Storage]
@@ -2019,6 +2154,7 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/InternalError' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
   /admin/v1/crypto/encrypt:
     post:
       tags: [Crypto]
@@ -2473,6 +2609,7 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
         '500': { $ref: '#/components/responses/InternalError' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
   /api/v1/coupons/redeem:
     post:
       tags: [ClientCoupons]
@@ -2489,6 +2626,7 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
         '500': { $ref: '#/components/responses/InternalError' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
   /api/v1/users/me/coupons:
     get:
       tags: [ClientCoupons]
@@ -2543,6 +2681,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '500': { $ref: '#/components/responses/InternalError' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
   /api/v1/orders:
     get:
       tags: [ClientOrders]
@@ -2571,6 +2710,7 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
         '500': { $ref: '#/components/responses/InternalError' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
   /api/v1/orders/checkout:
     get:
       tags: [ClientOrders]
@@ -2607,6 +2747,7 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
         '500': { $ref: '#/components/responses/InternalError' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
   /api/v1/orders/pay/sync:
     post:
       tags: [ClientOrders]
@@ -2627,6 +2768,7 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/InternalError' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
   /api/v1/orders/pay/coupon:
     post:
       tags: [ClientOrders]
@@ -2643,6 +2785,7 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
         '500': { $ref: '#/components/responses/InternalError' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
   /api/v1/orders/detail:
     get:
       tags: [ClientOrders]
@@ -2970,6 +3113,61 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/InternalError' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /admin/v1/sms-logs:
+    get:
+      tags: [AdminSMS]
+      operationId: listAdminSmsLogs
+      summary: 分页查询当前产品子库脱敏短信发送记录（手机号恒脱敏，支持按完整手机号精确筛选）
+      x-permission: product.sms.read
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+        - { name: phone, in: query, required: false, schema: { type: string } }
+        - { name: scene, in: query, required: false, schema: { type: string, enum: [login, bind] } }
+        - { name: status, in: query, required: false, schema: { type: integer, enum: [1, 2, 3] } }
+        - { name: provider, in: query, required: false, schema: { type: string, enum: [log, aliyun, tencent] } }
+        - { name: messageId, in: query, required: false, schema: { type: string } }
+        - { name: startAt, in: query, required: false, schema: { type: string, format: date-time } }
+        - { name: endAt, in: query, required: false, schema: { type: string, format: date-time } }
+        - { name: page, in: query, required: false, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: pageSize, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/AdminSmsLogListEnvelope' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /admin/v1/product-settings/sms:
+    get:
+      tags: [AdminSMS]
+      operationId: getProductSmsSetting
+      summary: 查询当前产品级短信签名与场景模板覆盖配置（附带全局只读默认配置及合并生效视图，绝不返回 AK/SK）
+      x-permission: product.setting.read
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/AdminProductSmsSettingDetailEnvelope' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    patch:
+      tags: [AdminSMS]
+      operationId: updateProductSmsSetting
+      summary: 更新当前产品级短信签名与场景模板覆盖（空串清除覆盖回退全局默认，写后失效 Redis 缓存）
+      x-permission: product.setting.update
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/AdminProductSmsSettingUpdateRequest' } } }
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/AdminProductSmsSettingDetailEnvelope' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
 components:
   securitySchemes:
     bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
@@ -3011,6 +3209,8 @@ components:
     Login: { description: 登录成功, content: { application/json: { schema: { $ref: '#/components/schemas/LoginResponse' } } } }
     UserLogin: { description: 客户端用户登录成功, content: { application/json: { schema: { $ref: '#/components/schemas/UserLoginEnvelope' } } } }
     Principal: { description: 当前管理员, content: { application/json: { schema: { $ref: '#/components/schemas/PrincipalEnvelope' } } } }
+    AdminSecurityStatus: { description: 当前管理员安全中心状态, content: { application/json: { schema: { $ref: '#/components/schemas/AdminSecurityStatusEnvelope' } } } }
+    TotpSetup: { description: 谷歌验证器绑定密钥与扫码 URI, content: { application/json: { schema: { $ref: '#/components/schemas/TotpSetupEnvelope' } } } }
     Admin: { description: 管理员, content: { application/json: { schema: { $ref: '#/components/schemas/AdminEnvelope' } } } }
     AdminList: { description: 管理员列表, content: { application/json: { schema: { $ref: '#/components/schemas/AdminListEnvelope' } } } }
     AdminGroup: { description: 管理员组, content: { application/json: { schema: { $ref: '#/components/schemas/AdminGroupEnvelope' } } } }
@@ -3079,6 +3279,34 @@ components:
       properties:
         username: { type: string, minLength: 1 }
         password: { type: string, format: password, minLength: 1 }
+        totpCode: { type: string, description: '可选：6 位谷歌验证器动态码（一步登录）' }
+    LoginTotpRequest:
+      type: object
+      additionalProperties: false
+      required: [challengeToken, totpCode]
+      properties:
+        challengeToken: { type: string, minLength: 1 }
+        totpCode: { type: string, minLength: 6, maxLength: 6 }
+    ChangeMyPasswordRequest:
+      type: object
+      additionalProperties: false
+      required: [oldPassword, newPassword]
+      properties:
+        oldPassword: { type: string, format: password, minLength: 1 }
+        newPassword: { type: string, format: password, minLength: 12 }
+    EnableTotpRequest:
+      type: object
+      additionalProperties: false
+      required: [totpCode]
+      properties:
+        totpCode: { type: string, minLength: 6, maxLength: 6 }
+    DisableTotpRequest:
+      type: object
+      additionalProperties: false
+      required: [password, totpCode]
+      properties:
+        password: { type: string, format: password, minLength: 1 }
+        totpCode: { type: string, minLength: 6, maxLength: 6 }
     AdminCreateRequest:
       type: object
       additionalProperties: false
@@ -3137,7 +3365,28 @@ components:
         id: { type: integer }
         username: { type: string }
         displayName: { type: string }
+        totpEnabled: { type: boolean }
+        passwordExpired: { type: boolean }
+        passwordAgeDays: { type: integer }
+        passwordMaxAgeDays: { type: integer }
         permissions: { type: array, items: { type: string } }
+    AdminSecurityStatus:
+      type: object
+      required: [totpEnabled, passwordAgeDays, passwordMaxAgeDays, passwordExpired, ipWhitelistEnabled]
+      properties:
+        totpEnabled: { type: boolean }
+        passwordChangedAt: { type: string, format: date-time, nullable: true }
+        passwordAgeDays: { type: integer }
+        passwordMaxAgeDays: { type: integer }
+        passwordExpired: { type: boolean }
+        ipWhitelistEnabled: { type: boolean }
+    TotpSetup:
+      type: object
+      required: [secret, otpauthUri, issuer]
+      properties:
+        secret: { type: string }
+        otpauthUri: { type: string }
+        issuer: { type: string }
     GroupReference:
       type: object
       required: [id, name, isRoot]
@@ -3154,6 +3403,9 @@ components:
         displayName: { type: string }
         status: { type: integer, enum: [0, 1, 2], description: '管理员状态（0=已停用, 1=启用中, 2=已删除）' }
         isRoot: { type: boolean }
+        totpEnabled: { type: boolean }
+        locked: { type: boolean }
+        passwordChangedAt: { type: string, format: date-time, nullable: true }
         groupIds: { type: array, items: { type: integer } }
         groups: { type: array, items: { $ref: '#/components/schemas/GroupReference' } }
         createdAt: { type: string, format: date-time }
@@ -3248,10 +3500,23 @@ components:
           properties:
             data:
               type: object
-              required: [accessToken, admin]
               properties:
                 accessToken: { type: string }
                 admin: { $ref: '#/components/schemas/Principal' }
+                requiresTotp: { type: boolean }
+                challengeToken: { type: string }
+    AdminSecurityStatusEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/AdminSecurityStatus' } }
+    TotpSetupEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/TotpSetup' } }
     PrincipalEnvelope:
       allOf:
         - { $ref: '#/components/schemas/BaseEnvelope' }
@@ -5705,3 +5970,102 @@ components:
         - type: object
           required: [data]
           properties: { data: { $ref: '#/components/schemas/PointOpBrief' } }
+    AdminSmsLogItem:
+      type: object
+      required: [id, messageId, correlationId, phone, scene, provider, signName, templateId, status, retryCount, durationMs, providerRequestId, providerSerialNo, errorCode, errorMessage, createdAt]
+      properties:
+        id: { type: integer }
+        messageId: { type: string }
+        correlationId: { type: string }
+        phone: { type: string }
+        scene: { type: string, enum: [login, bind] }
+        provider: { type: string, enum: [log, aliyun, tencent] }
+        signName: { type: string }
+        templateId: { type: string }
+        status: { type: integer, enum: [1, 2, 3] }
+        retryCount: { type: integer }
+        durationMs: { type: integer, format: int64 }
+        providerRequestId: { type: string }
+        providerSerialNo: { type: string }
+        errorCode: { type: string }
+        errorMessage: { type: string }
+        createdAt: { type: string, format: date-time }
+    AdminSmsLogListEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties:
+            data:
+              type: object
+              required: [items, total, page, pageSize]
+              properties:
+                items: { type: array, items: { $ref: '#/components/schemas/AdminSmsLogItem' } }
+                total: { type: integer }
+                page: { type: integer }
+                pageSize: { type: integer }
+    AdminSmsSceneSetting:
+      type: object
+      required: [templateId, signName]
+      properties:
+        templateId: { type: string, maxLength: 64 }
+        signName: { type: string, maxLength: 64 }
+    AdminSmsScenesSetting:
+      type: object
+      required: [login, bind]
+      properties:
+        login: { $ref: '#/components/schemas/AdminSmsSceneSetting' }
+        bind: { $ref: '#/components/schemas/AdminSmsSceneSetting' }
+    AdminProductSmsSetting:
+      type: object
+      required: [signName, scenes]
+      properties:
+        signName: { type: string, maxLength: 64 }
+        scenes: { $ref: '#/components/schemas/AdminSmsScenesSetting' }
+    AdminGlobalSmsDefaults:
+      type: object
+      required: [provider, signName, scenes]
+      properties:
+        provider: { type: string, enum: [log, aliyun, tencent] }
+        signName: { type: string }
+        scenes: { $ref: '#/components/schemas/AdminSmsScenesSetting' }
+    AdminEffectiveSmsScene:
+      type: object
+      required: [signName, templateId]
+      properties:
+        signName: { type: string }
+        templateId: { type: string }
+    AdminEffectiveSmsScenes:
+      type: object
+      required: [login, bind]
+      properties:
+        login: { $ref: '#/components/schemas/AdminEffectiveSmsScene' }
+        bind: { $ref: '#/components/schemas/AdminEffectiveSmsScene' }
+    AdminProductSmsSettingDetail:
+      type: object
+      required: [product, global, effective]
+      properties:
+        product: { $ref: '#/components/schemas/AdminProductSmsSetting' }
+        global: { $ref: '#/components/schemas/AdminGlobalSmsDefaults' }
+        effective: { $ref: '#/components/schemas/AdminEffectiveSmsScenes' }
+    AdminProductSmsSettingDetailEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties: { data: { $ref: '#/components/schemas/AdminProductSmsSettingDetail' } }
+    AdminSmsSceneSettingPatch:
+      type: object
+      properties:
+        templateId: { type: string, maxLength: 64 }
+        signName: { type: string, maxLength: 64 }
+    AdminSmsScenesSettingPatch:
+      type: object
+      properties:
+        login: { $ref: '#/components/schemas/AdminSmsSceneSettingPatch' }
+        bind: { $ref: '#/components/schemas/AdminSmsSceneSettingPatch' }
+    AdminProductSmsSettingUpdateRequest:
+      type: object
+      properties:
+        signName: { type: string, maxLength: 64 }
+        scenes: { $ref: '#/components/schemas/AdminSmsScenesSettingPatch' }

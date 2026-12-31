@@ -85,6 +85,21 @@ func TokenVersion(v int) predicate.Admin {
 	return predicate.Admin(sql.FieldEQ(FieldTokenVersion, v))
 }
 
+// TotpSecretEnc applies equality check predicate on the "totp_secret_enc" field. It's identical to TotpSecretEncEQ.
+func TotpSecretEnc(v string) predicate.Admin {
+	return predicate.Admin(sql.FieldEQ(FieldTotpSecretEnc, v))
+}
+
+// TotpEnabled applies equality check predicate on the "totp_enabled" field. It's identical to TotpEnabledEQ.
+func TotpEnabled(v bool) predicate.Admin {
+	return predicate.Admin(sql.FieldEQ(FieldTotpEnabled, v))
+}
+
+// PasswordChangedAt applies equality check predicate on the "password_changed_at" field. It's identical to PasswordChangedAtEQ.
+func PasswordChangedAt(v time.Time) predicate.Admin {
+	return predicate.Admin(sql.FieldEQ(FieldPasswordChangedAt, v))
+}
+
 // DeletedAt applies equality check predicate on the "deleted_at" field. It's identical to DeletedAtEQ.
 func DeletedAt(v time.Time) predicate.Admin {
 	return predicate.Admin(sql.FieldEQ(FieldDeletedAt, v))
@@ -383,6 +398,131 @@ func TokenVersionLT(v int) predicate.Admin {
 // TokenVersionLTE applies the LTE predicate on the "token_version" field.
 func TokenVersionLTE(v int) predicate.Admin {
 	return predicate.Admin(sql.FieldLTE(FieldTokenVersion, v))
+}
+
+// TotpSecretEncEQ applies the EQ predicate on the "totp_secret_enc" field.
+func TotpSecretEncEQ(v string) predicate.Admin {
+	return predicate.Admin(sql.FieldEQ(FieldTotpSecretEnc, v))
+}
+
+// TotpSecretEncNEQ applies the NEQ predicate on the "totp_secret_enc" field.
+func TotpSecretEncNEQ(v string) predicate.Admin {
+	return predicate.Admin(sql.FieldNEQ(FieldTotpSecretEnc, v))
+}
+
+// TotpSecretEncIn applies the In predicate on the "totp_secret_enc" field.
+func TotpSecretEncIn(vs ...string) predicate.Admin {
+	return predicate.Admin(sql.FieldIn(FieldTotpSecretEnc, vs...))
+}
+
+// TotpSecretEncNotIn applies the NotIn predicate on the "totp_secret_enc" field.
+func TotpSecretEncNotIn(vs ...string) predicate.Admin {
+	return predicate.Admin(sql.FieldNotIn(FieldTotpSecretEnc, vs...))
+}
+
+// TotpSecretEncGT applies the GT predicate on the "totp_secret_enc" field.
+func TotpSecretEncGT(v string) predicate.Admin {
+	return predicate.Admin(sql.FieldGT(FieldTotpSecretEnc, v))
+}
+
+// TotpSecretEncGTE applies the GTE predicate on the "totp_secret_enc" field.
+func TotpSecretEncGTE(v string) predicate.Admin {
+	return predicate.Admin(sql.FieldGTE(FieldTotpSecretEnc, v))
+}
+
+// TotpSecretEncLT applies the LT predicate on the "totp_secret_enc" field.
+func TotpSecretEncLT(v string) predicate.Admin {
+	return predicate.Admin(sql.FieldLT(FieldTotpSecretEnc, v))
+}
+
+// TotpSecretEncLTE applies the LTE predicate on the "totp_secret_enc" field.
+func TotpSecretEncLTE(v string) predicate.Admin {
+	return predicate.Admin(sql.FieldLTE(FieldTotpSecretEnc, v))
+}
+
+// TotpSecretEncContains applies the Contains predicate on the "totp_secret_enc" field.
+func TotpSecretEncContains(v string) predicate.Admin {
+	return predicate.Admin(sql.FieldContains(FieldTotpSecretEnc, v))
+}
+
+// TotpSecretEncHasPrefix applies the HasPrefix predicate on the "totp_secret_enc" field.
+func TotpSecretEncHasPrefix(v string) predicate.Admin {
+	return predicate.Admin(sql.FieldHasPrefix(FieldTotpSecretEnc, v))
+}
+
+// TotpSecretEncHasSuffix applies the HasSuffix predicate on the "totp_secret_enc" field.
+func TotpSecretEncHasSuffix(v string) predicate.Admin {
+	return predicate.Admin(sql.FieldHasSuffix(FieldTotpSecretEnc, v))
+}
+
+// TotpSecretEncEqualFold applies the EqualFold predicate on the "totp_secret_enc" field.
+func TotpSecretEncEqualFold(v string) predicate.Admin {
+	return predicate.Admin(sql.FieldEqualFold(FieldTotpSecretEnc, v))
+}
+
+// TotpSecretEncContainsFold applies the ContainsFold predicate on the "totp_secret_enc" field.
+func TotpSecretEncContainsFold(v string) predicate.Admin {
+	return predicate.Admin(sql.FieldContainsFold(FieldTotpSecretEnc, v))
+}
+
+// TotpEnabledEQ applies the EQ predicate on the "totp_enabled" field.
+func TotpEnabledEQ(v bool) predicate.Admin {
+	return predicate.Admin(sql.FieldEQ(FieldTotpEnabled, v))
+}
+
+// TotpEnabledNEQ applies the NEQ predicate on the "totp_enabled" field.
+func TotpEnabledNEQ(v bool) predicate.Admin {
+	return predicate.Admin(sql.FieldNEQ(FieldTotpEnabled, v))
+}
+
+// PasswordChangedAtEQ applies the EQ predicate on the "password_changed_at" field.
+func PasswordChangedAtEQ(v time.Time) predicate.Admin {
+	return predicate.Admin(sql.FieldEQ(FieldPasswordChangedAt, v))
+}
+
+// PasswordChangedAtNEQ applies the NEQ predicate on the "password_changed_at" field.
+func PasswordChangedAtNEQ(v time.Time) predicate.Admin {
+	return predicate.Admin(sql.FieldNEQ(FieldPasswordChangedAt, v))
+}
+
+// PasswordChangedAtIn applies the In predicate on the "password_changed_at" field.
+func PasswordChangedAtIn(vs ...time.Time) predicate.Admin {
+	return predicate.Admin(sql.FieldIn(FieldPasswordChangedAt, vs...))
+}
+
+// PasswordChangedAtNotIn applies the NotIn predicate on the "password_changed_at" field.
+func PasswordChangedAtNotIn(vs ...time.Time) predicate.Admin {
+	return predicate.Admin(sql.FieldNotIn(FieldPasswordChangedAt, vs...))
+}
+
+// PasswordChangedAtGT applies the GT predicate on the "password_changed_at" field.
+func PasswordChangedAtGT(v time.Time) predicate.Admin {
+	return predicate.Admin(sql.FieldGT(FieldPasswordChangedAt, v))
+}
+
+// PasswordChangedAtGTE applies the GTE predicate on the "password_changed_at" field.
+func PasswordChangedAtGTE(v time.Time) predicate.Admin {
+	return predicate.Admin(sql.FieldGTE(FieldPasswordChangedAt, v))
+}
+
+// PasswordChangedAtLT applies the LT predicate on the "password_changed_at" field.
+func PasswordChangedAtLT(v time.Time) predicate.Admin {
+	return predicate.Admin(sql.FieldLT(FieldPasswordChangedAt, v))
+}
+
+// PasswordChangedAtLTE applies the LTE predicate on the "password_changed_at" field.
+func PasswordChangedAtLTE(v time.Time) predicate.Admin {
+	return predicate.Admin(sql.FieldLTE(FieldPasswordChangedAt, v))
+}
+
+// PasswordChangedAtIsNil applies the IsNil predicate on the "password_changed_at" field.
+func PasswordChangedAtIsNil() predicate.Admin {
+	return predicate.Admin(sql.FieldIsNull(FieldPasswordChangedAt))
+}
+
+// PasswordChangedAtNotNil applies the NotNil predicate on the "password_changed_at" field.
+func PasswordChangedAtNotNil() predicate.Admin {
+	return predicate.Admin(sql.FieldNotNull(FieldPasswordChangedAt))
 }
 
 // DeletedAtEQ applies the EQ predicate on the "deleted_at" field.

@@ -199,6 +199,53 @@ func (p *Publisher) RetryToQueue(ctx context.Context, retryQueue string, event E
 	})
 }
 
+// RetryDelayed 通过延迟交换机按指数退避时长重投失败消息，确认失败时自动落盘主库 Outbox 兜底。
+func (p *Publisher) RetryDelayed(ctx context.Context, event Event, delivery amqp091.Delivery, delay time.Duration) error {
+	if delay <= 0 {
+		delay = time.Second
+	}
+	if delay > MaxDelayDuration {
+		delay = MaxDelayDuration
+	}
+	routingKey := delivery.RoutingKey
+	if routingKey == "" {
+		routingKey = event.Type
+	}
+	if p.client != nil {
+		if retryErr := p.client.RetryDelayed(ctx, event, delivery, delay); retryErr == nil {
+			return nil
+		} else {
+			headers := cloneHeaders(delivery.Headers)
+			headers["x-retry-count"] = int32(retryCount(headers) + 1)
+			headers[HeaderDelay] = int64(delay.Milliseconds())
+			if event.ProductID > 0 {
+				headers["x-product-id"] = int64(event.ProductID)
+			}
+			return p.fallbackToOutbox(ctx, outboxFallbackInput{
+				event:      event,
+				exchange:   p.delayedExchange,
+				routingKey: routingKey,
+				headers:    headers,
+				rawBody:    delivery.Body,
+				source:     OutboxSourceRetry,
+				cause:      retryErr,
+			})
+		}
+	}
+	headers := cloneHeaders(delivery.Headers)
+	headers["x-retry-count"] = int32(retryCount(headers) + 1)
+	headers[HeaderDelay] = int64(delay.Milliseconds())
+	return p.fallbackToOutbox(ctx, outboxFallbackInput{
+		event:      event,
+		exchange:   p.delayedExchange,
+		routingKey: routingKey,
+		headers:    headers,
+		rawBody:    delivery.Body,
+		source:     OutboxSourceRetry,
+		cause:      fmt.Errorf("rabbitmq client unavailable"),
+	})
+}
+
 type outboxFallbackInput struct {
 	event      Event
 	exchange   string

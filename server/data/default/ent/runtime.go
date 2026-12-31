@@ -52,12 +52,20 @@ func init() {
 	adminDescTokenVersion := adminFields[5].Descriptor()
 	// admin.DefaultTokenVersion holds the default value on creation for the token_version field.
 	admin.DefaultTokenVersion = adminDescTokenVersion.Default.(int)
+	// adminDescTotpSecretEnc is the schema descriptor for totp_secret_enc field.
+	adminDescTotpSecretEnc := adminFields[6].Descriptor()
+	// admin.DefaultTotpSecretEnc holds the default value on creation for the totp_secret_enc field.
+	admin.DefaultTotpSecretEnc = adminDescTotpSecretEnc.Default.(string)
+	// adminDescTotpEnabled is the schema descriptor for totp_enabled field.
+	adminDescTotpEnabled := adminFields[7].Descriptor()
+	// admin.DefaultTotpEnabled holds the default value on creation for the totp_enabled field.
+	admin.DefaultTotpEnabled = adminDescTotpEnabled.Default.(bool)
 	// adminDescCreatedAt is the schema descriptor for created_at field.
-	adminDescCreatedAt := adminFields[7].Descriptor()
+	adminDescCreatedAt := adminFields[10].Descriptor()
 	// admin.DefaultCreatedAt holds the default value on creation for the created_at field.
 	admin.DefaultCreatedAt = adminDescCreatedAt.Default.(func() time.Time)
 	// adminDescUpdatedAt is the schema descriptor for updated_at field.
-	adminDescUpdatedAt := adminFields[8].Descriptor()
+	adminDescUpdatedAt := adminFields[11].Descriptor()
 	// admin.DefaultUpdatedAt holds the default value on creation for the updated_at field.
 	admin.DefaultUpdatedAt = adminDescUpdatedAt.Default.(func() time.Time)
 	// admin.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.

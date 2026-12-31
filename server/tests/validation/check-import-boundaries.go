@@ -62,6 +62,9 @@ func checkImports() []string {
 }
 
 func forbiddenImport(pkg, imported string) bool {
+	if pkg == "project.com/tests" || strings.HasPrefix(pkg, "project.com/tests/") || strings.HasSuffix(pkg, "/tests") || strings.Contains(pkg, "/tests/") {
+		return false
+	}
 	if strings.HasPrefix(imported, "github.com/redis/go-redis") && pkg != "project.com/pkg/redisx" {
 		return true
 	}

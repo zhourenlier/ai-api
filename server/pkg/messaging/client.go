@@ -194,6 +194,51 @@ func (client *Client) RetryToQueue(ctx context.Context, retryQueue string, event
 	return nil
 }
 
+// RetryDelayed 在开启延迟交换机时按指定退避时长通过 x-delayed-message 重投失败消息并递增重试次数。
+func (client *Client) RetryDelayed(ctx context.Context, event Event, delivery amqp091.Delivery, delay time.Duration) error {
+	if !client.delayedEnabled {
+		return fmt.Errorf("delayed exchange is disabled in rabbitmq configuration")
+	}
+	if delay <= 0 {
+		delay = time.Second
+	}
+	if delay > MaxDelayDuration {
+		delay = MaxDelayDuration
+	}
+	routingKey := delivery.RoutingKey
+	if routingKey == "" {
+		routingKey = event.Type
+	}
+	headers := cloneHeaders(delivery.Headers)
+	count := retryCount(headers)
+	headers["x-retry-count"] = int32(count + 1)
+	headers[HeaderDelay] = int64(delay.Milliseconds())
+	if event.ProductID > 0 {
+		headers["x-product-id"] = int64(event.ProductID)
+	}
+	started := time.Now()
+	err := client.transport.PublishConfirmed(ctx, client.delayedExchange, routingKey, publishing(event, delivery.Body, headers))
+	if err != nil {
+		client.metrics.Increment(observability.MessageRetryFailures)
+		client.logger.Error("event delayed retry publish failed",
+			"message_id", event.ID,
+			"event_type", event.Type,
+			"product_id", event.ProductID,
+			"routing_key", routingKey,
+			"delay_ms", delay.Milliseconds(),
+			"correlation_id", event.CorrelationID,
+			"retry_count", count+1,
+			"result", "failure",
+			"code", "RETRY_CONFIRM_FAILED",
+			"duration_ms", time.Since(started).Milliseconds(),
+			"error", err,
+		)
+		return fmt.Errorf("publish delayed retry: %w", err)
+	}
+	client.metrics.Increment(observability.MessagesRetried)
+	return nil
+}
+
 // Consume 开启默认工作队列消费流。
 func (client *Client) Consume(ctx context.Context) (<-chan amqp091.Delivery, error) {
 	return client.transport.Consume(ctx)

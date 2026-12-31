@@ -10,6 +10,23 @@ function normalizeBaseUrl(baseUrl: string) {
   return baseUrl.replace(/\/+$/, '');
 }
 
+/**
+ * 解析 HTTP Retry-After 响应头（兼容正整数秒与 HTTP-date 格式），无法解析或已过期返回 null。
+ */
+export function parseRetryAfterSeconds(header: string | null): number | null {
+  if (!header) return null;
+  const trimmed = header.trim();
+  if (!trimmed) return null;
+  if (/^\d+$/.test(trimmed)) {
+    const seconds = Number(trimmed);
+    return Number.isFinite(seconds) && seconds > 0 ? Math.ceil(seconds) : null;
+  }
+  const targetMs = Date.parse(trimmed);
+  if (Number.isNaN(targetMs)) return null;
+  const diffSeconds = Math.ceil((targetMs - Date.now()) / 1000);
+  return diffSeconds > 0 ? diffSeconds : null;
+}
+
 function isEnvelope(value: unknown): value is Envelope<unknown> {
   if (!value || typeof value !== 'object') return false;
   const candidate = value as Record<string, unknown>;
@@ -66,6 +83,9 @@ export function createAdminTransport(options: CreateAdminClientOptions) {
       return error;
     };
 
+    const retryAfterSeconds =
+      response.status === 429 ? parseRetryAfterSeconds(response.headers.get('Retry-After')) : null;
+
     let parsed: unknown;
     try {
       parsed = await response.json();
@@ -76,6 +96,7 @@ export function createAdminTransport(options: CreateAdminClientOptions) {
           httpStatus: response.status,
           code: 'INVALID_RESPONSE',
           requestId,
+          retryAfterSeconds,
         }),
       );
     }
@@ -87,6 +108,7 @@ export function createAdminTransport(options: CreateAdminClientOptions) {
           httpStatus: response.status,
           code: 'INVALID_ENVELOPE',
           requestId,
+          retryAfterSeconds,
         }),
       );
     }
@@ -97,6 +119,7 @@ export function createAdminTransport(options: CreateAdminClientOptions) {
         httpStatus: response.status,
         code: parsed.code || `HTTP_${response.status}`,
         requestId: parsed.requestId || requestId,
+        retryAfterSeconds,
       });
       throw notifyUnauthorized(error);
     }

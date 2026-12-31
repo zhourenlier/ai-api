@@ -21,12 +21,13 @@ type EmailSendResult struct {
 
 // UserEmailLoginInput 描述邮箱验证码登录（未注册自动建号）的领域输入参数。
 type UserEmailLoginInput struct {
-	Email      string
-	Code       string
-	DeviceCode string
-	Os         int
-	IP         string
-	UserAgent  string
+	Email         string
+	Code          string
+	DeviceCode    string
+	Os            int
+	IP            string
+	UserAgent     string
+	SkipRateLimit bool
 }
 
 // UserEmailBindInput 描述已登录用户首次绑定或覆盖换绑邮箱的领域输入参数。

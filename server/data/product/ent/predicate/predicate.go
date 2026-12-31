@@ -36,6 +36,9 @@ type ProcessedMessage func(*sql.Selector)
 // Setting is the predicate function for setting builders.
 type Setting func(*sql.Selector)
 
+// SmsSendLog is the predicate function for smssendlog builders.
+type SmsSendLog func(*sql.Selector)
+
 // Source is the predicate function for source builders.
 type Source func(*sql.Selector)
 

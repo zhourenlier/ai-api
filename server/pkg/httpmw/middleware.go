@@ -73,7 +73,7 @@ func (m *Middleware) cors() gin.HandlerFunc {
 			ctx.Header("Access-Control-Allow-Origin", origin)
 			ctx.Header("Vary", "Origin")
 			ctx.Header("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Request-ID, X-Product-Key, X-Device-Code, X-Device-Os, X-Encrypt, X-Encrypt-Key")
-			ctx.Header("Access-Control-Expose-Headers", "X-Request-ID, X-Encrypted")
+			ctx.Header("Access-Control-Expose-Headers", "X-Request-ID, X-Encrypted, Retry-After")
 			ctx.Header("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
 		}
 		if ctx.Request.Method == http.MethodOptions {

@@ -9,6 +9,9 @@ const router = useRouter();
 const session = useAdminSessionStore();
 const username = ref('');
 const password = ref('');
+const totpCode = ref('');
+const challengeToken = ref('');
+const step = ref<'credentials' | 'totp'>('credentials');
 const error = ref<unknown>(null);
 const loading = ref(false);
 const recoveryMessage = computed(() =>
@@ -22,7 +25,18 @@ function redirectTarget() {
     : '/dashboard';
 }
 
+function resetToCredentials() {
+  step.value = 'credentials';
+  challengeToken.value = '';
+  totpCode.value = '';
+  error.value = null;
+}
+
 async function submit() {
+  if (step.value === 'totp') {
+    await submitTotp();
+    return;
+  }
   if (!username.value.trim() || !password.value) {
     error.value = new Error('请输入用户名和密码。');
     return;
@@ -30,7 +44,37 @@ async function submit() {
   loading.value = true;
   error.value = null;
   try {
-    await session.login({ username: username.value.trim(), password: password.value });
+    const outcome = await session.login({
+      username: username.value.trim(),
+      password: password.value,
+    });
+    if (outcome.requiresTotp) {
+      if (!outcome.challengeToken) {
+        throw new Error('二次验证会话初始化失败，请重新登录。');
+      }
+      challengeToken.value = outcome.challengeToken;
+      totpCode.value = '';
+      step.value = 'totp';
+      return;
+    }
+    await router.replace(redirectTarget());
+  } catch (cause) {
+    error.value = cause;
+  } finally {
+    loading.value = false;
+  }
+}
+
+async function submitTotp() {
+  const code = totpCode.value.trim();
+  if (!/^\d{6}$/.test(code)) {
+    error.value = new Error('请输入 6 位数字动态验证码。');
+    return;
+  }
+  loading.value = true;
+  error.value = null;
+  try {
+    await session.loginTotp({ challengeToken: challengeToken.value, totpCode: code });
     await router.replace(redirectTarget());
   } catch (cause) {
     error.value = cause;
@@ -49,7 +93,7 @@ async function submit() {
       <p class="description">使用管理员账号进入项目后台。</p>
       <el-alert v-if="recoveryMessage" :title="recoveryMessage" type="warning" :closable="false" />
       <form class="login-form" @submit.prevent="submit">
-        <el-form label-position="top">
+        <el-form v-if="step === 'credentials'" label-position="top">
           <el-form-item label="用户名">
             <el-input v-model="username" autocomplete="username" :disabled="loading" />
           </el-form-item>
@@ -65,6 +109,31 @@ async function submit() {
           <RequestErrorAlert v-if="error" :error="error" />
           <el-button class="submit" type="primary" native-type="submit" :loading="loading">
             登录
+          </el-button>
+        </el-form>
+        <el-form v-else label-position="top">
+          <el-alert
+            title="该账号已启用谷歌验证器二次验证（2FA），请输入 6 位动态码。"
+            type="info"
+            :closable="false"
+            style="margin-bottom: 16px"
+          />
+          <el-form-item label="谷歌验证器动态码">
+            <el-input
+              v-model="totpCode"
+              maxlength="6"
+              inputmode="numeric"
+              autocomplete="one-time-code"
+              placeholder="请输入 6 位数字验证码"
+              :disabled="loading"
+            />
+          </el-form-item>
+          <RequestErrorAlert v-if="error" :error="error" />
+          <el-button class="submit" type="primary" native-type="submit" :loading="loading">
+            验证并登录
+          </el-button>
+          <el-button class="back-btn" text :disabled="loading" @click="resetToCredentials">
+            返回重新输入账号密码
           </el-button>
         </el-form>
       </form>
@@ -126,5 +195,11 @@ h1 {
 .submit {
   width: 100%;
   margin-top: 8px;
+}
+
+.back-btn {
+  width: 100%;
+  margin-top: 8px;
+  margin-left: 0;
 }
 </style>

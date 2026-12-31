@@ -82,6 +82,48 @@ func (_c *AdminCreate) SetNillableTokenVersion(v *int) *AdminCreate {
 	return _c
 }
 
+// SetTotpSecretEnc sets the "totp_secret_enc" field.
+func (_c *AdminCreate) SetTotpSecretEnc(v string) *AdminCreate {
+	_c.mutation.SetTotpSecretEnc(v)
+	return _c
+}
+
+// SetNillableTotpSecretEnc sets the "totp_secret_enc" field if the given value is not nil.
+func (_c *AdminCreate) SetNillableTotpSecretEnc(v *string) *AdminCreate {
+	if v != nil {
+		_c.SetTotpSecretEnc(*v)
+	}
+	return _c
+}
+
+// SetTotpEnabled sets the "totp_enabled" field.
+func (_c *AdminCreate) SetTotpEnabled(v bool) *AdminCreate {
+	_c.mutation.SetTotpEnabled(v)
+	return _c
+}
+
+// SetNillableTotpEnabled sets the "totp_enabled" field if the given value is not nil.
+func (_c *AdminCreate) SetNillableTotpEnabled(v *bool) *AdminCreate {
+	if v != nil {
+		_c.SetTotpEnabled(*v)
+	}
+	return _c
+}
+
+// SetPasswordChangedAt sets the "password_changed_at" field.
+func (_c *AdminCreate) SetPasswordChangedAt(v time.Time) *AdminCreate {
+	_c.mutation.SetPasswordChangedAt(v)
+	return _c
+}
+
+// SetNillablePasswordChangedAt sets the "password_changed_at" field if the given value is not nil.
+func (_c *AdminCreate) SetNillablePasswordChangedAt(v *time.Time) *AdminCreate {
+	if v != nil {
+		_c.SetPasswordChangedAt(*v)
+	}
+	return _c
+}
+
 // SetDeletedAt sets the "deleted_at" field.
 func (_c *AdminCreate) SetDeletedAt(v time.Time) *AdminCreate {
 	_c.mutation.SetDeletedAt(v)
@@ -201,6 +243,14 @@ func (_c *AdminCreate) defaults() {
 		v := admin.DefaultTokenVersion
 		_c.mutation.SetTokenVersion(v)
 	}
+	if _, ok := _c.mutation.TotpSecretEnc(); !ok {
+		v := admin.DefaultTotpSecretEnc
+		_c.mutation.SetTotpSecretEnc(v)
+	}
+	if _, ok := _c.mutation.TotpEnabled(); !ok {
+		v := admin.DefaultTotpEnabled
+		_c.mutation.SetTotpEnabled(v)
+	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
 		v := admin.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
@@ -245,6 +295,12 @@ func (_c *AdminCreate) check() error {
 	}
 	if _, ok := _c.mutation.TokenVersion(); !ok {
 		return &ValidationError{Name: "token_version", err: errors.New(`ent: missing required field "Admin.token_version"`)}
+	}
+	if _, ok := _c.mutation.TotpSecretEnc(); !ok {
+		return &ValidationError{Name: "totp_secret_enc", err: errors.New(`ent: missing required field "Admin.totp_secret_enc"`)}
+	}
+	if _, ok := _c.mutation.TotpEnabled(); !ok {
+		return &ValidationError{Name: "totp_enabled", err: errors.New(`ent: missing required field "Admin.totp_enabled"`)}
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
 		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "Admin.created_at"`)}
@@ -301,6 +357,18 @@ func (_c *AdminCreate) createSpec() (*Admin, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.TokenVersion(); ok {
 		_spec.SetField(admin.FieldTokenVersion, field.TypeInt, value)
 		_node.TokenVersion = value
+	}
+	if value, ok := _c.mutation.TotpSecretEnc(); ok {
+		_spec.SetField(admin.FieldTotpSecretEnc, field.TypeString, value)
+		_node.TotpSecretEnc = value
+	}
+	if value, ok := _c.mutation.TotpEnabled(); ok {
+		_spec.SetField(admin.FieldTotpEnabled, field.TypeBool, value)
+		_node.TotpEnabled = value
+	}
+	if value, ok := _c.mutation.PasswordChangedAt(); ok {
+		_spec.SetField(admin.FieldPasswordChangedAt, field.TypeTime, value)
+		_node.PasswordChangedAt = &value
 	}
 	if value, ok := _c.mutation.DeletedAt(); ok {
 		_spec.SetField(admin.FieldDeletedAt, field.TypeTime, value)

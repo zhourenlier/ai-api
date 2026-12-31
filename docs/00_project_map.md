@@ -40,7 +40,7 @@
   - **Redis（统一经 `pkg/redisx`）**：高频查询缓存与分布式锁（读异常自动降级回源数据库；事件 UV 统计走数据库行锁，不强依赖 Redis）。
   - **RabbitMQ + 延迟交换机 + Outbox 兜底**：
     - 常规交换机 `{prefix}.events`（`topic`）+ 延迟交换机 `{prefix}.events.delayed`（`x-delayed-message` / `x-delayed-type: topic`）。
-    - 五共用工作队列：`{prefix}.platform.worker`、`{prefix}.product.worker`、`{prefix}.sms.worker`、`{prefix}.email.worker`、`{prefix}.points.worker`（绑定 `points.shared.#`），各自配备独立 `.retry`（TTL 队列）与 `.dead`（DLQ）。
+    - 五共用工作队列：`{prefix}.platform.worker`、`{prefix}.product.worker`、`{prefix}.sms.worker`、`{prefix}.email.worker`、`{prefix}.points.worker`（绑定 `points.shared.#`），各自配备独立 `.retry`（TTL 队列；其中 `sms` 额外幂等声明 `.retry.2` 30s 与 `.retry.3` 60s 构成阶梯退避）与 `.dead`（DLQ）。
     - 发布或重试投递失败自动写入主库 `outbox_events` 表，由 Worker `Relay` 指数退避补发。
 
 ### 分层依赖铁律（由 `check-import-boundaries.go` 自动阻断）
@@ -65,8 +65,8 @@ cmd → internal/server → api/router → api/v1 → internal/biz → internal/
 | 文件 | 对应数据表 / 领域 | 核心内容 |
 | --- | --- | --- |
 | `server/model/admin.go` | `admins` | `AdminStatus*`（`0=停用, 1=启用, 2=已删除`）及校验/中英文映射 |
-| `server/model/user.go` & `user_rules.go` & `user_log.go` & `user_session.go` & `product_setting.go` & `sms.go` & `email.go` & `oauth.go` | `users` / `settings` / `user_sessions` / `user_operation_logs` / `user_oauth_bindings` / `oauth_*` | `UserStatus*`、`UserRegisterWay*`（含手机号/邮箱/微信/QQ/抖音/快手/小程序/公众号H5）、`UserOp*`（含绑定邮箱与绑定/解绑第三方）、`SessionRevokeReason*`、`AuthSetting`、`SmsScene*`、`EmailScene*`、`OAuthProvider*`/`OAuthAppType*`/`OAuthAppConfig` |
-| `server/model/product.go` | `products` | `ProductStatus*`（`0=停用, 1=待建库, 2=建库中, 3=已就绪, 4=失败`）、`ProductQueueMode*`、`ProductSchemaVersion = "20261230000001"` |
+| `server/model/user.go` & `user_rules.go` & `user_log.go` & `user_session.go` & `product_setting.go` & `sms.go` & `sms_log.go` & `email.go` & `oauth.go` | `users` / `settings` / `user_sessions` / `user_operation_logs` / `sms_send_logs` / `user_oauth_bindings` / `oauth_*` | `UserStatus*`、`UserRegisterWay*`（含手机号/邮箱/微信/QQ/抖音/快手/小程序/公众号H5）、`UserOp*`（含绑定邮箱与绑定/解绑第三方）、`SessionRevokeReason*`、`AuthSetting`/`SMSSetting`、`SmsScene*`、`SMSSendStatus*`/`SMSSendLogRecord`、`EmailScene*`、`OAuthProvider*`/`OAuthAppType*`/`OAuthAppConfig` |
+| `server/model/product.go` | `products` | `ProductStatus*`（`0=停用, 1=待建库, 2=建库中, 3=已就绪, 4=失败`）、`ProductQueueMode*`、`ProductSchemaVersion = "20261230000002"` |
 | `server/model/point.go` | `user_points` / `user_point_ops` / `user_point_logs` | `PointAmount`（`BIGINT × 100` 兼容 2 位小数零浮点误差）、永久单行/活动单行封顶续期/临时多批及 FEFO 扣退规则 |
 | `server/model/payment_account.go` | `payment_accounts` | `PaymentAccountStatus*`、`PaymentSignMode*`、`PaymentAccountConfig`（支付宝双模式与微信一商户多 AppID）、`PayTradeType*` |
 | `server/model/plan.go` & `coupon.go` & `membership.go` & `order.go` | `plans` / `coupons` / `user_memberships` / `orders` 等 | `PlanType*`、`allow_custom_price`、优惠券范围与折扣计算、会员永久/定期双态与 `1~4` 数字版本重算引擎、订单/退款/回调枚举与 16KB `params` 合并护栏 |
@@ -87,11 +87,11 @@ cmd → internal/server → api/router → api/v1 → internal/biz → internal/
 
 | 目录 / 文件 | 核心职责 |
 | --- | --- |
-| `server/atlas.hcl` & `server/migrations/{master,product}/` | **Atlas 版本化 SQL 迁移真相源**：内嵌主库（15 表，含 `processed_messages` 保留期索引）与产品子库（22 固定表 + `user_point_logs_<YYYY>` 按年独立物理分表；其中 `source_event_logs`、`user_operation_logs` 按月范围分区，`user_points`、`user_coupons` 各按 `user_id` Hash 20 分区）的 `.sql` 与 `atlas.sum` 校验和 |
+| `server/atlas.hcl` & `server/migrations/{master,product}/` | **Atlas 版本化 SQL 迁移真相源**：内嵌主库（15 表，含 `processed_messages` 保留期索引）与产品子库（23 固定表 + `user_point_logs_<YYYY>` 按年独立物理分表；其中 `source_event_logs`、`user_operation_logs`、`sms_send_logs` 按月范围分区，`user_points`、`user_coupons` 各按 `user_id` Hash 20 分区）的 `.sql` 与 `atlas.sum` 校验和 |
 | `server/data/default/ent/schema/` | **主库 13 张 Ent Schema**（仅作 CRUD 查询模型）：`admin`、`admin_group`、`admin_session`、`permission`、`admin_login_log`、`admin_operation_log`、`product`、`maintenance_notice`、`outbox_event`、`processed_message`、`oauth_subject`、`oauth_app`、`product_oauth_app` |
 | `server/data/default/data.go` | 主库连接池初始化与受控 `Migrate()`（经 `pkg/atlasmigrate` 调用 `atlas CLI` 执行版本化 SQL 迁移） |
 | `server/data/default/*.go` & `operate/*.go` | 主库单表 DAO 与跨表事务操作（如管理员/组原子写、单产品维护通知互斥开启、第三方主体/账号池/产品映射、30 天消费幂等清理） |
-| `server/data/product/ent/schema/` | **产品子库 22 张固定表 Ent Schema**（仅作 CRUD 查询模型）：基础 10 表（`user`、`user_oauth_binding`、`setting`、`user_session`、`user_operation_log`、`source`、`source_event_log`、`source_daily_stat`、`processed_message`、`plan` 含 `allow_custom_price`）+ 商业化 12 表（`coupon`、`user_coupon`、`coupon_usage`、`user_membership`、`membership_grant`、`temp_order`、`order`、`order_extra`、`order_refund`、`order_callback`、`user_point`、`user_point_op`；另由 `data/product/point` 动态管理按年独立物理表 `user_point_logs_<YYYY>`） |
+| `server/data/product/ent/schema/` | **产品子库 23 张固定表 Ent Schema**（仅作 CRUD 查询模型）：基础 11 表（`user`、`user_oauth_binding`、`setting`、`user_session`、`user_operation_log`、`sms_send_log`、`source`、`source_event_log`、`source_daily_stat`、`processed_message`、`plan` 含 `allow_custom_price`）+ 商业化 12 表（`coupon`、`user_coupon`、`coupon_usage`、`user_membership`、`membership_grant`、`temp_order`、`order`、`order_extra`、`order_refund`、`order_callback`、`user_point`、`user_point_op`；另由 `data/product/point` 动态管理按年独立物理表 `user_point_logs_<YYYY>`） |
 | `server/data/product/{coupon,membership,order,point}/` | 产品子库商业化四大数据访问子包（优惠券、会员授权、订单/归因/退款/回调、会员积分批次/幂等操作/按年分区流水 DAO） |
 | `server/data/product/manager.go` | `ProductDBManager`：按整数 `productId` 复用连接池、有界 LRU 与延迟关闭宽限期、跨进程停用感知 |
 | `server/data/product/provisioner.go` & `partitions.go` | 受控建库与 Atlas 版本化表结构升级、按月分区自动预建与过期整月分区 `DETACH CONCURRENTLY + DROP`、幂等初始化 `default` 渠道与默认 `auth` 设置 |
@@ -112,13 +112,14 @@ cmd → internal/server → api/router → api/v1 → internal/biz → internal/
 | `server/pkg/logging/logging.go` | 结构化 `slog` 日志配置与脱敏 |
 | `server/pkg/messaging/` | RabbitMQ 拓扑（`topology.go`）、路由键（`routing.go`）、8 通道 Confirm 池与延迟交换机发布（`transport.go`）、统一发布与 Outbox 兜底（`publisher.go`）、事件信封（`event.go`） |
 | `server/pkg/observability/metrics.go` | 内存/Prometheus 风格关键业务指标（发布、Outbox、消费、Token 无效计数等） |
-| `server/pkg/redisx/` & `keys/` | Redis 客户端、带降级回源的缓存辅助、Lua 分布式锁、短信/拼图/第三方登录状态原子存储（`SMSStore`/`CaptchaStore`/`OAuthStore`）及按业务域集中的 Key 构造器 |
-| `server/pkg/sms/` | 统一短信通道发送接口 `Sender` 与默认日志桩实现 `LogSender`（结构化日志输出验证码，预留对接云短信网关） |
+| `server/pkg/redisx/` & `keys/` | Redis 客户端、带降级回源的缓存辅助、Lua 分布式锁、Redis 5.x 兼容原子限流器与 16 分片有界 LRU 降级（`ratelimit.go` / `ratelimit_local.go`）、管理员安全存储（登录锁定/2FA 挑战与防重放 `admin_security_store.go`）、短信/拼图/第三方登录状态原子存储及按业务域集中的 Key 构造器（含 PII 摘要 `keys/ratelimit.go`） |
+| `server/pkg/totp/` | 零外部依赖 RFC 6238 TOTP 谷歌验证器动态码生成/核验与 `AES-256-GCM` 密钥加解密 |
+| `server/pkg/sms/` | 统一短信通道发送接口 `Sender`、错误分级与脱敏器、日志桩 `LogSender` 以及零新增 SDK 的阿里云 `ACS3-HMAC-SHA256`（`AliyunSender`）与腾讯云 `TC3-HMAC-SHA256`（`TencentSender`）原生驱动 |
 | `server/pkg/email/` | 统一邮件通道发送接口 `Sender` 与默认日志桩实现 `LogSender`（结构化日志 `email.code.dispatched` 输出验证码，预留对接 SMTP/云邮件网关） |
 | `server/pkg/captcha/` | 基于开源 `go-captcha/v2/slide` + `go-captcha-assets` 封装的滑动拼图生成器与像素容差核验器 |
 | `server/pkg/oauthx/` | 统一第三方登录 SDK 适配引擎与 AES-256-GCM 密钥加解密（微信 PC 扫码/公众号 H5/微信小程序、QQ 含 `100048` 降级、抖音官方 SDK、快手） |
 | `server/pkg/webhook/` | 带 5 秒超时、HMAC-SHA256 签名与防假 200 响应验真的外部异步 HTTP 回调发信器 |
-| `server/pkg/httpmw/` | 跨 HTTP 服务（`admin`、`api`、`common`）共享的中间件库（`ResolveProduct`、`CheckProductMaintenance`、`OptionalUserAuth` 含零 IO `InternalOnlyHandler`、`RequireUserAuth`、`CryptoTransport`、`ResolveDevice`、`Health`、`batch/`） |
+| `server/pkg/httpmw/` | 跨 HTTP 服务（`admin`、`api`、`common`）共享的中间件库（`ResolveProduct`、`CheckProductMaintenance`、`OptionalUserAuth` 含零 IO `InternalOnlyHandler`、`RequireUserAuth`、`RateLimit`、`CryptoTransport`、`ResolveDevice`、`Health`、`batch/`） |
 | `server/pkg/paygateway/` & `alipay/` & `wechat/` | 统一多渠道支付/退款策略接口（下单/验签/查单/关单/退款/退款查单）、AES-256-GCM 凭证加解密、免登 `PayToken` 与 OAuth `state` 编解码、支付宝双签名 4 端驱动与微信 APIv3 公钥/证书双模式 5 端驱动 |
 
 ### 3.5 跨服务 HTTP 公共中间件明细（`server/pkg/httpmw/`）
@@ -147,10 +148,10 @@ cmd → internal/server → api/router → api/v1 → internal/biz → internal/
 | 路径 | 核心职责 |
 | --- | --- |
 | `server/third_party/openapi/openapi.yaml` | **唯一 API 契约真源**（Admin + API 全部接口、Header 与整型状态/事件枚举） |
-| `server/tests/unit/` | 后端单元测试（按单领域拆分：`admin_http`、`batch_query`、`housekeeping`、`messaging_routing`、`outbox`、`product_*`、`redisx`、`source_analytics`、`status_model`、`repository_mapping` 等） |
+| `server/tests/unit/` | 后端集中单元测试（跨服务与公共能力按单领域拆分；各服务内测可集中放在 `server/services/<service>/tests/`，业务源码目录严禁散落 `*_test.go`） |
 | `server/tests/contract/` | OpenAPI 与路由/错误信封契约测试 |
 | `server/docs/adr/` | 架构决策记录（ADR `0001~0008`：分层与消息、双库隔离、Outbox、分析 UV 时区、Atlas 版本化迁移、Redis 限流与 `429`、可观测与企微告警、应用容器镜像构建规范） |
-| `server/tests/validation/` | 全量自动门禁脚本（Go 格式、Ent 校验、PostgreSQL 与外部托管基础设施/容器镜像安全校验、导入边界、全仓中文注释、代码规模与嵌套深度、上下文键常量化与 Handler/路由约定 `check-handler-conventions.go`、OpenAPI 契约与状态码白名单、Wire 校验、密钥扫描、目录 README、CHANGELOG、流程日志与性能文档、前端规模门禁、前端交互与产品作用域刷新约定 `check-frontend-conventions.mjs`） |
+| `server/tests/validation/` | 全量自动门禁脚本（Go 格式、Ent 校验、PostgreSQL 与外部托管基础设施/容器镜像安全校验、导入与集中测试边界、全仓中文注释、Go 代码规模精准目录 20 文件与 `router*.go` 豁免、上下文键常量化与多 `router*.go` Handler/路由约定 `check-handler-conventions.go`、OpenAPI 契约支持通用 `:param` 与 `/open/v1`、Wire 校验、密钥扫描、核心目录 README 精准豁免、CHANGELOG、流程日志与性能文档、前端规模门禁含 SDK `types` 豁免、前端交互与产品作用域刷新约定 `check-frontend-conventions.mjs`） |
 
 ---
 

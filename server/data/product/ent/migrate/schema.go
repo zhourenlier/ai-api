@@ -377,6 +377,61 @@ var (
 		Columns:    SettingsColumns,
 		PrimaryKey: []*schema.Column{SettingsColumns[0]},
 	}
+	// SmsSendLogsColumns holds the columns for the "sms_send_logs" table.
+	SmsSendLogsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "message_id", Type: field.TypeString, Size: 64},
+		{Name: "correlation_id", Type: field.TypeString, Size: 64, Default: ""},
+		{Name: "phone", Type: field.TypeString, Size: 32},
+		{Name: "scene", Type: field.TypeString, Size: 32},
+		{Name: "provider", Type: field.TypeString, Size: 32},
+		{Name: "sign_name", Type: field.TypeString, Size: 64, Default: ""},
+		{Name: "template_id", Type: field.TypeString, Size: 64, Default: ""},
+		{Name: "status", Type: field.TypeInt, SchemaType: map[string]string{"postgres": "smallint"}},
+		{Name: "retry_count", Type: field.TypeInt, Default: 0, SchemaType: map[string]string{"postgres": "smallint"}},
+		{Name: "duration_ms", Type: field.TypeInt64, Default: 0},
+		{Name: "provider_request_id", Type: field.TypeString, Size: 128, Default: ""},
+		{Name: "provider_serial_no", Type: field.TypeString, Size: 128, Default: ""},
+		{Name: "error_code", Type: field.TypeString, Size: 64, Default: ""},
+		{Name: "error_message", Type: field.TypeString, Size: 512, Default: ""},
+		{Name: "created_at", Type: field.TypeTime},
+	}
+	// SmsSendLogsTable holds the schema information for the "sms_send_logs" table.
+	SmsSendLogsTable = &schema.Table{
+		Name:       "sms_send_logs",
+		Columns:    SmsSendLogsColumns,
+		PrimaryKey: []*schema.Column{SmsSendLogsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "smssendlog_created_at_id",
+				Unique:  false,
+				Columns: []*schema.Column{SmsSendLogsColumns[15], SmsSendLogsColumns[0]},
+			},
+			{
+				Name:    "smssendlog_phone_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{SmsSendLogsColumns[3], SmsSendLogsColumns[15]},
+			},
+			{
+				Name:    "smssendlog_status_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{SmsSendLogsColumns[8], SmsSendLogsColumns[15]},
+			},
+			{
+				Name:    "smssendlog_message_id_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{SmsSendLogsColumns[1], SmsSendLogsColumns[15]},
+			},
+			{
+				Name:    "smssendlog_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{SmsSendLogsColumns[15]},
+				Annotation: &entsql.IndexAnnotation{
+					Type: "BRIN",
+				},
+			},
+		},
+	}
 	// SourcesColumns holds the columns for the "sources" table.
 	SourcesColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
@@ -826,6 +881,7 @@ var (
 		PlansTable,
 		ProcessedMessagesTable,
 		SettingsTable,
+		SmsSendLogsTable,
 		SourcesTable,
 		SourceDailyStatsTable,
 		SourceEventLogsTable,
@@ -842,6 +898,9 @@ var (
 )
 
 func init() {
+	SmsSendLogsTable.Annotation = &entsql.Annotation{
+		Table: "sms_send_logs",
+	}
 	UserPointsTable.Annotation = &entsql.Annotation{
 		Table: "user_points",
 	}

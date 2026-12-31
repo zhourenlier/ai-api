@@ -46,15 +46,24 @@ func (m *memoryProcessedRepo) MarkProcessed(_ context.Context, consumerName, mes
 }
 
 type stubSMSSender struct {
-	calls int
-	last  sms.Message
-	err   error
+	provider string
+	calls    int
+	last     sms.Message
+	result   sms.SendResult
+	err      error
 }
 
-func (s *stubSMSSender) Send(_ context.Context, msg sms.Message) error {
+func (s *stubSMSSender) Provider() string {
+	if s.provider != "" {
+		return s.provider
+	}
+	return conf.SMSProviderLog
+}
+
+func (s *stubSMSSender) Send(_ context.Context, msg sms.Message) (sms.SendResult, error) {
 	s.calls++
 	s.last = msg
-	return s.err
+	return s.result, s.err
 }
 
 type stubSmsService struct {
@@ -142,7 +151,7 @@ func TestLogSenderLogsPlaintextCodeAndValidatesInput(t *testing.T) {
 	var buf bytes.Buffer
 	logger := slog.New(slog.NewJSONHandler(&buf, nil))
 	sender := sms.NewLogSender(logger, true)
-	if err := sender.Send(context.Background(), sms.Message{
+	if _, err := sender.Send(context.Background(), sms.Message{
 		MessageID:     "msg-sms-1",
 		ProductID:     7,
 		ProductKey:    "test",
@@ -159,7 +168,7 @@ func TestLogSenderLogsPlaintextCodeAndValidatesInput(t *testing.T) {
 	}
 	var maskedBuf bytes.Buffer
 	maskedSender := sms.NewLogSender(slog.New(slog.NewJSONHandler(&maskedBuf, nil)), false)
-	if err := maskedSender.Send(context.Background(), sms.Message{
+	if _, err := maskedSender.Send(context.Background(), sms.Message{
 		MessageID: "msg-sms-2",
 		Phone:     "13800138000",
 		Scene:     sharedmodel.SmsSceneBind,
@@ -170,7 +179,7 @@ func TestLogSenderLogsPlaintextCodeAndValidatesInput(t *testing.T) {
 	if strings.Contains(maskedBuf.String(), "112233") || !strings.Contains(maskedBuf.String(), "[MASKED]") {
 		t.Fatalf("expected masked code in log when logCodeEnabled=false, got: %s", maskedBuf.String())
 	}
-	if err := sender.Send(context.Background(), sms.Message{Phone: "", Scene: "login", Code: "123456"}); !sms.IsPermanent(err) {
+	if _, err := sender.Send(context.Background(), sms.Message{Phone: "", Scene: "login", Code: "123456"}); !sms.IsPermanent(err) {
 		t.Fatalf("expected permanent error for missing phone, got %v", err)
 	}
 }

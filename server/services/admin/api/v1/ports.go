@@ -7,8 +7,14 @@ import (
 )
 
 type AuthService interface {
-	Login(context.Context, string, string, model.RequestMeta) (string, model.Principal, error)
+	Login(context.Context, string, string, string, model.RequestMeta) (model.LoginResult, error)
+	LoginTotp(context.Context, string, string, model.RequestMeta) (model.LoginResult, error)
 	Logout(context.Context, model.Principal, model.RequestMeta) error
+	GetMySecurity(context.Context, int) (model.AdminSecurityStatus, error)
+	ChangeMyPassword(context.Context, int, string, string) error
+	SetupMyTOTP(context.Context, int) (model.TOTPSetupView, error)
+	EnableMyTOTP(context.Context, int, string) error
+	DisableMyTOTP(context.Context, int, string, string) error
 }
 
 type AdminService interface {
@@ -18,6 +24,8 @@ type AdminService interface {
 	Update(context.Context, int, model.AdminInput) (*model.Admin, error)
 	Delete(context.Context, int) error
 	ResetPassword(context.Context, int, string) error
+	ResetTOTP(context.Context, int) error
+	Unlock(context.Context, int) error
 }
 
 type AdminGroupService interface {
@@ -90,4 +98,11 @@ type PlanService interface {
 	Create(context.Context, int, model.PlanCreateInput) (model.Plan, error)
 	Update(context.Context, int, int, int, model.PlanUpdateInput) (model.Plan, error)
 	Delete(context.Context, int, int, int) error
+}
+
+// SMSService 定义管理端按产品 ID 查询短信发送流水及读写产品级短信覆盖配置的窄接口。
+type SMSService interface {
+	ListLogs(context.Context, int, model.SMSSendLogFilter, model.Page) ([]model.SMSSendLog, int, error)
+	GetSetting(context.Context, int) (model.ProductSMSSettingDetail, error)
+	UpdateSetting(context.Context, int, model.ProductSMSSetting, int) (model.ProductSMSSettingDetail, error)
 }

@@ -10,6 +10,7 @@ export type ApiErrorKind =
   | 'invalid-envelope'
   | 'network'
   | 'non-json'
+  | 'rate-limited'
   | 'server'
   | 'unauthorized';
 
@@ -19,6 +20,7 @@ export interface ApiErrorOptions {
   httpStatus: number;
   code: string;
   requestId: string;
+  retryAfterSeconds?: number | null;
   cause?: unknown;
 }
 
@@ -28,6 +30,7 @@ export class ApiError extends Error {
   readonly httpStatus: number;
   readonly code: string;
   readonly requestId: string;
+  readonly retryAfterSeconds: number | null;
   readonly cause?: unknown;
 
   constructor(options: ApiErrorOptions) {
@@ -37,7 +40,13 @@ export class ApiError extends Error {
     this.httpStatus = options.httpStatus;
     this.code = options.code;
     this.requestId = options.requestId;
+    this.retryAfterSeconds = options.retryAfterSeconds ?? null;
     this.cause = options.cause;
+  }
+
+  /** 判断当前异常是否为服务端 HTTP 429 限流或配额超限响应。 */
+  get isRateLimited(): boolean {
+    return this.httpStatus === 429;
   }
 }
 

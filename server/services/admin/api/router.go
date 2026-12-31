@@ -14,6 +14,7 @@ type RouteMiddlewares struct {
 	Authorize      func(string) gin.HandlerFunc
 	Audit          func(string, string, string) gin.HandlerFunc
 	ResolveProduct gin.HandlerFunc
+	RateLimit      gin.HandlerFunc
 }
 
 // authorizeOrNoop 返回单路由权限校验构造函数；当未注入 Authorize（如局部单测）时安全回退为空放行中间件。
@@ -32,7 +33,7 @@ func (m RouteMiddlewares) auditAuth(permission, action, targetType string, handl
 	if m.Audit != nil {
 		chain = append(chain, m.Audit(permission, action, targetType))
 	}
-	if m.Authorize != nil {
+	if m.Authorize != nil && permission != "" {
 		chain = append(chain, m.Authorize(permission))
 	}
 	chain = append(chain, handler)
@@ -47,7 +48,7 @@ func RegisterRoutes(
 	middlewares RouteMiddlewares,
 ) {
 	base := router.Group("/admin/v1")
-	registerPublicRoutes(router, base, health, servers)
+	registerPublicRoutes(router, base, health, servers, middlewares.RateLimit)
 	if servers == nil {
 		return
 	}
@@ -65,8 +66,8 @@ func RegisterRoutes(
 	registerProductScopedAuthRoutes(productScoped, servers, middlewares)
 }
 
-// registerPublicRoutes 注册管理端无需登录授权的公开路由（健康检查与管理员登录）。
-func registerPublicRoutes(router *gin.Engine, base *gin.RouterGroup, health *httpmw.Health, servers *v1.Servers) {
+// registerPublicRoutes 注册管理端无需登录授权的公开路由（健康检查与管理员登录，登录挂载限流）。
+func registerPublicRoutes(router *gin.Engine, base *gin.RouterGroup, health *httpmw.Health, servers *v1.Servers, rateLimit gin.HandlerFunc) {
 	healthHandler := func(ctx *gin.Context) {
 		httpx.Success(ctx, struct {
 			Service string `json:"service"`
@@ -76,7 +77,13 @@ func registerPublicRoutes(router *gin.Engine, base *gin.RouterGroup, health *htt
 	router.GET("/admin/v1/health", healthHandler)
 
 	if servers != nil && servers.Auth != nil {
-		base.POST("/auth/login", servers.Auth.Login)
+		if rateLimit != nil {
+			base.POST("/auth/login", rateLimit, servers.Auth.Login)
+			base.POST("/auth/login/totp", rateLimit, servers.Auth.LoginTotp)
+		} else {
+			base.POST("/auth/login", servers.Auth.Login)
+			base.POST("/auth/login/totp", servers.Auth.LoginTotp)
+		}
 	}
 }
 
@@ -91,8 +98,17 @@ func registerPlatformAuthRoutes(
 	if servers.Auth != nil {
 		authenticated.POST("/auth/logout", servers.Auth.Logout)
 		authenticated.GET("/auth/me", servers.Auth.Me)
+		authenticated.GET("/auth/security", servers.Auth.GetMySecurity)
+		authenticated.POST("/auth/password", middlewares.auditAuth("", "admin.change-password", "admin_security", servers.Auth.ChangeMyPassword)...)
+		authenticated.POST("/auth/security/totp/setup", middlewares.auditAuth("", "admin.totp-setup", "admin_security", servers.Auth.SetupMyTOTP)...)
+		authenticated.POST("/auth/security/totp/enable", middlewares.auditAuth("", "admin.totp-enable", "admin_security", servers.Auth.EnableMyTOTP)...)
+		authenticated.POST("/auth/security/totp/disable", middlewares.auditAuth("", "admin.totp-disable", "admin_security", servers.Auth.DisableMyTOTP)...)
 	}
-	authenticated.POST("/batch/query", v1.NewBatchQueryHandler(router))
+	if middlewares.RateLimit != nil {
+		authenticated.POST("/batch/query", middlewares.RateLimit, v1.NewBatchQueryHandler(router))
+	} else {
+		authenticated.POST("/batch/query", v1.NewBatchQueryHandler(router))
+	}
 	if servers.Permission != nil {
 		authenticated.GET("/permissions", authorize("system.permission.read"), servers.Permission.List)
 	}
@@ -103,6 +119,8 @@ func registerPlatformAuthRoutes(
 		authenticated.PATCH("/admins/:id", middlewares.auditAuth("system.admin.update", "admin.update", "admin", servers.Admin.Update)...)
 		authenticated.DELETE("/admins/:id", middlewares.auditAuth("system.admin.delete", "admin.delete", "admin", servers.Admin.Delete)...)
 		authenticated.POST("/admins/:id/reset-password", middlewares.auditAuth("system.admin.update", "admin.reset-password", "admin", servers.Admin.ResetPassword)...)
+		authenticated.POST("/admins/:id/reset-totp", middlewares.auditAuth("system.admin.update", "admin.reset-totp", "admin", servers.Admin.ResetTOTP)...)
+		authenticated.POST("/admins/:id/unlock", middlewares.auditAuth("system.admin.update", "admin.unlock", "admin", servers.Admin.Unlock)...)
 	}
 	if servers.AdminGroup != nil {
 		authenticated.GET("/admin-groups", authorize("system.admin-group.read"), servers.AdminGroup.List)
@@ -171,6 +189,11 @@ func registerProductScopedAuthRoutes(productScoped *gin.RouterGroup, servers *v1
 	if servers.ProductSetting != nil {
 		productScoped.GET("/product-settings/auth", authorize("product.setting.read"), servers.ProductSetting.GetAuth)
 		productScoped.PATCH("/product-settings/auth", middlewares.auditAuth("product.setting.update", "product-setting.update", "product_setting", servers.ProductSetting.UpdateAuth)...)
+	}
+	if servers.SMS != nil {
+		productScoped.GET("/sms-logs", authorize("product.sms.read"), servers.SMS.ListLogs)
+		productScoped.GET("/product-settings/sms", authorize("product.setting.read"), servers.SMS.GetSetting)
+		productScoped.PATCH("/product-settings/sms", middlewares.auditAuth("product.setting.update", "product-sms-setting.update", "product_setting", servers.SMS.UpdateSetting)...)
 	}
 	if servers.OAuthApp != nil {
 		productScoped.GET("/product-settings/oauth", authorize("product.setting.read"), servers.OAuthApp.GetProductSetting)

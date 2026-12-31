@@ -18,6 +18,7 @@ export function createFetchHttpClient(fetcher: typeof fetch): HttpClient {
         status: response.status,
         ok: response.ok,
         json: () => response.json(),
+        getHeader: (name: string) => response.headers?.get(name) ?? null,
       };
     },
   };

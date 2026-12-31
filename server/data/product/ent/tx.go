@@ -34,6 +34,8 @@ type Tx struct {
 	ProcessedMessage *ProcessedMessageClient
 	// Setting is the client for interacting with the Setting builders.
 	Setting *SettingClient
+	// SmsSendLog is the client for interacting with the SmsSendLog builders.
+	SmsSendLog *SmsSendLogClient
 	// Source is the client for interacting with the Source builders.
 	Source *SourceClient
 	// SourceDailyStat is the client for interacting with the SourceDailyStat builders.
@@ -199,6 +201,7 @@ func (tx *Tx) init() {
 	tx.Plan = NewPlanClient(tx.config)
 	tx.ProcessedMessage = NewProcessedMessageClient(tx.config)
 	tx.Setting = NewSettingClient(tx.config)
+	tx.SmsSendLog = NewSmsSendLogClient(tx.config)
 	tx.Source = NewSourceClient(tx.config)
 	tx.SourceDailyStat = NewSourceDailyStatClient(tx.config)
 	tx.SourceEventLog = NewSourceEventLogClient(tx.config)

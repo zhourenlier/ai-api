@@ -14,6 +14,8 @@ type AuthRepository interface {
 	CreateSession(context.Context, int, string, string, string, time.Time) error
 	ValidateSession(context.Context, string, int) error
 	RevokeSession(context.Context, string) error
+	UpdatePassword(context.Context, int, string) error
+	UpdateTOTP(context.Context, int, string, bool) error
 }
 
 type authRepository struct {
@@ -58,4 +60,14 @@ func (r *authRepository) ValidateSession(ctx context.Context, jti string, adminI
 // RevokeSession 撤销当前会话。
 func (r *authRepository) RevokeSession(ctx context.Context, jti string) error {
 	return mapMutationError(r.sessions.Revoke(ctx, jti))
+}
+
+// UpdatePassword 持久化管理员新密码哈希、记录改密时间并递增令牌版本。
+func (r *authRepository) UpdatePassword(ctx context.Context, adminID int, hash string) error {
+	return mapMutationError(r.admins.ResetPassword(ctx, adminID, hash))
+}
+
+// UpdateTOTP 持久化管理员加密后的 TOTP 密钥与启用开关。
+func (r *authRepository) UpdateTOTP(ctx context.Context, adminID int, secretEnc string, enabled bool) error {
+	return mapMutationError(r.admins.UpdateTOTP(ctx, adminID, secretEnc, enabled))
 }

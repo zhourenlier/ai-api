@@ -68,6 +68,11 @@ func (d *ProductData) UserOperationLogs() *UserOperationLogProvider {
 	return &UserOperationLogProvider{client: d.client}
 }
 
+// SMSSendLogs 返回当前产品子库 sms_send_logs 按月分区短信发送流水表级 Provider。
+func (d *ProductData) SMSSendLogs() *SMSSendLogProvider {
+	return &SMSSendLogProvider{client: d.client, sqlDB: d.sqlDB}
+}
+
 // UserSessions 返回当前产品子库 user_sessions 登录会话表级 Provider。
 func (d *ProductData) UserSessions() *UserSessionProvider {
 	return &UserSessionProvider{client: d.client, sqlDB: d.sqlDB}

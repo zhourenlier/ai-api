@@ -14,6 +14,8 @@ const (
 	SettingKeyPaymentChannels = "payment_channels"
 	// SettingKeyPoints 标识产品子库 settings 表中保存活动积分持有上限与刷新有效天数规则的配置键。
 	SettingKeyPoints = "points"
+	// SettingKeySMS 标识产品子库 settings 表中保存产品级短信签名与场景模板覆盖的配置键。
+	SettingKeySMS = "sms"
 
 	// DefaultActivityPointsMaxCenti 表示未配置时默认的活动积分持有上限（1000 积分 = 100000 centi）。
 	DefaultActivityPointsMaxCenti int64 = 1000 * PointScale
@@ -230,6 +232,54 @@ func ValidatePointsSetting(setting PointsSetting) string {
 	}
 	if setting.ActivityExpireDays < 1 || setting.ActivityExpireDays > MaxActivityPointsExpireDays {
 		return "活动积分有效天数必须在 1~3650 之间"
+	}
+	return ""
+}
+
+// SMSSceneSetting 描述单个短信业务场景的产品级签名与模板覆盖配置（留空自动回退全局默认）。
+type SMSSceneSetting struct {
+	TemplateID string `json:"template_id"`
+	SignName   string `json:"sign_name"`
+}
+
+// SMSScenesSetting 聚合 login 与 bind 两个业务场景的产品级短信模板覆盖。
+type SMSScenesSetting struct {
+	Login SMSSceneSetting `json:"login"`
+	Bind  SMSSceneSetting `json:"bind"`
+}
+
+// SMSSetting 描述产品子库 settings.sms 表中保存的产品默认签名与各场景模板覆盖配置。
+type SMSSetting struct {
+	SignName string           `json:"sign_name"`
+	Scenes   SMSScenesSetting `json:"scenes"`
+}
+
+// DefaultSMSSetting 返回未配置时的空产品短信覆盖配置（全部留空，回退至全局默认配置）。
+func DefaultSMSSetting() SMSSetting {
+	return SMSSetting{}
+}
+
+// NormalizeSMSSetting 清洗产品短信签名与场景模板覆盖配置的首尾空白字符。
+func NormalizeSMSSetting(setting SMSSetting) SMSSetting {
+	setting.SignName = strings.TrimSpace(setting.SignName)
+	setting.Scenes.Login.TemplateID = strings.TrimSpace(setting.Scenes.Login.TemplateID)
+	setting.Scenes.Login.SignName = strings.TrimSpace(setting.Scenes.Login.SignName)
+	setting.Scenes.Bind.TemplateID = strings.TrimSpace(setting.Scenes.Bind.TemplateID)
+	setting.Scenes.Bind.SignName = strings.TrimSpace(setting.Scenes.Bind.SignName)
+	return setting
+}
+
+// ValidateSMSSetting 校验管理端提交的产品短信签名与场景模板覆盖长度合法性，空串代表清除覆盖回退全局。
+func ValidateSMSSetting(setting SMSSetting) string {
+	setting = NormalizeSMSSetting(setting)
+	if len([]rune(setting.SignName)) > 64 {
+		return "产品默认短信签名长度不能超过 64 个字符"
+	}
+	if len([]rune(setting.Scenes.Login.SignName)) > 64 || len([]rune(setting.Scenes.Bind.SignName)) > 64 {
+		return "场景独立短信签名长度不能超过 64 个字符"
+	}
+	if len(setting.Scenes.Login.TemplateID) > 64 || len(setting.Scenes.Bind.TemplateID) > 64 {
+		return "场景短信模板编码长度不能超过 64 个字符"
 	}
 	return ""
 }

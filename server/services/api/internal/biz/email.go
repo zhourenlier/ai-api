@@ -38,6 +38,7 @@ type EmailUsecase struct {
 	cfg       conf.Email
 	location  *time.Location
 	metrics   *observability.Metrics
+	rateGuard *IdentityRateGuard
 }
 
 // NewEmailUsecase 创建统一邮件发送与验证码核验业务用例。
@@ -48,6 +49,7 @@ func NewEmailUsecase(
 	publisher EmailEventPublisher,
 	cfg *conf.Configs,
 	metrics *observability.Metrics,
+	rateGuard *IdentityRateGuard,
 ) *EmailUsecase {
 	emailCfg := conf.Email{
 		Provider:           conf.EmailProviderLog,
@@ -91,6 +93,7 @@ func NewEmailUsecase(
 		cfg:       emailCfg,
 		location:  loc,
 		metrics:   metrics,
+		rateGuard: rateGuard,
 	}
 }
 
@@ -109,6 +112,9 @@ func (u *EmailUsecase) Send(ctx context.Context, target model.ProductTarget, inp
 		return model.EmailSendResult{}, model.NewError(model.ErrorInvalid, "INVALID_IDEMPOTENCY_KEY", msg)
 	}
 	if err := u.checkScenePreconditions(ctx, target.ID, scene, addr, input.UserID); err != nil {
+		return model.EmailSendResult{}, err
+	}
+	if err := u.rateGuard.Check(ctx, target.ID, "email_send", "email", addr, input.SkipCaptcha); err != nil {
 		return model.EmailSendResult{}, err
 	}
 	if err := u.captcha.ConsumeTicket(ctx, target.ID, input.DeviceCode, input.CaptchaTicket, input.SkipCaptcha); err != nil {

@@ -163,3 +163,30 @@ func (p *SettingProvider) SavePoints(ctx context.Context, value sharedmodel.Poin
 	}
 	return normalized, nil
 }
+
+// GetSMS 读取当前产品子库的短信签名与场景模板覆盖配置，缺失时返回空覆盖配置。
+func (p *SettingProvider) GetSMS(ctx context.Context) (sharedmodel.SMSSetting, error) {
+	return getJSONSetting(ctx, p.client, sharedmodel.SettingKeySMS, sharedmodel.DefaultSMSSetting, sharedmodel.NormalizeSMSSetting)
+}
+
+// SaveSMS 幂等写入或更新当前产品子库的短信签名与场景模板覆盖配置。
+func (p *SettingProvider) SaveSMS(ctx context.Context, value sharedmodel.SMSSetting, updatedBy *int) (sharedmodel.SMSSetting, error) {
+	normalized := sharedmodel.NormalizeSMSSetting(value)
+	payload := map[string]any{
+		"sign_name": normalized.SignName,
+		"scenes": map[string]any{
+			"login": map[string]any{
+				"template_id": normalized.Scenes.Login.TemplateID,
+				"sign_name":   normalized.Scenes.Login.SignName,
+			},
+			"bind": map[string]any{
+				"template_id": normalized.Scenes.Bind.TemplateID,
+				"sign_name":   normalized.Scenes.Bind.SignName,
+			},
+		},
+	}
+	if err := saveJSONSetting(ctx, p.client, sharedmodel.SettingKeySMS, payload, updatedBy); err != nil {
+		return sharedmodel.SMSSetting{}, err
+	}
+	return normalized, nil
+}

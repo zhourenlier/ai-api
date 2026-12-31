@@ -81,8 +81,25 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    /** 管理员登录 */
+    /** 管理员登录（支持可选 2FA 一步或两步登录） */
     post: operations['loginAdmin'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/v1/auth/login/totp': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** 管理员两步登录 TOTP 动态码核验 */
+    post: operations['loginAdminTotp'];
     delete?: never;
     options?: never;
     head?: never;
@@ -117,6 +134,91 @@ export interface paths {
     get: operations['getCurrentAdmin'];
     put?: never;
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/v1/auth/security': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** 获取当前管理员安全状态（2FA/改密提醒/IP白名单） */
+    get: operations['getMyAdminSecurity'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/v1/auth/password': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** 当前管理员自助修改密码 */
+    post: operations['changeMyAdminPassword'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/v1/auth/security/totp/setup': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** 生成谷歌验证器绑定密钥与扫码 URI */
+    post: operations['setupMyAdminTotp'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/v1/auth/security/totp/enable': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** 校验 6 位动态码并启用谷歌验证器 */
+    post: operations['enableMyAdminTotp'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/v1/auth/security/totp/disable': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** 校验密码与动态码后关闭谷歌验证器 */
+    post: operations['disableMyAdminTotp'];
     delete?: never;
     options?: never;
     head?: never;
@@ -209,6 +311,44 @@ export interface paths {
     put?: never;
     /** 重置管理员密码 */
     post: operations['resetAdminPassword'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/v1/admins/{id}/reset-totp': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components['parameters']['ResourceID'];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** 重置普通管理员两步验证绑定 */
+    post: operations['resetAdminTotp'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/v1/admins/{id}/unlock': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components['parameters']['ResourceID'];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** 解除管理员登录失败锁定 */
+    post: operations['unlockAdmin'];
     delete?: never;
     options?: never;
     head?: never;
@@ -2307,6 +2447,41 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/admin/v1/sms-logs': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** 分页查询当前产品子库脱敏短信发送记录（手机号恒脱敏，支持按完整手机号精确筛选） */
+    get: operations['listAdminSmsLogs'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/v1/product-settings/sms': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** 查询当前产品级短信签名与场景模板覆盖配置（附带全局只读默认配置及合并生效视图，绝不返回 AK/SK） */
+    get: operations['getProductSmsSetting'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** 更新当前产品级短信签名与场景模板覆盖（空串清除覆盖回退全局默认，写后失效 Redis 缓存） */
+    patch: operations['updateProductSmsSetting'];
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2320,6 +2495,26 @@ export interface components {
       username: string;
       /** Format: password */
       password: string;
+      /** @description 可选：6 位谷歌验证器动态码（一步登录） */
+      totpCode?: string;
+    };
+    LoginTotpRequest: {
+      challengeToken: string;
+      totpCode: string;
+    };
+    ChangeMyPasswordRequest: {
+      /** Format: password */
+      oldPassword: string;
+      /** Format: password */
+      newPassword: string;
+    };
+    EnableTotpRequest: {
+      totpCode: string;
+    };
+    DisableTotpRequest: {
+      /** Format: password */
+      password: string;
+      totpCode: string;
     };
     AdminCreateRequest: {
       username: string;
@@ -2359,7 +2554,25 @@ export interface components {
       id: number;
       username: string;
       displayName: string;
+      totpEnabled?: boolean;
+      passwordExpired?: boolean;
+      passwordAgeDays?: number;
+      passwordMaxAgeDays?: number;
       permissions: string[];
+    };
+    AdminSecurityStatus: {
+      totpEnabled: boolean;
+      /** Format: date-time */
+      passwordChangedAt?: string | null;
+      passwordAgeDays: number;
+      passwordMaxAgeDays: number;
+      passwordExpired: boolean;
+      ipWhitelistEnabled: boolean;
+    };
+    TotpSetup: {
+      secret: string;
+      otpauthUri: string;
+      issuer: string;
     };
     GroupReference: {
       id: number;
@@ -2376,6 +2589,10 @@ export interface components {
        */
       status: 0 | 1 | 2;
       isRoot: boolean;
+      totpEnabled?: boolean;
+      locked?: boolean;
+      /** Format: date-time */
+      passwordChangedAt?: string | null;
       groupIds: number[];
       groups: components['schemas']['GroupReference'][];
       /** Format: date-time */
@@ -2450,9 +2667,17 @@ export interface components {
     };
     LoginResponse: components['schemas']['BaseEnvelope'] & {
       data: {
-        accessToken: string;
-        admin: components['schemas']['Principal'];
+        accessToken?: string;
+        admin?: components['schemas']['Principal'];
+        requiresTotp?: boolean;
+        challengeToken?: string;
       };
+    };
+    AdminSecurityStatusEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['AdminSecurityStatus'];
+    };
+    TotpSetupEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['TotpSetup'];
     };
     PrincipalEnvelope: components['schemas']['BaseEnvelope'] & {
       data: components['schemas']['Principal'];
@@ -4460,6 +4685,83 @@ export interface components {
     PointOpBriefEnvelope: components['schemas']['BaseEnvelope'] & {
       data: components['schemas']['PointOpBrief'];
     };
+    AdminSmsLogItem: {
+      id: number;
+      messageId: string;
+      correlationId: string;
+      phone: string;
+      /** @enum {string} */
+      scene: 'login' | 'bind';
+      /** @enum {string} */
+      provider: 'log' | 'aliyun' | 'tencent';
+      signName: string;
+      templateId: string;
+      /** @enum {integer} */
+      status: 1 | 2 | 3;
+      retryCount: number;
+      /** Format: int64 */
+      durationMs: number;
+      providerRequestId: string;
+      providerSerialNo: string;
+      errorCode: string;
+      errorMessage: string;
+      /** Format: date-time */
+      createdAt: string;
+    };
+    AdminSmsLogListEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: {
+        items: components['schemas']['AdminSmsLogItem'][];
+        total: number;
+        page: number;
+        pageSize: number;
+      };
+    };
+    AdminSmsSceneSetting: {
+      templateId: string;
+      signName: string;
+    };
+    AdminSmsScenesSetting: {
+      login: components['schemas']['AdminSmsSceneSetting'];
+      bind: components['schemas']['AdminSmsSceneSetting'];
+    };
+    AdminProductSmsSetting: {
+      signName: string;
+      scenes: components['schemas']['AdminSmsScenesSetting'];
+    };
+    AdminGlobalSmsDefaults: {
+      /** @enum {string} */
+      provider: 'log' | 'aliyun' | 'tencent';
+      signName: string;
+      scenes: components['schemas']['AdminSmsScenesSetting'];
+    };
+    AdminEffectiveSmsScene: {
+      signName: string;
+      templateId: string;
+    };
+    AdminEffectiveSmsScenes: {
+      login: components['schemas']['AdminEffectiveSmsScene'];
+      bind: components['schemas']['AdminEffectiveSmsScene'];
+    };
+    AdminProductSmsSettingDetail: {
+      product: components['schemas']['AdminProductSmsSetting'];
+      global: components['schemas']['AdminGlobalSmsDefaults'];
+      effective: components['schemas']['AdminEffectiveSmsScenes'];
+    };
+    AdminProductSmsSettingDetailEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['AdminProductSmsSettingDetail'];
+    };
+    AdminSmsSceneSettingPatch: {
+      templateId?: string;
+      signName?: string;
+    };
+    AdminSmsScenesSettingPatch: {
+      login?: components['schemas']['AdminSmsSceneSettingPatch'];
+      bind?: components['schemas']['AdminSmsSceneSettingPatch'];
+    };
+    AdminProductSmsSettingUpdateRequest: {
+      signName?: string;
+      scenes?: components['schemas']['AdminSmsScenesSettingPatch'];
+    };
   };
   responses: {
     /** @description 服务正常 */
@@ -4496,6 +4798,24 @@ export interface components {
       };
       content: {
         'application/json': components['schemas']['PrincipalEnvelope'];
+      };
+    };
+    /** @description 当前管理员安全中心状态 */
+    AdminSecurityStatus: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['AdminSecurityStatusEnvelope'];
+      };
+    };
+    /** @description 谷歌验证器绑定密钥与扫码 URI */
+    TotpSetup: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['TotpSetupEnvelope'];
       };
     };
     /** @description 管理员 */
@@ -5045,6 +5365,29 @@ export interface operations {
       200: components['responses']['Login'];
       400: components['responses']['BadRequest'];
       401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      429: components['responses']['TooManyRequests'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  loginAdminTotp: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['LoginTotpRequest'];
+      };
+    };
+    responses: {
+      200: components['responses']['Login'];
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      429: components['responses']['TooManyRequests'];
       500: components['responses']['InternalError'];
     };
   };
@@ -5076,6 +5419,95 @@ export interface operations {
       500: components['responses']['InternalError'];
     };
   };
+  getMyAdminSecurity: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components['responses']['AdminSecurityStatus'];
+      401: components['responses']['Unauthorized'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  changeMyAdminPassword: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ChangeMyPasswordRequest'];
+      };
+    };
+    responses: {
+      200: components['responses']['Empty'];
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  setupMyAdminTotp: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components['responses']['TotpSetup'];
+      401: components['responses']['Unauthorized'];
+      409: components['responses']['Conflict'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  enableMyAdminTotp: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['EnableTotpRequest'];
+      };
+    };
+    responses: {
+      200: components['responses']['Empty'];
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      500: components['responses']['InternalError'];
+      503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  disableMyAdminTotp: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DisableTotpRequest'];
+      };
+    };
+    responses: {
+      200: components['responses']['Empty'];
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      409: components['responses']['Conflict'];
+      500: components['responses']['InternalError'];
+    };
+  };
   adminBatchQuery: {
     parameters: {
       query?: never;
@@ -5092,6 +5524,7 @@ export interface operations {
       200: components['responses']['BatchQuery'];
       400: components['responses']['BadRequest'];
       401: components['responses']['Unauthorized'];
+      429: components['responses']['TooManyRequests'];
       500: components['responses']['InternalError'];
     };
   };
@@ -5228,6 +5661,42 @@ export interface operations {
     responses: {
       200: components['responses']['Empty'];
       400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  resetAdminTotp: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components['parameters']['ResourceID'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components['responses']['Empty'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  unlockAdmin: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components['parameters']['ResourceID'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components['responses']['Empty'];
       401: components['responses']['Unauthorized'];
       403: components['responses']['Forbidden'];
       404: components['responses']['NotFound'];
@@ -6779,6 +7248,7 @@ export interface operations {
       200: components['responses']['OAuthAuthorize'];
       400: components['responses']['BadRequest'];
       404: components['responses']['NotFound'];
+      429: components['responses']['TooManyRequests'];
       500: components['responses']['InternalError'];
       503: components['responses']['ServiceUnavailable'];
     };
@@ -6809,6 +7279,7 @@ export interface operations {
       403: components['responses']['Forbidden'];
       404: components['responses']['NotFound'];
       409: components['responses']['Conflict'];
+      429: components['responses']['TooManyRequests'];
       500: components['responses']['InternalError'];
       503: components['responses']['ServiceUnavailable'];
     };
@@ -6839,6 +7310,7 @@ export interface operations {
       403: components['responses']['Forbidden'];
       404: components['responses']['NotFound'];
       409: components['responses']['Conflict'];
+      429: components['responses']['TooManyRequests'];
       500: components['responses']['InternalError'];
       503: components['responses']['ServiceUnavailable'];
     };
@@ -7013,6 +7485,7 @@ export interface operations {
       403: components['responses']['Forbidden'];
       404: components['responses']['NotFound'];
       409: components['responses']['Conflict'];
+      429: components['responses']['TooManyRequests'];
       500: components['responses']['InternalError'];
       503: components['responses']['ServiceUnavailable'];
     };
@@ -7043,6 +7516,7 @@ export interface operations {
       403: components['responses']['Forbidden'];
       404: components['responses']['NotFound'];
       409: components['responses']['Conflict'];
+      429: components['responses']['TooManyRequests'];
       500: components['responses']['InternalError'];
       503: components['responses']['ServiceUnavailable'];
     };
@@ -7066,6 +7540,7 @@ export interface operations {
       200: components['responses']['SlideCaptchaChallenge'];
       400: components['responses']['BadRequest'];
       404: components['responses']['NotFound'];
+      429: components['responses']['TooManyRequests'];
       500: components['responses']['InternalError'];
       503: components['responses']['ServiceUnavailable'];
     };
@@ -7094,6 +7569,7 @@ export interface operations {
       400: components['responses']['BadRequest'];
       401: components['responses']['Unauthorized'];
       404: components['responses']['NotFound'];
+      429: components['responses']['TooManyRequests'];
       500: components['responses']['InternalError'];
       503: components['responses']['ServiceUnavailable'];
     };
@@ -7124,6 +7600,7 @@ export interface operations {
       403: components['responses']['Forbidden'];
       404: components['responses']['NotFound'];
       409: components['responses']['Conflict'];
+      429: components['responses']['TooManyRequests'];
       500: components['responses']['InternalError'];
       503: components['responses']['ServiceUnavailable'];
     };
@@ -7154,6 +7631,7 @@ export interface operations {
       403: components['responses']['Forbidden'];
       404: components['responses']['NotFound'];
       409: components['responses']['Conflict'];
+      429: components['responses']['TooManyRequests'];
       500: components['responses']['InternalError'];
       503: components['responses']['ServiceUnavailable'];
     };
@@ -7184,6 +7662,7 @@ export interface operations {
       403: components['responses']['Forbidden'];
       404: components['responses']['NotFound'];
       409: components['responses']['Conflict'];
+      429: components['responses']['TooManyRequests'];
       500: components['responses']['InternalError'];
       503: components['responses']['ServiceUnavailable'];
     };
@@ -7214,6 +7693,7 @@ export interface operations {
       403: components['responses']['Forbidden'];
       404: components['responses']['NotFound'];
       409: components['responses']['Conflict'];
+      429: components['responses']['TooManyRequests'];
       500: components['responses']['InternalError'];
       503: components['responses']['ServiceUnavailable'];
     };
@@ -7243,6 +7723,7 @@ export interface operations {
       401: components['responses']['Unauthorized'];
       403: components['responses']['Forbidden'];
       404: components['responses']['NotFound'];
+      429: components['responses']['TooManyRequests'];
       500: components['responses']['InternalError'];
       503: components['responses']['ServiceUnavailable'];
     };
@@ -7530,6 +8011,7 @@ export interface operations {
       401: components['responses']['Unauthorized'];
       403: components['responses']['Forbidden'];
       404: components['responses']['NotFound'];
+      429: components['responses']['TooManyRequests'];
       500: components['responses']['InternalError'];
       503: components['responses']['ServiceUnavailable'];
     };
@@ -7593,6 +8075,7 @@ export interface operations {
       401: components['responses']['Unauthorized'];
       403: components['responses']['Forbidden'];
       404: components['responses']['NotFound'];
+      429: components['responses']['TooManyRequests'];
       500: components['responses']['InternalError'];
       503: components['responses']['ServiceUnavailable'];
     };
@@ -8385,6 +8868,7 @@ export interface operations {
       401: components['responses']['Unauthorized'];
       404: components['responses']['NotFound'];
       409: components['responses']['Conflict'];
+      429: components['responses']['TooManyRequests'];
       500: components['responses']['InternalError'];
       503: components['responses']['ServiceUnavailable'];
     };
@@ -8414,6 +8898,7 @@ export interface operations {
       401: components['responses']['Unauthorized'];
       404: components['responses']['NotFound'];
       409: components['responses']['Conflict'];
+      429: components['responses']['TooManyRequests'];
       500: components['responses']['InternalError'];
       503: components['responses']['ServiceUnavailable'];
     };
@@ -8520,6 +9005,7 @@ export interface operations {
       400: components['responses']['BadRequest'];
       401: components['responses']['Unauthorized'];
       403: components['responses']['Forbidden'];
+      429: components['responses']['TooManyRequests'];
       500: components['responses']['InternalError'];
       503: components['responses']['ServiceUnavailable'];
     };
@@ -8575,6 +9061,7 @@ export interface operations {
       401: components['responses']['Unauthorized'];
       403: components['responses']['Forbidden'];
       409: components['responses']['Conflict'];
+      429: components['responses']['TooManyRequests'];
       500: components['responses']['InternalError'];
       503: components['responses']['ServiceUnavailable'];
     };
@@ -8636,6 +9123,7 @@ export interface operations {
       403: components['responses']['Forbidden'];
       404: components['responses']['NotFound'];
       409: components['responses']['Conflict'];
+      429: components['responses']['TooManyRequests'];
       500: components['responses']['InternalError'];
       503: components['responses']['ServiceUnavailable'];
     };
@@ -8668,6 +9156,7 @@ export interface operations {
       400: components['responses']['BadRequest'];
       403: components['responses']['Forbidden'];
       404: components['responses']['NotFound'];
+      429: components['responses']['TooManyRequests'];
       500: components['responses']['InternalError'];
       503: components['responses']['ServiceUnavailable'];
     };
@@ -8697,6 +9186,7 @@ export interface operations {
       401: components['responses']['Unauthorized'];
       404: components['responses']['NotFound'];
       409: components['responses']['Conflict'];
+      429: components['responses']['TooManyRequests'];
       500: components['responses']['InternalError'];
       503: components['responses']['ServiceUnavailable'];
     };
@@ -9269,6 +9759,100 @@ export interface operations {
       404: components['responses']['NotFound'];
       500: components['responses']['InternalError'];
       503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  listAdminSmsLogs: {
+    parameters: {
+      query?: {
+        phone?: string;
+        scene?: 'login' | 'bind';
+        status?: 1 | 2 | 3;
+        provider?: 'log' | 'aliyun' | 'tencent';
+        messageId?: string;
+        startAt?: string;
+        endAt?: string;
+        page?: number;
+        pageSize?: number;
+      };
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description ok */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AdminSmsLogListEnvelope'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  getProductSmsSetting: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description ok */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AdminProductSmsSettingDetailEnvelope'];
+        };
+      };
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  updateProductSmsSetting: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AdminProductSmsSettingUpdateRequest'];
+      };
+    };
+    responses: {
+      /** @description ok */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AdminProductSmsSettingDetailEnvelope'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      500: components['responses']['InternalError'];
     };
   };
 }

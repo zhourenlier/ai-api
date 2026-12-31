@@ -4,4 +4,4 @@ package biz
 import "github.com/google/wire"
 
 // ProviderSet 聚合用户端业务用例供 Wire 依赖注入使用。
-var ProviderSet = wire.NewSet(NewAuthConfigUsecase, NewCaptchaUsecase, NewSmsUsecase, NewEmailUsecase, NewUserUsecase, NewOAuthUsecase, NewEventUsecase, NewStorageUsecase, NewPlanUsecase)
+var ProviderSet = wire.NewSet(NewIdentityRateGuard, NewAuthConfigUsecase, NewCaptchaUsecase, NewSmsUsecase, NewEmailUsecase, NewUserUsecase, NewOAuthUsecase, NewEventUsecase, NewStorageUsecase, NewPlanUsecase)

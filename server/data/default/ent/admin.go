@@ -29,6 +29,12 @@ type Admin struct {
 	IsRoot bool `json:"is_root,omitempty"`
 	// TokenVersion holds the value of the "token_version" field.
 	TokenVersion int `json:"token_version,omitempty"`
+	// TotpSecretEnc holds the value of the "totp_secret_enc" field.
+	TotpSecretEnc string `json:"-"`
+	// TotpEnabled holds the value of the "totp_enabled" field.
+	TotpEnabled bool `json:"totp_enabled,omitempty"`
+	// PasswordChangedAt holds the value of the "password_changed_at" field.
+	PasswordChangedAt *time.Time `json:"password_changed_at,omitempty"`
 	// DeletedAt holds the value of the "deleted_at" field.
 	DeletedAt *time.Time `json:"deleted_at,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
@@ -75,13 +81,13 @@ func (*Admin) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case admin.FieldIsRoot:
+		case admin.FieldIsRoot, admin.FieldTotpEnabled:
 			values[i] = new(sql.NullBool)
 		case admin.FieldID, admin.FieldStatus, admin.FieldTokenVersion:
 			values[i] = new(sql.NullInt64)
-		case admin.FieldUsername, admin.FieldDisplayName, admin.FieldPasswordHash:
+		case admin.FieldUsername, admin.FieldDisplayName, admin.FieldPasswordHash, admin.FieldTotpSecretEnc:
 			values[i] = new(sql.NullString)
-		case admin.FieldDeletedAt, admin.FieldCreatedAt, admin.FieldUpdatedAt:
+		case admin.FieldPasswordChangedAt, admin.FieldDeletedAt, admin.FieldCreatedAt, admin.FieldUpdatedAt:
 			values[i] = new(sql.NullTime)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -139,6 +145,25 @@ func (_m *Admin) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field token_version", values[i])
 			} else if value.Valid {
 				_m.TokenVersion = int(value.Int64)
+			}
+		case admin.FieldTotpSecretEnc:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field totp_secret_enc", values[i])
+			} else if value.Valid {
+				_m.TotpSecretEnc = value.String
+			}
+		case admin.FieldTotpEnabled:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field totp_enabled", values[i])
+			} else if value.Valid {
+				_m.TotpEnabled = value.Bool
+			}
+		case admin.FieldPasswordChangedAt:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field password_changed_at", values[i])
+			} else if value.Valid {
+				_m.PasswordChangedAt = new(time.Time)
+				*_m.PasswordChangedAt = value.Time
 			}
 		case admin.FieldDeletedAt:
 			if value, ok := values[i].(*sql.NullTime); !ok {
@@ -221,6 +246,16 @@ func (_m *Admin) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("token_version=")
 	builder.WriteString(fmt.Sprintf("%v", _m.TokenVersion))
+	builder.WriteString(", ")
+	builder.WriteString("totp_secret_enc=<sensitive>")
+	builder.WriteString(", ")
+	builder.WriteString("totp_enabled=")
+	builder.WriteString(fmt.Sprintf("%v", _m.TotpEnabled))
+	builder.WriteString(", ")
+	if v := _m.PasswordChangedAt; v != nil {
+		builder.WriteString("password_changed_at=")
+		builder.WriteString(v.Format(time.ANSIC))
+	}
 	builder.WriteString(", ")
 	if v := _m.DeletedAt; v != nil {
 		builder.WriteString("deleted_at=")

@@ -5,11 +5,14 @@ server:
     host: 127.0.0.1
     port: 8000
     mode: debug
+    # 仅填入真实反代/负载均衡内网 CIDR，留空则不信任外部伪造的 X-Forwarded-For
+    trusted_proxies: []
 admin:
   http:
     host: 127.0.0.1
     port: 8001
     mode: debug
+    trusted_proxies: []
 common:
   http:
     host: 127.0.0.1
@@ -131,6 +134,9 @@ worker:
       processed_messages:
         enabled: true
         retention_days: 30
+      sms_send_logs:
+        enabled: true
+        retention_days: 90
 analytics:
   timezone: Asia/Shanghai
   event_delays:
@@ -157,7 +163,30 @@ crypto:
   private_key_file: ""       # 示例: deploy/keys/crypto_private.pem（严禁提交至 Git）
 
 sms:
-  provider: "log"            # 当前默认 log（不调外部接口，结构化日志输出验证码，便于手动拿取）
+  provider: "log"            # log（结构化日志桩）| aliyun（阿里云短信 ACS3）| tencent（腾讯云短信 TC3）
+  http_timeout: 5s           # 外部短信网关 HTTP 单次请求超时
+  sign_name: ""              # 全局默认短信签名（产品子库未覆盖时自动回退）
+  scenes:
+    login:
+      template_id: ""        # 全局默认登录场景模板编码
+      sign_name: ""          # 可选：登录场景独立签名（留空回退全局 sign_name）
+    bind:
+      template_id: ""        # 全局默认绑定手机号场景模板编码
+      sign_name: ""          # 可选：绑定场景独立签名（留空回退全局 sign_name）
+  aliyun:
+    access_key_id: ""        # 留空自动继承一级 aliyun.access_key_id
+    access_key_secret: ""    # 留空自动继承一级 aliyun.access_key_secret
+    region: "cn-hangzhou"
+    endpoint: ""             # 仅 dev/local/test 联调允许覆盖；prod/production 强制使用官方 HTTPS 域名
+    code_param_key: "code"   # 阿里云模板验证码变量名，默认 code
+    expire_minutes_key: ""   # 可选：若模板含有效期变量（如 min），填变量名
+  tencent:
+    secret_id: ""            # 仅填写在本地私有 config.yaml，严禁提交至 Git
+    secret_key: ""           # 仅填写在本地私有 config.yaml，严禁提交至 Git
+    sdk_app_id: ""           # 腾讯云短信应用 SmsSdkAppId
+    region: "ap-guangzhou"
+    endpoint: ""             # 仅 dev/local/test 联调允许覆盖；prod/production 强制使用官方 HTTPS 域名
+    include_expire_minutes: false # 模板是否包含第 2 个有效期分钟数变量
   code_length: 6
   code_ttl: 5m
   resend_cooldown: 60s
@@ -235,3 +264,31 @@ volcengine:
     bucket: ""
   cdn:
     domain: ""
+
+# 全局限流与防刷策略（ADR 0006）：Redis 原子令牌桶，异常自动降级进程内 16 分片有界 LRU
+ratelimit:
+  enabled: true
+  dry_run: false            # 观察模式：设为 true 时仅记告警日志与指标，不实际拦截 429
+  local_shard_limit: 1024   # 降级内存限流每分片上限（16 分片总上限 16384）
+  local_fallback_ratio: 1.0 # 降级到本地时的配额折算比例（0 < ratio <= 1）
+  syskey_default:           # 内部受信任 sysKey 默认独立高额度（按 client_id）
+    limit: 600
+    window: 1m
+    burst: 120
+  rules: []                 # 留空使用内置 23 条安全默认规则，按 method + path 精确覆盖
+
+# 管理后台账号安全配置（ADMIN-SECURITY-001）
+admin_security:
+  ip_whitelist: []          # 可选：全局管理端允许访问的 IP 或 CIDR 列表（留空不限制）
+  lockout:
+    enabled: true           # 连续登录失败自动锁定
+    max_failures: 5         # 窗口内最大失败次数
+    window: 15m             # 失败计数窗口
+    lock_duration: 15m      # 锁定时长
+  password:
+    min_length: 12          # 密码最小长度（>=12）
+    min_char_classes: 3     # 至少包含大小写/数字/特殊字符中的几类（1~4）
+    max_age_days: 90        # 密码修改提醒周期（天），设为 0 关闭提醒
+  totp:
+    issuer: "SaaS Admin"    # 谷歌验证器中展示的签发名称
+    secret_key: ""          # TOTP 密钥 AES-GCM 加密主密钥（留空回退 oauth.secret_key / jwt_auth.key）

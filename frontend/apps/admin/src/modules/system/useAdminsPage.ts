@@ -7,6 +7,7 @@ import type { AdminClient, Admin, AdminStatus, GroupReference } from '@project/a
 import { ADMIN_ACTION_PERMISSIONS } from '../../navigation/admin-navigation';
 import { useAdminApi } from '../../app/services';
 import { ADMIN_STATUS } from '../../shared/status';
+import { runWithConfirm } from '../../shared/useConfirmMutation';
 import { useAdminSessionStore, type AdminSessionStore } from '../auth/session';
 
 interface AdminForm {
@@ -173,6 +174,32 @@ export function useAdminsPage(
     }
   }
 
+  async function resetTotp(admin: Admin) {
+    if (admin.isRoot || !canResetPassword.value) return;
+    await runWithConfirm({
+      title: `重置 ${admin.username} 的 2FA`,
+      message: '确认清除该管理员的谷歌验证器绑定？重置后对方可凭账号密码登录并重新绑定。',
+      confirmButtonText: '确认重置',
+      action: () => api.resetAdminTotp(admin.id).then(() => undefined),
+      successMessage: `已重置 ${admin.username} 的 2FA 绑定`,
+      onSuccess: load,
+      errorRef: error,
+    });
+  }
+
+  async function unlock(admin: Admin) {
+    if (admin.isRoot || !canResetPassword.value) return;
+    await runWithConfirm({
+      title: `解锁 ${admin.username}`,
+      message: '确认解除该管理员的登录失败锁定状态？',
+      confirmButtonText: '确认解锁',
+      action: () => api.unlockAdmin(admin.id).then(() => undefined),
+      successMessage: `已解锁管理员 ${admin.username}`,
+      onSuccess: load,
+      errorRef: error,
+    });
+  }
+
   async function search() {
     page.value = 1;
     await load();
@@ -206,6 +233,8 @@ export function useAdminsPage(
     save,
     remove,
     resetPassword,
+    resetTotp,
+    unlock,
     search,
   };
 }

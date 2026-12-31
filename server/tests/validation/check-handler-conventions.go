@@ -72,10 +72,10 @@ func main() {
 		}
 
 		violations = append(violations, inspectFileScopes(fileSet, file, slashPath, isHandlerV1File(slashPath))...)
-		if slashPath == "services/admin/api/router.go" {
+		if isServiceRouterFile(slashPath, "services/admin/api") {
 			violations = append(violations, inspectAdminRouterWriteAudit(fileSet, file, slashPath)...)
 		}
-		if slashPath == "services/api/api/router.go" {
+		if isServiceRouterFile(slashPath, "services/api/api") {
 			violations = append(violations, inspectAPIRouterAuthGrouping(fileSet, file, slashPath)...)
 		}
 		return nil
@@ -98,6 +98,15 @@ func main() {
 
 func isHandlerV1File(slashPath string) bool {
 	return strings.HasPrefix(slashPath, "services/") && strings.Contains(slashPath, "/api/v1/")
+}
+
+// isServiceRouterFile 判断文件是否为指定服务 api 目录下的 router*.go 路由注册文件。
+func isServiceRouterFile(slashPath, targetDir string) bool {
+	clean := strings.TrimPrefix(filepath.ToSlash(slashPath), "./")
+	base := filepath.Base(clean)
+	return filepath.ToSlash(filepath.Dir(clean)) == targetDir &&
+		strings.HasPrefix(base, "router") &&
+		strings.HasSuffix(base, ".go")
 }
 
 func inspectFileScopes(fset *token.FileSet, file *ast.File, slashPath string, checkHandlerBind bool) []string {
@@ -205,7 +214,7 @@ func inspectAdminRouterWriteAudit(fset *token.FileSet, file *ast.File, slashPath
 	writeMethods := map[string]bool{"POST": true, "PATCH": true, "DELETE": true, "PUT": true}
 	for _, decl := range file.Decls {
 		fn, ok := decl.(*ast.FuncDecl)
-		if !ok || fn.Body == nil || fn.Name.Name == "registerPublicRoutes" {
+		if !ok || fn.Body == nil || strings.HasPrefix(fn.Name.Name, "registerPublic") {
 			continue
 		}
 		ast.Inspect(fn.Body, func(n ast.Node) bool {

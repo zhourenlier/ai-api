@@ -89,6 +89,12 @@ export type ListOAuthAppsQuery = NonNullable<
 
 export type LoginInput = operations['loginAdmin']['requestBody']['content']['application/json'];
 export type LoginResult = components['schemas']['LoginResponse']['data'];
+export type LoginTotpInput = components['schemas']['LoginTotpRequest'];
+export type ChangeMyPasswordInput = components['schemas']['ChangeMyPasswordRequest'];
+export type AdminSecurityStatus = components['schemas']['AdminSecurityStatus'];
+export type TotpSetup = components['schemas']['TotpSetup'];
+export type EnableTotpInput = components['schemas']['EnableTotpRequest'];
+export type DisableTotpInput = components['schemas']['DisableTotpRequest'];
 export type AdminCreateInput = components['schemas']['AdminCreateRequest'];
 export type AdminUpdateInput = components['schemas']['AdminUpdateRequest'];
 export type AdminGroupInput = components['schemas']['AdminGroupRequest'];
@@ -323,12 +329,46 @@ export interface ListAdminPointLogsQuery {
   page?: number;
   pageSize?: number;
 }
+export type AdminSmsScene = 'login' | 'bind';
+export type AdminSmsProvider = 'log' | 'aliyun' | 'tencent';
+export type AdminSmsSendStatus = 1 | 2 | 3;
+export type AdminSmsLogItem = components['schemas']['AdminSmsLogItem'];
+export type AdminSmsLogPage = components['schemas']['AdminSmsLogListEnvelope']['data'];
+export interface ListAdminSmsLogsQuery {
+  phone?: string;
+  scene?: AdminSmsScene;
+  status?: AdminSmsSendStatus;
+  provider?: AdminSmsProvider;
+  messageId?: string;
+  startAt?: string;
+  endAt?: string;
+  page?: number;
+  pageSize?: number;
+}
+export type AdminSmsSceneSetting = components['schemas']['AdminSmsSceneSetting'];
+export type AdminSmsScenesSetting = components['schemas']['AdminSmsScenesSetting'];
+export type AdminProductSmsSetting = components['schemas']['AdminProductSmsSetting'];
+export type AdminGlobalSmsDefaults = components['schemas']['AdminGlobalSmsDefaults'];
+export type AdminEffectiveSmsScene = components['schemas']['AdminEffectiveSmsScene'];
+export type AdminEffectiveSmsScenes = components['schemas']['AdminEffectiveSmsScenes'];
+export type AdminProductSmsSettingDetail = components['schemas']['AdminProductSmsSettingDetail'];
+export type AdminProductSmsSettingUpdateInput =
+  components['schemas']['AdminProductSmsSettingUpdateRequest'];
 
 export interface AdminClient {
   getHealth(options?: RequestOptions): Promise<HealthData>;
   login(input: LoginInput, options?: RequestOptions): Promise<LoginResult>;
+  loginTotp(input: LoginTotpInput, options?: RequestOptions): Promise<LoginResult>;
   logout(options?: RequestOptions): Promise<Record<string, never>>;
   me(options?: RequestOptions): Promise<Principal>;
+  getMySecurity(options?: RequestOptions): Promise<AdminSecurityStatus>;
+  changeMyPassword(
+    input: ChangeMyPasswordInput,
+    options?: RequestOptions,
+  ): Promise<Record<string, never>>;
+  setupMyTotp(options?: RequestOptions): Promise<TotpSetup>;
+  enableMyTotp(input: EnableTotpInput, options?: RequestOptions): Promise<AdminSecurityStatus>;
+  disableMyTotp(input: DisableTotpInput, options?: RequestOptions): Promise<AdminSecurityStatus>;
   listPermissions(options?: RequestOptions): Promise<Permission[]>;
   listAdmins(query?: ListAdminsQuery, options?: RequestOptions): Promise<AdminPage>;
   createAdmin(input: AdminCreateInput, options?: RequestOptions): Promise<Admin>;
@@ -339,6 +379,8 @@ export interface AdminClient {
     input: ResetPasswordInput,
     options?: RequestOptions,
   ): Promise<Record<string, never>>;
+  resetAdminTotp(id: number, options?: RequestOptions): Promise<Record<string, never>>;
+  unlockAdmin(id: number, options?: RequestOptions): Promise<Record<string, never>>;
   listAdminGroups(options?: RequestOptions): Promise<AdminGroup[]>;
   createAdminGroup(input: AdminGroupInput, options?: RequestOptions): Promise<AdminGroup>;
   updateAdminGroup(
@@ -603,4 +645,10 @@ export interface AdminClient {
     query?: ListAdminPointLogsQuery,
     options?: RequestOptions,
   ): Promise<AdminPointLogPage>;
+  listSmsLogs(query?: ListAdminSmsLogsQuery, options?: RequestOptions): Promise<AdminSmsLogPage>;
+  getProductSmsSetting(options?: RequestOptions): Promise<AdminProductSmsSettingDetail>;
+  updateProductSmsSetting(
+    input: AdminProductSmsSettingUpdateInput,
+    options?: RequestOptions,
+  ): Promise<AdminProductSmsSettingDetail>;
 }

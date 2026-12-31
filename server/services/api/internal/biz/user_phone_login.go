@@ -33,6 +33,9 @@ func (u *UserUsecase) LoginByPhone(ctx context.Context, target model.ProductTarg
 	if u.sms == nil || u.issuer == nil || u.sessions == nil {
 		return model.UserLoginResult{}, model.NewError(model.ErrorInternal, "AUTH_UNAVAILABLE", "登录服务暂不可用")
 	}
+	if err := u.rateGuard.Check(ctx, target.ID, "user_login_phone", "phone", phone, input.SkipRateLimit); err != nil {
+		return model.UserLoginResult{}, err
+	}
 	if err := u.sms.VerifyAndConsume(ctx, target.ID, sharedmodel.SmsSceneLogin, phone, code); err != nil {
 		return model.UserLoginResult{}, err
 	}

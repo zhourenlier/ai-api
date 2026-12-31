@@ -7,25 +7,27 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"project.com/conf"
 	"project.com/pkg/httpx"
 	"project.com/services/admin/api/v1/httpkit"
 	"project.com/services/admin/internal/biz"
 	"project.com/services/admin/model"
 )
 
-// AuthMiddleware 将管理端认证、单路由权限授权与写操作遥测适配为 Gin 中间件。
+// AuthMiddleware 将管理端 IP 白名单、认证、单路由权限授权与写操作遥测适配为 Gin 中间件。
 type AuthMiddleware struct {
+	config *conf.Configs
 	auth   *biz.AuthUsecase
 	audit  *biz.AuditLogUsecase
 	logger *slog.Logger
 }
 
 // NewAuthMiddleware 创建管理端认证、授权与写操作遥测中间件适配器。
-func NewAuthMiddleware(auth *biz.AuthUsecase, audit *biz.AuditLogUsecase, logger *slog.Logger) *AuthMiddleware {
+func NewAuthMiddleware(config *conf.Configs, auth *biz.AuthUsecase, audit *biz.AuditLogUsecase, logger *slog.Logger) *AuthMiddleware {
 	if logger == nil {
 		logger = slog.Default()
 	}
-	return &AuthMiddleware{auth: auth, audit: audit, logger: logger}
+	return &AuthMiddleware{config: config, auth: auth, audit: audit, logger: logger}
 }
 
 // WriteTelemetry 记录管理端传输层写操作遥测日志，显式排除只读请求与只读聚合查询 /admin/v1/batch/query。
@@ -44,9 +46,14 @@ func (m *AuthMiddleware) WriteTelemetry() gin.HandlerFunc {
 	}
 }
 
-// Authenticate 验证 Bearer 凭据和会话并将认证主体写入下游上下文；聚合查询子请求直接复用外层已验主体避免重复查库。
+// Authenticate 校验全局 IP 白名单、Bearer 凭据和会话并将认证主体写入下游上下文；聚合查询子请求复用外层主体。
 func (m *AuthMiddleware) Authenticate() gin.HandlerFunc {
 	return func(ctx *gin.Context) {
+		if m.config != nil && !m.config.AdminSecurity.IsAdminIPAllowed(ctx.ClientIP()) {
+			httpx.Failure(ctx, http.StatusForbidden, "ADMIN_IP_FORBIDDEN", "当前 IP 不在管理后台白名单内")
+			ctx.Abort()
+			return
+		}
 		authHeader := ctx.GetHeader("Authorization")
 		if cached, ok := httpx.VerifiedPrincipal(ctx.Request.Context(), authHeader); ok {
 			if principal, valid := cached.(model.Principal); valid {

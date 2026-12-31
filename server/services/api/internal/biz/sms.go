@@ -40,6 +40,7 @@ type SmsUsecase struct {
 	cfg       conf.SMS
 	location  *time.Location
 	metrics   *observability.Metrics
+	rateGuard *IdentityRateGuard
 }
 
 // NewSmsUsecase 创建统一短信发送与验证码核验业务用例。
@@ -50,6 +51,7 @@ func NewSmsUsecase(
 	publisher SMSEventPublisher,
 	cfg *conf.Configs,
 	metrics *observability.Metrics,
+	rateGuard *IdentityRateGuard,
 ) *SmsUsecase {
 	smsCfg := conf.SMS{
 		Provider:           conf.SMSProviderLog,
@@ -93,6 +95,7 @@ func NewSmsUsecase(
 		cfg:       smsCfg,
 		location:  loc,
 		metrics:   metrics,
+		rateGuard: rateGuard,
 	}
 }
 
@@ -111,6 +114,9 @@ func (u *SmsUsecase) Send(ctx context.Context, target model.ProductTarget, input
 		return model.SmsSendResult{}, model.NewError(model.ErrorInvalid, "INVALID_IDEMPOTENCY_KEY", msg)
 	}
 	if err := u.checkScenePreconditions(ctx, target.ID, scene, phone, input.UserID); err != nil {
+		return model.SmsSendResult{}, err
+	}
+	if err := u.rateGuard.Check(ctx, target.ID, "sms_send", "phone", phone, input.SkipCaptcha); err != nil {
 		return model.SmsSendResult{}, err
 	}
 	if err := u.captcha.ConsumeTicket(ctx, target.ID, input.DeviceCode, input.CaptchaTicket, input.SkipCaptcha); err != nil {

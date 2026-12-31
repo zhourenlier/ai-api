@@ -6,10 +6,11 @@ import (
 	"log/slog"
 	"strings"
 
+	"project.com/conf"
 	sharedmodel "project.com/model"
 )
 
-// LogSender 是默认短信发送实现：暂不对接外部短信 HTTP 接口，将验证码输出到结构化日志便于开发联调拿取。
+// LogSender 是默认短信发送实现：不调用外部短信 HTTP 接口，将验证码输出到结构化日志便于开发联调拿取。
 type LogSender struct {
 	logger         *slog.Logger
 	logCodeEnabled bool
@@ -26,27 +27,37 @@ func NewLogSender(logger *slog.Logger, logCodeEnabled bool) *LogSender {
 	}
 }
 
+// Provider 返回日志桩短信通道标识。
+func (s *LogSender) Provider() string {
+	return conf.SMSProviderLog
+}
+
 // Send 校验短信发送必填参数并将验证码下发记录输出到结构化日志；缺失关键参数返回永久错误。
-func (s *LogSender) Send(_ context.Context, msg Message) error {
+func (s *LogSender) Send(_ context.Context, msg Message) (SendResult, error) {
 	phone := strings.TrimSpace(msg.Phone)
 	scene := strings.ToLower(strings.TrimSpace(msg.Scene))
 	code := strings.TrimSpace(msg.Code)
 	if phone == "" || !sharedmodel.IsValidSmsScene(scene) || code == "" {
-		return fmt.Errorf("%w: phone, valid scene, and code are required", ErrInvalidMessage)
+		return SendResult{}, fmt.Errorf("%w: phone, valid scene, and code are required", ErrInvalidMessage)
 	}
 	loggedCode := "[MASKED]"
 	if s.logCodeEnabled {
 		loggedCode = code
 	}
 	s.logger.Info("sms.code.dispatched",
-		"provider", "log",
+		"provider", conf.SMSProviderLog,
 		"message_id", msg.MessageID,
 		"product_id", msg.ProductID,
 		"product_key", msg.ProductKey,
 		"scene", scene,
+		"sign_name", strings.TrimSpace(msg.SignName),
+		"template_id", strings.TrimSpace(msg.TemplateID),
 		"phone", phone,
 		"code", loggedCode,
 		"expire_seconds", msg.ExpireSeconds,
 	)
-	return nil
+	return SendResult{
+		Provider:          conf.SMSProviderLog,
+		ProviderRequestID: msg.MessageID,
+	}, nil
 }

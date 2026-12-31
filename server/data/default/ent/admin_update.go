@@ -114,6 +114,54 @@ func (_u *AdminUpdate) AddTokenVersion(v int) *AdminUpdate {
 	return _u
 }
 
+// SetTotpSecretEnc sets the "totp_secret_enc" field.
+func (_u *AdminUpdate) SetTotpSecretEnc(v string) *AdminUpdate {
+	_u.mutation.SetTotpSecretEnc(v)
+	return _u
+}
+
+// SetNillableTotpSecretEnc sets the "totp_secret_enc" field if the given value is not nil.
+func (_u *AdminUpdate) SetNillableTotpSecretEnc(v *string) *AdminUpdate {
+	if v != nil {
+		_u.SetTotpSecretEnc(*v)
+	}
+	return _u
+}
+
+// SetTotpEnabled sets the "totp_enabled" field.
+func (_u *AdminUpdate) SetTotpEnabled(v bool) *AdminUpdate {
+	_u.mutation.SetTotpEnabled(v)
+	return _u
+}
+
+// SetNillableTotpEnabled sets the "totp_enabled" field if the given value is not nil.
+func (_u *AdminUpdate) SetNillableTotpEnabled(v *bool) *AdminUpdate {
+	if v != nil {
+		_u.SetTotpEnabled(*v)
+	}
+	return _u
+}
+
+// SetPasswordChangedAt sets the "password_changed_at" field.
+func (_u *AdminUpdate) SetPasswordChangedAt(v time.Time) *AdminUpdate {
+	_u.mutation.SetPasswordChangedAt(v)
+	return _u
+}
+
+// SetNillablePasswordChangedAt sets the "password_changed_at" field if the given value is not nil.
+func (_u *AdminUpdate) SetNillablePasswordChangedAt(v *time.Time) *AdminUpdate {
+	if v != nil {
+		_u.SetPasswordChangedAt(*v)
+	}
+	return _u
+}
+
+// ClearPasswordChangedAt clears the value of the "password_changed_at" field.
+func (_u *AdminUpdate) ClearPasswordChangedAt() *AdminUpdate {
+	_u.mutation.ClearPasswordChangedAt()
+	return _u
+}
+
 // SetDeletedAt sets the "deleted_at" field.
 func (_u *AdminUpdate) SetDeletedAt(v time.Time) *AdminUpdate {
 	_u.mutation.SetDeletedAt(v)
@@ -300,6 +348,18 @@ func (_u *AdminUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.AddedTokenVersion(); ok {
 		_spec.AddField(admin.FieldTokenVersion, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.TotpSecretEnc(); ok {
+		_spec.SetField(admin.FieldTotpSecretEnc, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.TotpEnabled(); ok {
+		_spec.SetField(admin.FieldTotpEnabled, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.PasswordChangedAt(); ok {
+		_spec.SetField(admin.FieldPasswordChangedAt, field.TypeTime, value)
+	}
+	if _u.mutation.PasswordChangedAtCleared() {
+		_spec.ClearField(admin.FieldPasswordChangedAt, field.TypeTime)
 	}
 	if value, ok := _u.mutation.DeletedAt(); ok {
 		_spec.SetField(admin.FieldDeletedAt, field.TypeTime, value)
@@ -501,6 +561,54 @@ func (_u *AdminUpdateOne) SetNillableTokenVersion(v *int) *AdminUpdateOne {
 // AddTokenVersion adds value to the "token_version" field.
 func (_u *AdminUpdateOne) AddTokenVersion(v int) *AdminUpdateOne {
 	_u.mutation.AddTokenVersion(v)
+	return _u
+}
+
+// SetTotpSecretEnc sets the "totp_secret_enc" field.
+func (_u *AdminUpdateOne) SetTotpSecretEnc(v string) *AdminUpdateOne {
+	_u.mutation.SetTotpSecretEnc(v)
+	return _u
+}
+
+// SetNillableTotpSecretEnc sets the "totp_secret_enc" field if the given value is not nil.
+func (_u *AdminUpdateOne) SetNillableTotpSecretEnc(v *string) *AdminUpdateOne {
+	if v != nil {
+		_u.SetTotpSecretEnc(*v)
+	}
+	return _u
+}
+
+// SetTotpEnabled sets the "totp_enabled" field.
+func (_u *AdminUpdateOne) SetTotpEnabled(v bool) *AdminUpdateOne {
+	_u.mutation.SetTotpEnabled(v)
+	return _u
+}
+
+// SetNillableTotpEnabled sets the "totp_enabled" field if the given value is not nil.
+func (_u *AdminUpdateOne) SetNillableTotpEnabled(v *bool) *AdminUpdateOne {
+	if v != nil {
+		_u.SetTotpEnabled(*v)
+	}
+	return _u
+}
+
+// SetPasswordChangedAt sets the "password_changed_at" field.
+func (_u *AdminUpdateOne) SetPasswordChangedAt(v time.Time) *AdminUpdateOne {
+	_u.mutation.SetPasswordChangedAt(v)
+	return _u
+}
+
+// SetNillablePasswordChangedAt sets the "password_changed_at" field if the given value is not nil.
+func (_u *AdminUpdateOne) SetNillablePasswordChangedAt(v *time.Time) *AdminUpdateOne {
+	if v != nil {
+		_u.SetPasswordChangedAt(*v)
+	}
+	return _u
+}
+
+// ClearPasswordChangedAt clears the value of the "password_changed_at" field.
+func (_u *AdminUpdateOne) ClearPasswordChangedAt() *AdminUpdateOne {
+	_u.mutation.ClearPasswordChangedAt()
 	return _u
 }
 
@@ -720,6 +828,18 @@ func (_u *AdminUpdateOne) sqlSave(ctx context.Context) (_node *Admin, err error)
 	}
 	if value, ok := _u.mutation.AddedTokenVersion(); ok {
 		_spec.AddField(admin.FieldTokenVersion, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.TotpSecretEnc(); ok {
+		_spec.SetField(admin.FieldTotpSecretEnc, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.TotpEnabled(); ok {
+		_spec.SetField(admin.FieldTotpEnabled, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.PasswordChangedAt(); ok {
+		_spec.SetField(admin.FieldPasswordChangedAt, field.TypeTime, value)
+	}
+	if _u.mutation.PasswordChangedAtCleared() {
+		_spec.ClearField(admin.FieldPasswordChangedAt, field.TypeTime)
 	}
 	if value, ok := _u.mutation.DeletedAt(); ok {
 		_spec.SetField(admin.FieldDeletedAt, field.TypeTime, value)

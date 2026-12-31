@@ -104,5 +104,23 @@ func (s *AdminServer) ResetPassword(ctx *gin.Context) {
 	httpx.Success(ctx, struct{}{}, "密码已重置")
 }
 
+// ResetTOTP 重置普通管理员的两步验证绑定并使旧会话失效。
+func (s *AdminServer) ResetTOTP(ctx *gin.Context) {
+	if err := s.admins.ResetTOTP(ctx.Request.Context(), id(ctx)); err != nil {
+		writeError(ctx, err)
+		return
+	}
+	httpx.Success(ctx, struct{}{}, "两步验证已重置")
+}
+
+// Unlock 解除目标管理员的连续登录失败锁定状态。
+func (s *AdminServer) Unlock(ctx *gin.Context) {
+	if err := s.admins.Unlock(ctx.Request.Context(), id(ctx)); err != nil {
+		writeError(ctx, err)
+		return
+	}
+	httpx.Success(ctx, struct{}{}, "账号已解锁")
+}
+
 // strconvID 将新建资源标识转换为审计目标字符串。
 func strconvID(id int) string { return strconv.Itoa(id) }

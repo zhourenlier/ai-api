@@ -8,12 +8,16 @@ import (
 	"go/parser"
 	"go/token"
 	"os"
+	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
 
 	"gopkg.in/yaml.v3"
 )
+
+var ginPathParamPattern = regexp.MustCompile(`:([A-Za-z][A-Za-z0-9_]*)`)
 
 type operation struct {
 	OperationID string              `yaml:"operationId"`
@@ -48,11 +52,11 @@ type route struct {
 }
 
 func main() {
-	routes, err := parseRoutes("services/admin/api/router.go")
+	routes, err := parseServiceRoutes("services/admin/api")
 	if err != nil {
 		fail(err)
 	}
-	userRoutes, err := parseRoutes("services/api/api/router.go")
+	userRoutes, err := parseServiceRoutes("services/api/api")
 	if err != nil {
 		fail(err)
 	}
@@ -74,6 +78,37 @@ func main() {
 		os.Exit(1)
 	}
 	fmt.Println("Gin 路由、鉴权、权限码与 OpenAPI 结构校验通过。")
+}
+
+// parseServiceRoutes 按文件名排序扫描并合并服务 api 目录下全部 router*.go（排除 *_test.go）声明的路由。
+func parseServiceRoutes(dir string) ([]route, error) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil, err
+	}
+	var files []string
+	for _, entry := range entries {
+		if entry.IsDir() {
+			continue
+		}
+		name := entry.Name()
+		if strings.HasPrefix(name, "router") && strings.HasSuffix(name, ".go") && !strings.HasSuffix(name, "_test.go") {
+			files = append(files, filepath.ToSlash(filepath.Join(dir, name)))
+		}
+	}
+	sort.Strings(files)
+	if len(files) == 0 {
+		return nil, fmt.Errorf("%s 目录下未找到 router*.go 路由注册文件", dir)
+	}
+	var routes []route
+	for _, filePath := range files {
+		parsed, parseErr := parseRoutes(filePath)
+		if parseErr != nil {
+			return nil, parseErr
+		}
+		routes = append(routes, parsed...)
+	}
+	return routes, nil
 }
 
 func parseRoutes(path string) ([]route, error) {
@@ -108,10 +143,7 @@ func parseRoutes(path string) ([]route, error) {
 				return true
 			}
 			pathValue, _ := strconv.Unquote(literal.Value)
-			if receiver.Name != "router" && servicePrefix != "" && !strings.HasPrefix(pathValue, servicePrefix) {
-				pathValue = servicePrefix + pathValue
-			}
-			pathValue = strings.ReplaceAll(pathValue, ":id", "{id}")
+			pathValue = normalizeRoutePath(receiver.Name, servicePrefix, pathValue)
 			protected := fnProtected || receiver.Name == "authenticated" || receiver.Name == "productScoped"
 			permission := ""
 			hasInlineAuth := false
@@ -152,13 +184,24 @@ func resolveServicePrefix(path string) string {
 	}
 }
 
-func isProtectedRouteFunc(name string) bool {
-	switch name {
-	case "registerRequiredAuthRoutes", "registerPlatformAuthRoutes", "registerProductScopedAuthRoutes":
-		return true
-	default:
-		return false
+// normalizeRoutePath 标准化 Gin 路由路径，支持通用 :param 映射到 {param} 并兼容 /open/v1 前缀路由。
+func normalizeRoutePath(receiverName, servicePrefix, rawPath string) string {
+	pathValue := rawPath
+	isOpenPath := pathValue == "/open/v1" || strings.HasPrefix(pathValue, "/open/v1/")
+	if !isOpenPath {
+		if receiverName == "open" || receiverName == "openV1" {
+			pathValue = "/open/v1" + pathValue
+		} else if receiverName != "router" && servicePrefix != "" && !strings.HasPrefix(pathValue, servicePrefix) {
+			pathValue = servicePrefix + pathValue
+		}
 	}
+	return ginPathParamPattern.ReplaceAllString(pathValue, "{$1}")
+}
+
+func isProtectedRouteFunc(name string) bool {
+	return strings.HasPrefix(name, "registerRequiredAuth") ||
+		strings.HasPrefix(name, "registerPlatformAuth") ||
+		strings.HasPrefix(name, "registerProductScopedAuth")
 }
 
 func extractPermissionFromExpr(expr ast.Expr) string {

@@ -1,4 +1,5 @@
-h1:Gc56CMJb6KETcZsTj9hMgG1zmirWvx5h8cpedgAvX9w=
+h1:Q7g9MWli407kgrw6q/gG0auxheC9ZtM23niHMlnE/bY=
 20261225000001_init.sql h1:hgC+Eh3HymzD2Jf+03Awoe0fklvueTdZ6gRp5ANNYlo=
 20261228000001_add_payment_accounts.sql h1:i956WUOC+5etR+JinOxD1fo9bZ183vFuxlNAQCOYuM4=
 20261229000001_index_processed_messages.sql h1:iAJF+QC0koTjtLkQJQJXjNExA74eVrYtZSNnaYWEf3g=
+20261230000001_add_admin_security.sql h1:oSh68EEbBZWOOb1vBb3XvGN9y7BYtwpFBq6aZhZt3vk=

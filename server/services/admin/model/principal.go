@@ -6,10 +6,14 @@ const PrincipalContextKey = "admin_principal"
 // RequestMeta 封装管理端审计日志与登录记录所需的请求来源元信息。
 type RequestMeta struct{ RequestID, IP, UserAgent string }
 
-// Principal 表示已通过认证的管理员身份及其权限集合。
+// Principal 表示已通过认证的管理员身份、安全状态及其权限集合。
 type Principal struct {
 	AdminID                          int
 	Username, DisplayName, SessionID string
+	TOTPEnabled                      bool
+	PasswordExpired                  bool
+	PasswordAgeDays                  int
+	PasswordMaxAgeDays               int
 	Permissions                      map[string]struct{}
 }
 

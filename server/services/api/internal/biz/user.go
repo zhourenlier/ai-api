@@ -41,6 +41,7 @@ type UserUsecase struct {
 	tokenCfg   conf.UserToken
 	cache      *redisx.Cache
 	locker     *redisx.Locker
+	rateGuard  *IdentityRateGuard
 }
 
 // NewUserUsecase 创建带注册开关校验、短信/邮箱验证码登录、会话管理、双 Token 配置与缓存能力的用户端用户业务用例。
@@ -55,6 +56,7 @@ func NewUserUsecase(
 	cfg *conf.Configs,
 	cache *redisx.Cache,
 	locker *redisx.Locker,
+	rateGuard *IdentityRateGuard,
 ) *UserUsecase {
 	var tokenCfg conf.UserToken
 	if cfg != nil {
@@ -80,6 +82,7 @@ func NewUserUsecase(
 		tokenCfg:   tokenCfg,
 		cache:      cache,
 		locker:     locker,
+		rateGuard:  rateGuard,
 	}
 }
 

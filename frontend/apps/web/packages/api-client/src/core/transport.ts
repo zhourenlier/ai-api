@@ -149,12 +149,16 @@ export function createTransport(config: TransportConfig) {
       });
     }
 
-    const body = await parseJsonResponse(response, clientRequestId);
+    const retryAfterSeconds =
+      response.status === 429
+        ? parseRetryAfterSeconds(response.getHeader?.('Retry-After') ?? null)
+        : null;
+    const body = await parseJsonResponse(response, clientRequestId, retryAfterSeconds);
     if (!response.ok) {
       notifyMaintenanceIfNeeded(response.status, body, config.onMaintenance, {
         productKey: productKey || undefined,
       });
-      throw toHttpError(response.status, body, clientRequestId);
+      throw toHttpError(response.status, body, clientRequestId, retryAfterSeconds);
     }
     if (!isApiEnvelope(body)) {
       throw new ApiError({
@@ -358,7 +362,11 @@ function isAbortError(cause: unknown): boolean {
 }
 
 /** 安全解析 JSON 响应体。 */
-async function parseJsonResponse(response: HttpResponse, requestId: string): Promise<unknown> {
+async function parseJsonResponse(
+  response: HttpResponse,
+  requestId: string,
+  retryAfterSeconds: number | null,
+): Promise<unknown> {
   try {
     return await response.json();
   } catch (cause) {
@@ -368,9 +376,27 @@ async function parseJsonResponse(response: HttpResponse, requestId: string): Pro
       httpStatus: response.status,
       code: 'NON_JSON_RESPONSE',
       requestId,
+      retryAfterSeconds,
       cause,
     });
   }
+}
+
+/**
+ * 解析 HTTP Retry-After 响应头（兼容正整数秒与 HTTP-date 格式），无法解析或已过期返回 null。
+ */
+export function parseRetryAfterSeconds(header: string | null): number | null {
+  if (!header) return null;
+  const trimmed = header.trim();
+  if (!trimmed) return null;
+  if (/^\d+$/.test(trimmed)) {
+    const seconds = Number(trimmed);
+    return Number.isFinite(seconds) && seconds > 0 ? Math.ceil(seconds) : null;
+  }
+  const targetMs = Date.parse(trimmed);
+  if (Number.isNaN(targetMs)) return null;
+  const diffSeconds = Math.ceil((targetMs - Date.now()) / 1000);
+  return diffSeconds > 0 ? diffSeconds : null;
 }
 
 /** 判断响应对象是否符合统一响应信封格式。 */
@@ -386,21 +412,29 @@ function isApiEnvelope(value: unknown): value is ApiEnvelope {
 }
 
 /** 将 HTTP 非 2xx 响应转换为标准 ApiError。 */
-function toHttpError(status: number, body: unknown, fallbackRequestId: string): ApiError {
+function toHttpError(
+  status: number,
+  body: unknown,
+  fallbackRequestId: string,
+  retryAfterSeconds: number | null,
+): ApiError {
   const env = isApiEnvelope(body) ? body : undefined;
   const kind =
     status === 401
       ? 'unauthorized'
       : status === 403
         ? 'forbidden'
-        : status >= 500
-          ? 'server'
-          : 'http';
+        : status === 429
+          ? 'rate-limited'
+          : status >= 500
+            ? 'server'
+            : 'http';
   return new ApiError({
     message: env?.message ?? `The user API request failed with HTTP ${status}.`,
     kind,
     httpStatus: status,
     code: env?.code ?? `HTTP_${status}`,
     requestId: env?.requestId || fallbackRequestId,
+    retryAfterSeconds,
   });
 }

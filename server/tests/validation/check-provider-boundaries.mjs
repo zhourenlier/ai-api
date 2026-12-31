@@ -18,7 +18,10 @@ function walk(directory) {
       continue;
     }
     if (!entry.endsWith('.go')) continue;
-    if (entry.endsWith('_test.go') && !source.startsWith('server/tests/')) testViolations.push(source);
+    const isAllowedTestLocation =
+      source.startsWith('server/tests/') ||
+      /^server\/services\/(?:admin|api|common|worker)\/tests\//.test(source);
+    if (entry.endsWith('_test.go') && !isAllowedTestLocation) testViolations.push(source);
     if (!source.startsWith('server/data/default/') && !source.startsWith('server/data/product/') && /(?:\.client|\.db)\..*\.(?:Query|Create|Update|Delete|Tx)\(/.test(readFileSync(file, 'utf8'))) queryViolations.push(source);
   }
 }
@@ -56,7 +59,7 @@ for (const entry of readdirSync(httpmw)) {
 }
 if (queryViolations.length || testViolations.length || missingProviders.length || architectureViolations.length) {
   if (queryViolations.length) console.error(`仅 data/default 与 data/product 可构造 Ent 查询或事务:\n${queryViolations.join('\n')}`);
-  if (testViolations.length) console.error(`业务目录禁止测试文件:\n${testViolations.join('\n')}`);
+  if (testViolations.length) console.error(`业务源码目录禁止散落测试文件，请统一放入 server/tests/ 或 server/services/<service>/tests/ 集中目录:\n${testViolations.join('\n')}`);
   if (missingProviders.length) console.error(`非空 internal 目录缺少 ProviderSet:\n${missingProviders.join('\n')}`);
   if (architectureViolations.length) console.error(`服务架构边界不符合:\n${architectureViolations.join('\n')}`);
   process.exit(1);

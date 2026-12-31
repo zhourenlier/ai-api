@@ -25,6 +25,8 @@ export const WebErrorCode = {
   DEVICE_CODE_REQUIRED: 'DEVICE_CODE_REQUIRED',
   ENCRYPTION_REQUIRED: 'ENCRYPTION_REQUIRED',
   DECRYPT_FAILED: 'DECRYPT_FAILED',
+  RATE_LIMITED: 'RATE_LIMITED',
+  QUOTA_EXCEEDED: 'QUOTA_EXCEEDED',
 } as const;
 
 export type WebErrorCodeValue = (typeof WebErrorCode)[keyof typeof WebErrorCode];

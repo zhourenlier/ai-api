@@ -49,12 +49,16 @@ describe('Admin permission registry', () => {
 
   it('keeps Dashboard authenticated-only and filters inaccessible menus', () => {
     expect(ADMIN_ROUTE_PERMISSIONS.dashboard).toEqual([]);
-    expect(visibleAdminNavigation([]).map((item) => item.key)).toEqual(['dashboard']);
+    expect(ADMIN_ROUTE_PERMISSIONS.securityCenter).toEqual([]);
+    expect(visibleAdminNavigation([]).map((item) => item.key)).toEqual([
+      'dashboard',
+      'securityCenter',
+    ]);
     expect(
       visibleAdminNavigation(['system.admin.read', 'system.audit-log.read']).map(
         (item) => item.key,
       ),
-    ).toEqual(['dashboard', 'admins', 'operationLogs', 'loginLogs']);
+    ).toEqual(['dashboard', 'admins', 'securityCenter', 'operationLogs', 'loginLogs']);
   });
 
   it('requires every permission in a rule', () => {
@@ -127,7 +131,7 @@ describe('Admin navigation presentation', () => {
     });
 
     const items = wrapper.findAll('[data-testid="menu-item"]');
-    expect(items).toHaveLength(1);
-    expect(items[0]?.text()).toBe('工作台');
+    expect(items).toHaveLength(2);
+    expect(items.map((item) => item.text())).toEqual(['工作台', '账号安全']);
   });
 });

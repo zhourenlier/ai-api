@@ -17,11 +17,12 @@ const (
 	ErrorUnavailable     ErrorKind = "unavailable"
 )
 
-// Error 表示携带稳定业务响应码与面向调用方安全提示语的领域错误。
+// Error 表示携带稳定业务响应码、面向调用方安全提示语及可选退避秒数的领域错误。
 type Error struct {
-	Kind          ErrorKind
-	Code, Message string
-	Cause         error
+	Kind              ErrorKind
+	Code, Message     string
+	RetryAfterSeconds int
+	Cause             error
 }
 
 // Error 返回不泄露内部原因的领域错误消息。
@@ -33,6 +34,14 @@ func (e *Error) Unwrap() error { return e.Cause }
 // NewError 创建不携带 HTTP 状态的领域错误。
 func NewError(kind ErrorKind, code, message string) error {
 	return &Error{Kind: kind, Code: code, Message: message}
+}
+
+// NewRateLimitError 创建携带 Retry-After 退避秒数的限流或配额超限领域错误。
+func NewRateLimitError(code, message string, retryAfterSeconds int) error {
+	if retryAfterSeconds < 1 {
+		retryAfterSeconds = 1
+	}
+	return &Error{Kind: ErrorRateLimited, Code: code, Message: message, RetryAfterSeconds: retryAfterSeconds}
 }
 
 // WrapError 将底层错误封装为稳定领域错误。

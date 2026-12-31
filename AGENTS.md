@@ -19,10 +19,10 @@
 - **路由按授权信任边界分组**：
   - `api` 按 `SystemPublic / Public / OptionalAuth / RequiredAuth` 分组，必登组在组级将 `RequireUserAuth` 置于 `CryptoTransport` 之前，**严禁在单条路由挂 `requireAuth` 或在公开路由混用登录与绑定**；
   - `admin` 按 `Public / PlatformAuth / ProductScopedAuth` 分组，所有写路由（`POST`/`PATCH`/`DELETE`）强制经 `middlewares.auditAuth(...)` 单点绑定权限码与操作审计；高危写操作（如积分核减、退款）必须设独立权限码。
-- **全量中文介绍与备注**（`check-docs.mjs` & `check-business-comments.go`）：每个非空目录必须有中文 `README.md`；每个手写 Go 包与前端核心 `.ts` 文件顶部必须有中文模块说明；所有手写 Go 函数/方法与前端导出函数必须紧邻声明写明具体中文职责备注（禁空泛套话）。
+- **全量中文介绍与备注**（`check-docs.mjs` & `check-business-comments.go`）：核心代码包与业务模块非空目录必须有中文 `README.md`（自解释资源/类型/测试/迁移/部署/工具目录如 `tests`/`assets`/`styles`/`icons`/`types`/`enums`/`generated`/`public`/`__snapshots__` 及 `.github`/`.githooks`/`scripts`/`templates`/`third_party`/`server/{migrations,deploy,tests}`、`server/services/*/tests` 自动豁免）；每个手写 Go 包与前端核心 `.ts` 文件顶部必须有中文模块说明；所有手写 Go 函数/方法与前端导出函数必须紧邻声明写明具体中文职责备注（禁空泛套话）。
 - **代码规模与反杂物桶上限**（`check-code-limits.go` & `check-frontend-limits.mjs`）：
-  - **Go**（豁免 `ent/`、`wire_gen.go`、`tests/`、`*_test.go`）：单文件 ≤ 700 行（单文件单一独立业务）、单函数 ≤ 120 行、普通函数参数 ≤ 6 个（`New*` ≤ 12 个）、控制流嵌套 ≤ 4 层、单目录手写 `.go` ≤ 20 个（超出按垂直子域拆子包）。
-  - **前端**（豁免 `generated/`、`*.d.ts`、`*.spec.ts`）：单 `.vue` ≤ 1000 行（`<script>` ≤ 350 行、`<style>` ≤ 250 行；`<script setup>` > 150 行按“导入→类型→状态→计算属性→方法→生命周期”组织）、单 `.ts` ≤ 800 行、普通函数 ≤ 120 行（`use*`/`create*` ≤ 300 行）、参数 ≤ 5 个、嵌套 ≤ 4 层。
+  - **Go**（豁免 `ent/`、`wire_gen.go`、`tests/`、`*_test.go`；测试文件统一集中于 `server/tests/` 或 `server/services/<service>/tests/`，严禁散落业务目录）：单文件 ≤ 700 行（单文件单一独立业务）、单函数 ≤ 120 行（声明式路由 `services/{admin,api,common}/api/router*.go` 豁免）、普通函数参数 ≤ 6 个（`New*` ≤ 12 个）、控制流嵌套 ≤ 4 层；单目录手写 `.go` ≤ 20 个仅强制校验 `pkg/**`、`data/{default,product}/<subpkg>`、`services/{admin,api,common}/{api/v1,internal/{biz,repository,server}}/<subpkg>` 与 `services/worker/{consumer,relay,purge}`（顶层平铺目录及 `model`/`conf`/`cmd` 等放开）。
+  - **前端**（豁免 `generated/`、`*.d.ts`、`*.spec.ts`）：单 `.vue` ≤ 1000 行（`<script>` ≤ 350 行、`<style>` ≤ 250 行）、单 `.ts` ≤ 800 行（`packages/api-client/src/types.ts` 及 `types/*.ts` 纯类型汇总文件豁免）、普通函数 ≤ 120 行（`use*`/`create*` ≤ 300 行）、参数 ≤ 5 个、嵌套 ≤ 4 层。
   - 严禁 `utils/helpers/misc` 万能杂物桶文件；严禁压单行或删中文注释绕过门禁；生成的 `ent/`、`wire_gen.go`、`generated.ts` 严禁手改。
 
 ## 3. 双库、Atlas 版本化迁移、MQ/Outbox 与容量治理

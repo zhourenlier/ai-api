@@ -30,6 +30,8 @@ const {
   save,
   remove,
   resetPassword,
+  resetTotp,
+  unlock,
   search,
 } = useAdminsPage();
 onMounted(load);
@@ -77,7 +79,17 @@ onMounted(load);
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="管理员组" min-width="220">
+          <el-table-column label="安全状态" width="160">
+            <template #default="{ row }">
+              <div class="security-tags">
+                <el-tag :type="row.totpEnabled ? 'success' : 'info'" size="small">
+                  {{ row.totpEnabled ? '2FA 已开' : '2FA 未开' }}
+                </el-tag>
+                <el-tag v-if="row.locked" type="danger" size="small">已锁定</el-tag>
+              </div>
+            </template>
+          </el-table-column>
+          <el-table-column label="管理员组" min-width="200">
             <template #default="{ row }">{{
               row.groups.map((group: GroupReference) => group.name).join('、') || '-'
             }}</template>
@@ -85,7 +97,7 @@ onMounted(load);
           <el-table-column label="创建时间" min-width="170">
             <template #default="{ row }">{{ formatDateTime(row.createdAt) }}</template>
           </el-table-column>
-          <el-table-column label="操作" fixed="right" width="210">
+          <el-table-column label="操作" fixed="right" width="320">
             <template #default="{ row }">
               <el-tooltip v-if="row.isRoot" content="root 管理员受保护，不能修改、重置密码或删除。">
                 <span><el-button link disabled>受保护</el-button></span>
@@ -96,6 +108,22 @@ onMounted(load);
                 >
                 <el-button v-if="canResetPassword" link type="primary" @click="resetPassword(row)">
                   重置密码
+                </el-button>
+                <el-button
+                  v-if="canResetPassword && row.totpEnabled"
+                  link
+                  type="warning"
+                  @click="resetTotp(row)"
+                >
+                  重置 2FA
+                </el-button>
+                <el-button
+                  v-if="canResetPassword && row.locked"
+                  link
+                  type="warning"
+                  @click="unlock(row)"
+                >
+                  解锁
                 </el-button>
                 <el-popconfirm
                   v-if="canDelete"
@@ -211,5 +239,11 @@ h1 {
 .pagination {
   justify-content: flex-end;
   margin-top: 16px;
+}
+
+.security-tags {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 </style>

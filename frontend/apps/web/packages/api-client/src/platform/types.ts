@@ -37,6 +37,8 @@ export interface HttpResponse {
   status: number;
   ok: boolean;
   json(): Promise<unknown>;
+  /** 可选：按名称（大小写不敏感）读取响应头，如 Retry-After。 */
+  getHeader?(name: string): string | null;
 }
 
 /** 平台无关 HTTP 客户端接口。 */

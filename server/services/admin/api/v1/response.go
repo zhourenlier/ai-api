@@ -13,10 +13,14 @@ import (
 const auditTargetIDKey = httpkit.AuditTargetIDKey
 
 type principalResponse struct {
-	ID          int      `json:"id"`
-	Username    string   `json:"username"`
-	DisplayName string   `json:"displayName"`
-	Permissions []string `json:"permissions"`
+	ID                 int      `json:"id"`
+	Username           string   `json:"username"`
+	DisplayName        string   `json:"displayName"`
+	TotpEnabled        bool     `json:"totpEnabled"`
+	PasswordExpired    bool     `json:"passwordExpired"`
+	PasswordAgeDays    int      `json:"passwordAgeDays"`
+	PasswordMaxAgeDays int      `json:"passwordMaxAgeDays"`
+	Permissions        []string `json:"permissions"`
 }
 
 type groupReferenceResponse struct {
@@ -26,14 +30,17 @@ type groupReferenceResponse struct {
 }
 
 type adminResponse struct {
-	ID          int                      `json:"id"`
-	Username    string                   `json:"username"`
-	DisplayName string                   `json:"displayName"`
-	Status      int                      `json:"status"`
-	IsRoot      bool                     `json:"isRoot"`
-	GroupIDs    []int                    `json:"groupIds"`
-	Groups      []groupReferenceResponse `json:"groups"`
-	CreatedAt   time.Time                `json:"createdAt"`
+	ID                int                      `json:"id"`
+	Username          string                   `json:"username"`
+	DisplayName       string                   `json:"displayName"`
+	Status            int                      `json:"status"`
+	IsRoot            bool                     `json:"isRoot"`
+	TotpEnabled       bool                     `json:"totpEnabled"`
+	Locked            bool                     `json:"locked"`
+	PasswordChangedAt *time.Time               `json:"passwordChangedAt,omitempty"`
+	GroupIDs          []int                    `json:"groupIds"`
+	Groups            []groupReferenceResponse `json:"groups"`
+	CreatedAt         time.Time                `json:"createdAt"`
 }
 
 type groupResponse struct {
@@ -111,7 +118,16 @@ func principalView(value model.Principal) principalResponse {
 		permissions = append(permissions, permission)
 	}
 	sort.Strings(permissions)
-	return principalResponse{ID: value.AdminID, Username: value.Username, DisplayName: value.DisplayName, Permissions: permissions}
+	return principalResponse{
+		ID:                 value.AdminID,
+		Username:           value.Username,
+		DisplayName:        value.DisplayName,
+		TotpEnabled:        value.TOTPEnabled,
+		PasswordExpired:    value.PasswordExpired,
+		PasswordAgeDays:    value.PasswordAgeDays,
+		PasswordMaxAgeDays: value.PasswordMaxAgeDays,
+		Permissions:        permissions,
+	}
 }
 
 // adminView 将领域管理员转换为不含密码哈希的 HTTP 响应。
@@ -122,7 +138,19 @@ func adminView(item model.Admin) adminResponse {
 		groups = append(groups, groupReferenceResponse{ID: group.ID, Name: group.Name, IsRoot: group.IsRoot})
 		groupIDs = append(groupIDs, group.ID)
 	}
-	return adminResponse{ID: item.ID, Username: item.Username, DisplayName: item.DisplayName, Status: item.Status, IsRoot: item.IsRoot, GroupIDs: groupIDs, Groups: groups, CreatedAt: item.CreatedAt}
+	return adminResponse{
+		ID:                item.ID,
+		Username:          item.Username,
+		DisplayName:       item.DisplayName,
+		Status:            item.Status,
+		IsRoot:            item.IsRoot,
+		TotpEnabled:       item.TOTPEnabled,
+		Locked:            item.Locked,
+		PasswordChangedAt: item.PasswordChangedAt,
+		GroupIDs:          groupIDs,
+		Groups:            groups,
+		CreatedAt:         item.CreatedAt,
+	}
 }
 
 // adminViews 批量转换管理员响应。

@@ -658,4 +658,65 @@ describe('Portable Web SDK (@project/api-client)', () => {
     expect(cfg.passwordLoginEnabled).toBe(true);
     expect(pkCalls).toBe(2);
   });
+
+  it('exposes retryAfterSeconds and rate-limited kind on HTTP 429 responses', async () => {
+    const futureDate = new Date(Date.now() + 20_000).toUTCString();
+    const fetcher = fetchMock()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            code: WebErrorCode.RATE_LIMITED,
+            message: '请求过于频繁，请稍后重试',
+            requestId: 'web-rl-sec',
+            data: null,
+          }),
+          {
+            status: 429,
+            headers: { 'Content-Type': 'application/json', 'Retry-After': '8' },
+          },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            code: WebErrorCode.QUOTA_EXCEEDED,
+            message: '配额已用尽',
+            requestId: 'web-rl-date',
+            data: null,
+          }),
+          {
+            status: 429,
+            headers: { 'Content-Type': 'application/json', 'Retry-After': futureDate },
+          },
+        ),
+      );
+    const sdk = createWebSdk({
+      baseUrl: 'http://localhost:8000',
+      productKey: 'test',
+      encryption: 'off',
+      platform: createMemoryPlatform({ fetcher }),
+    });
+
+    await expect(sdk.auth.getConfig()).rejects.toMatchObject({
+      httpStatus: 429,
+      kind: 'rate-limited',
+      code: WebErrorCode.RATE_LIMITED,
+      isRateLimited: true,
+      retryAfterSeconds: 8,
+      requestId: 'web-rl-sec',
+    });
+
+    let dateErr: unknown;
+    try {
+      await sdk.auth.getConfig();
+    } catch (err) {
+      dateErr = err;
+    }
+    expect(dateErr).toBeInstanceOf(ApiError);
+    const typed = dateErr as ApiError;
+    expect(typed.kind).toBe('rate-limited');
+    expect(typed.isRateLimited).toBe(true);
+    expect(typed.retryAfterSeconds).toBeGreaterThanOrEqual(1);
+    expect(typed.retryAfterSeconds).toBeLessThanOrEqual(25);
+  });
 });

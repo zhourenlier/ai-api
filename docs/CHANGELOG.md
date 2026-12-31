@@ -2,6 +2,63 @@
 
 本文件是项目唯一的核心业务更新日志。新增条目必须按日期倒序放在最前方，并使用规定标题和完整字段。
 
+## [2026-12-30] 管理员安全 — 落地登录失败锁定、全局 IP 白名单、密码策略与谷歌验证器 TOTP 2FA
+
+- 需求/业务域编号：ADMIN-SECURITY-001（详见 `docs/features/admin-security.md`）。
+- 变更范围：
+  1. 主库版本化迁移与 Ent 模型：新增 `server/migrations/master/20261230000001_add_admin_security.sql`（同步 `atlas.sum`），在主库 `admins` 表新增 `totp_secret_enc`、`totp_enabled`、`password_changed_at` 3 列，并同步更新 Ent Schema（`data/default/ent/schema/admin.go`）与主库仓储（`data/default/admin.go`）。
+  2. TOTP 引擎、Redis 安全存储与配置：新增零外部依赖 `server/pkg/totp/`（RFC 6238 TOTP 生成/±1 步长核验与 `AES-256-GCM` 密钥加解密）；新增 `server/pkg/redisx/{admin_security_store.go,keys/admin_security.go}`（兼容 Redis 5.x，涵盖失败计数、锁定、两步登录挑战、临时绑定密钥与 90s 动态码防重放，无 Redis 时优雅降级）；新增 `server/conf/admin_security_config.go`（IP/CIDR 白名单、登录锁定、密码策略、TOTP 默认配置）及 `config.example.yaml` 对应段，`ratelimit_config.go` 新增 `POST /admin/v1/auth/login/totp` 限流规则。
+  3. 管理端业务与接口路由：`services/admin` 新增密码复杂度与龄期校验（`biz/password_policy.go`）、两步 TOTP 登录/自助安全中心/超管解锁与重置 2FA（`biz/security.go`、`biz/auth.go`、`biz/admin.go`）、认证层全局 IP 白名单拦截（`server/auth.go`）；`api/router.go` 更新 `auditAuth` 支持无独立权限码的自助写路由审计，并注册 `/auth/login/totp`、`/auth/security`、`/auth/password`、`/auth/security/totp/{setup,enable,disable}`、`/admins/:id/{reset-totp,unlock}`；重生成全部 4 服务 Wire 代码。
+  4. OpenAPI、私有 SDK 与管理后台页面：`openapi.yaml` 同步全部 8 个新增/扩展管理端接口并重生成双端 `generated.ts`；Admin 私有 `@project/api-client` 封装对应强类型方法；Admin 前端升级 `LoginPage.vue` 支持两步 2FA 登录，新增「系统 → 账号安全」（`/security`，使用 `qrcode` 离线渲染二维码、一键复制 Base32 密钥、启用/关闭 2FA、自助改密与安全概览），`AdminLayout.vue` 新增密码过期非阻塞提醒横幅与下拉入口，`AdminsPage.vue` 新增 2FA/锁定状态标签及“重置 2FA”/“解锁”操作（复用 `runWithConfirm` 且受 `isRoot` 保护）。
+  5. 集中测试与文档：新增后端单测 `server/tests/unit/admin_security_test.go` 与前端单测 `frontend/apps/admin/tests/security-center.spec.ts`，同步更新导航/页面/会话单测与 `docs/features/admin-security.md`、`docs/features/README.md`、`docs/01_requirements.md`、`docs/00_project_map.md`。
+- API/数据/权限/消息影响：主库 `admins` 新增 3 个向后兼容列；OpenAPI 新增 8 个管理端安全接口并扩展 `LoginResponse`/`Principal`/`Admin` 字段；复用现有 `system.admin.update` 权限码，无新增权限码、无 MQ 拓扑变更。
+- 验证：已运行全量 `node scripts/validate.mjs` 全部 35 项门禁 + `go test -race -count=1 ./...` + Admin/Web 双端单测与构建 100% 通过（耗时 145.1s）；已完成本地真机 E2E 审计（本地主库 `project_master` 落盘 `20261230000001_add_admin_security.sql` 3 列，实测弱密码拒绝 `400 INVALID_PASSWORD`、5 次登录失败锁定 `403 ACCOUNT_LOCKED`、超管解锁、TOTP 扫码绑定与两步登录、同码重放拦截 `401 TOTP_CODE_REUSED`、自助改密、超管重置 2FA、全局 IP 白名单拦截 `403 ADMIN_IP_FORBIDDEN`、20 并发 `/auth/security` 全过 `goroutines=4->6`、`admins` 表 `EXPLAIN (ANALYZE, BUFFERS)` 耗时 `0.012~0.053ms`、`0 idle in transaction`，运行日志 105 条 `0 ERROR / 0 WARN`）。
+- 流程日志与性能影响：新增 `admin_security` 认证 IP 拦截、登录锁定、2FA 启用/关闭/重置与改密全链路操作审计日志；登录热路径仅增加轻量 Redis 读写与单次 HMAC-SHA1 计算，无额外数据库表关联开销。
+- 风险和回滚：默认 `admin_security.ip_whitelist` 为空且 `totp_enabled` 默认为 `false`，对存量管理员 100% 向后兼容；支持通过清空 `ip_whitelist` 或设 `password_policy.max_age_days: 0` 动态降级，严禁物理删列。
+
+## [2026-12-30] 限流与防刷 — 落地 Redis 原子限流、16 分片有界 LRU 降级、HTTP `429` 与双端 SDK 识别
+
+- 需求/业务域编号：RATE-LIMIT-001（详见 `docs/features/rate-limiting.md` 与 `server/docs/adr/0006-rate-limiting.md`）。
+- 变更范围：
+  1. 配置与可观测指标：新增 `server/conf/ratelimit_config.go`（默认 `enabled: true`、`dry_run: false`、`local_shard_limit: 1024`、`syskey_default: 600/1m/120` 及首批 23 条关键路由默认规则表）；扩展 `server/conf/config.go`（`Http.TrustedProxies` 与 `Configs.RateLimit`）与 `server/deploy/configs/config.example.yaml`；`server/pkg/observability/metrics.go` 新增 4 项限流指标计数器。
+  2. Redis 原子令牌桶与本地降级：新增 `server/pkg/redisx/keys/ratelimit.go`（统一 `rl:{scope}:{dimension}:{id}`，对 `phone`/`email`/`device` 自动 SHA-256 摘要防明文 PII）、`server/pkg/redisx/ratelimit.go`（纯 Redis 5.x 兼容 `HMGET`/`HMSET`/`PEXPIRE` 单 RTT Lua 脚本、`EVALSHA` + `NOSCRIPT` 回退、30s 节流降级日志）与 `server/pkg/redisx/ratelimit_local.go`（零新依赖 16 分片有界 LRU 令牌桶），并在 `redisx.ProviderSet` 注册 `NewRateLimiter`。
+  3. HTTP 限流中间件与安全边界修复：新增 `server/pkg/httpmw/ratelimit.go`（`global`/`product`/`ip`/`device`/`user`/`admin` 多维度、`sysKey` 独立高额度桶、`dry_run` 观察模式、`SetTrustedProxies` 防 `X-Forwarded-For` 伪造）；`server/pkg/httpmw/middleware.go` 在 `Access-Control-Expose-Headers` 补齐 `Retry-After`；扩展 `services/{api,admin}/model/error.go` 与 `response.go`/`httpkit.go` 支持 `RetryAfterSeconds` 自动输出 `Retry-After` 响应头。
+  4. 双服务挂载与业务层身份维度：`api` 在 `ResolveDevice` 后、`CryptoTransport` 前挂载 `RateLimit`（解密前短路防 DoS），新增 `services/api/internal/biz/ratelimit_guard.go` 并在短信/邮件发送及手机/邮箱登录用例补齐摘要化 `phone`/`email` 维度限流（`sysKey` 跳过公网身份桶）；`admin` 在登录与 `/batch/query` 挂载限流；`/batch/query` 子请求继续经过目标路由限流防绕过；重生成双服务 Wire 代码。
+  5. OpenAPI 与双端私有 SDK：`openapi.yaml` 首批 23 条关键 `POST` 接口同步引用 `TooManyRequests`（`429` + `Retry-After`）并重生成双端 `generated.ts`；Admin 与 Web 私有 `@project/api-client` 均解析 `Retry-After`（正整数秒与 HTTP-date）并在 `ApiError` 透出 `retryAfterSeconds` 与 `isRateLimited`（Web 扩展可选 `HttpResponse.getHeader`、`WebErrorCode.{RATE_LIMITED,QUOTA_EXCEEDED}` 与 `kind: 'rate-limited'`）。
+  6. 集中测试与文档：新增 `server/tests/unit/rate_limit_test.go` 及补充 Admin/Web SDK `429` 单测，同步功能规格、索引、需求基线、`00_project_map.md` 与 `pkg/{redisx,httpmw}/README.md`。
+- API/数据/权限/消息影响：23 条 OpenAPI 接口新增 `429` 响应声明与双端 SDK 类型；无数据库迁移、无新增权限码、无 MQ 拓扑变更。
+- 验证：运行全量 `node scripts/validate.mjs` 前 32 项门禁/双端单测与构建一次通过；单测发现并修复了 1 处真实安全漏洞（`pkg/httpmw/batch/executor.go` 内存子请求未透传外层 `ClientIP` 导致跳过子路由 IP 限流）与 1 处注释误匹配，修复后重跑 `node scripts/validate.mjs --only=server,test` 全部 12/12 项通过（`tests/contract` 2.548s、`tests/unit` 6.718s，`go test -race` 0 失败）。已完成本地真机 E2E 审计（真实 Redis + Admin `:8001` + API `:8000`）：实测 Admin 登录/API 滑块触发 `429 RATE_LIMITED` + 正整数 `Retry-After`、CORS 暴露 `Retry-After`、`CryptoTransport` 加密前短路（`429` 而非 `DECRYPT_FAILED`）、`sysKey` 独立桶放行（`200 OK`）、跨设备同手机号触发业务层限流且 Redis Key 零明文 PII、50 并发上报压测精准 `pass=40 / 429=10 / 0个5xx`、以及派生配置 `dry_run: true` 观察模式不拦截；运行日志 `admin`（143 行）/`api`（219 行）均为 `0 ERROR / 0 WARN / 0 慢请求(>100ms)`。
+- 流程日志与性能影响：新增 `rate limit blocked request` 与节流 `WARN` 降级日志，关键路由单次 Redis 判定仅 1 RTT，超限流量在 `CryptoTransport` RSA/AES 解密前直接拦截降低 CPU 损耗。
+- 风险和回滚：支持通过配置 `ratelimit.enabled: false` 一键关闭或 `ratelimit.dry_run: true` 切换观察模式，无数据库结构变更。
+
+## [2026-12-30] 短信网关与发送流水 — 阿里云/腾讯云原生驱动、产品级覆盖、阶梯退避与 `sms_send_logs` 分区治理
+
+- 需求/业务域编号：SMS-GATEWAY-001（规格文档见 `docs/features/sms-gateway.md`）。
+- 变更范围：
+  1. 零新增 SDK 双云短信驱动（`server/pkg/sms/`）：基于 Go 标准库原生实现阿里云 V3 `ACS3-HMAC-SHA256`（`aliyun_sender.go`，支持自动继承一级 `aliyun` AK/SK、清洗 `+86`）与腾讯云 V3 `TC3-HMAC-SHA256`（`tencent_sender.go`，补齐 `+86` E.164 并双层校验 `Response.Error` 与 `SendStatusSet[0].Code == "Ok"`）；独立禁重定向 `http.Client` + 单次请求显式超时，生产环境强制官方 HTTPS 域名；新增错误码瞬时/永久分级（`errors.go`）与 `SanitizeErrorMessage` 隐私脱敏（抹除验证码明文、手机号、URL 凭证参数并截断 500 字符）。
+  2. 全局与产品级覆盖配置（`server/conf/sms_config.go`、`server/model/{product_setting,sms,sms_log}.go`、`server/data/product/setting.go`）：新增产品子库 `settings.sms` 读写，实现“产品场景 → 产品默认 → 全局场景 → 全局默认”签名优先级与“产品场景 → 全局场景”模板优先级，Worker 经 `redisx.GetOrLoad` 缓存 5m，Admin 更新后立即 `DeleteDetached` + 延迟双删。
+  3. RabbitMQ 无冲突阶梯指数退避与 Worker 消费/清理（`server/pkg/messaging/{topology,client,publisher}.go`、`server/services/worker/`）：保留原 `{prefix}.sms.worker.retry`（15s）声明参数不变，新增 `.retry.2`（30s）与 `.retry.3`（60s）阶梯队列（开启延迟交换机时走 `15s→30s→60s` 延迟重投）；`consumer` 通过包私有键透传 `DeliveryMeta`；`SmsSendHandler` 使用 `context.WithoutCancel(ctx)` + 3s 短超时写 `sms_send_logs`，云网关成功但写日志失败时强制 `ACK` 防重复发信；新增 `purge_sms_send_logs.go`（90 天过期分区卸载 + `DEFAULT` 分批兜底清理）与 3 项指标（`sms_dispatched_failures_total`、`sms_send_log_write_failures_total`、`sms_send_logs_purged_total`）。
+  4. 数据库迁移、Admin API 与管理后台页面：新增产品子库迁移 `20261230000002_add_sms_send_logs.sql`（按月范围分区 `PARTITION BY RANGE (created_at)` + `sms_send_logs_default`，零验证码明文列，同步升级 `ProductSchemaVersion`、Ent Schema、`partitions.go` 托管白名单与 `atlas.sum`）；新增权限码 `product.sms.read` 与 Admin 接口 `GET /admin/v1/sms-logs`、`GET/PATCH /admin/v1/product-settings/sms`（写路由经 `auditAuth` 审计）并同步 OpenAPI 与双端生成类型；Admin 新增「产品 → 短信记录」页面（`/sms-logs`）及「签名与模板设置」弹窗。
+- API/数据/权限/消息影响：产品子库新增按月分区表 `sms_send_logs`（`ProductSchemaVersion` 升级至 `20261230000002`）；主库权限目录新增 `product.sms.read`；OpenAPI 新增 3 个管理端接口（无破坏性变更）；RabbitMQ `sms` 域新增 `.retry.2`/`.retry.3` 队列，存量 `.retry` 参数不变。
+- 验证：已补充后端集中单测 `server/tests/unit/sms_gateway_test.go` 与前端单测 `frontend/apps/admin/tests/sms-logs-page.spec.ts`，运行 `node scripts/validate.mjs` 全量 35 项门禁 + `go test -race -count=1 ./...` + 双端构建 100% 通过；已完成本地真机 E2E 审计（`cmd/migrate --scope=products` 升级 `project_test` 至 `20261230000002` + `cmd/seed` 同步 63 条权限码；实测阿里云 ACS3 产品覆盖投递成功、腾讯云 TC3 全局默认回退成功、首投 503 经 15s 阶梯队列重试恢复落盘 `(retry=0,status=2)` 与 `(retry=1,status=1)`、永久错误 `isv.SMS_SIGNATURE_ILLEGAL` 0 重试直入 DLQ 且错误强脱敏；`worker -run-once=housekeeping:{log_partitions,sms_send_logs}` 均正常执行；PostgreSQL `EXPLAIN (ANALYZE, BUFFERS)` 实测命中分区裁剪与全部复合索引、0 `Seq Scan`、0 `idle in transaction`；并在 E2E 中顺带发现并加固了两处隐私脱敏点：`kv` 形态 `code=xxxxxx` 抹除与 Worker 结构化错误日志脱敏回传）。
+- 流程日志与性能影响：新增 `sms.send_log.write_failed`、`sms_send_logs.purge.product_finished` 日志及 3 项短信可观测指标；`sms_send_logs` 按月分区 + 复合索引与 BRIN 索引保障列表查询与 90 天整月分区 `DETACH + DROP` O(1) 回收，产品短信覆盖经 Redis 5m 读穿缓存避免热路径频繁查库。
+- 风险和回滚：默认 `sms.provider` 仍为 `log` 保持 100% 向后兼容；切至 `aliyun`/`tencent` 前须配齐全局或产品签名模板，回滚时只需将 `sms.provider` 切回 `log` 或回退代码版本，禁止物理删表。
+
+## [2026-12-30] 工程门禁与规则 — 文件规模、集中测试目录、文档豁免与路由契约门禁精准松绑
+
+- 需求/业务域编号：DEV-RULES-TUNING-001（全仓 6 项文件组织与自动化门禁精准优化，不涉及业务功能代码变更）。
+- 变更范围：
+  1. 单目录 20 文件上限精准收敛（`server/tests/validation/check-code-limits.go`）：新增 `shouldEnforceDirFileLimit`，仅对 `pkg/**`、`data/{default,product}/<subpkg>`、`services/{admin,api,common}/{api/v1,internal/{biz,repository,server}}/<subpkg>` 与 `services/worker/{consumer,relay,purge}` 强制校验单目录 ≤ 20 个手写 `.go` 文件，放开 `model`/`conf`/`cmd`/`migrations` 与顶层平铺目录及 `services/worker/consumer/handlers`、`services/worker/internal/worker`；单文件 700 行、杂物桶禁令、函数行数/参数/嵌套红线维持不变。
+  2. 集中式 `tests/` 目录扩展（`check-provider-boundaries.mjs` & `check-import-boundaries.go`）：继续严禁业务源码目录散落 `*_test.go`，将合法测试位置扩展为 `server/tests/` 与 `server/services/{admin,api,common,worker}/tests/` 共 5 个集中目录，并对集中测试包豁免生产依赖方向限制，支持各服务直接测试 `internal/` 包。
+  3. 声明式路由与前端 SDK 纯类型上限松绑（`check-code-limits.go`、`check-contract.go`、`check-handler-conventions.go`、`check-frontend-limits.mjs`）：`services/{admin,api,common}/api/router*.go` 豁免单函数 120 行限制；契约与路由审计门禁支持按文件名排序合并扫描 `router*.go`，受保护路由函数支持 `registerRequiredAuth*` / `registerPlatformAuth*` / `registerProductScopedAuth*` 前缀匹配，管理端公开路由支持 `registerPublic*` 前缀豁免写审计；前端 `packages/api-client/src/types.ts` 及 `types/*.ts` 豁免单文件 800 行上限。
+  4. 目录 `README.md` 精准豁免（`check-docs.mjs`）：核心代码包与业务模块仍强制维护中文 `README.md`，自动豁免 `.github`/`.githooks`/`scripts`/`templates`/`third_party`/`server/{migrations,deploy,tests}`/`server/services/*/tests` 子树及 `tests`/`assets`/`styles`/`icons`/`types`/`enums`/`generated`/`public`/`__snapshots__` 自解释目录。
+  5. OpenAPI 与 Gin 路由契约增强（`check-contract.go`）：将 `:id -> {id}` 升级为正则 `:([A-Za-z][A-Za-z0-9_]*) -> {$1}` 通用语义化路径参数映射，并兼容 `/open/v1` 前缀路由与 `open`/`openV1` 路由组自动补齐。
+  6. 规范文档同步：同步更新 `AGENTS.md`（并取消 `.vue` `<script setup> > 150 行` 强制按语法分类排序要求）、`OPS_DEVELOPMENT_RULES.md`、`docs/AI_PITFALLS.md`、`server/tests/validation/README.md`、`docs/00_project_map.md` 与本文件。
+- API/数据/权限/消息影响：无数据库迁移、无 OpenAPI 契约变更、无业务接口/权限码/MQ 拓扑变动。
+- 验证：已在系统临时目录完成全部改写门禁的正负向场景回归（覆盖 `model` 超 20 文件放行 vs `pkg/sms` 超 20 文件阻断、`pkg/sms/foo_test.go` 阻断 vs `server/services/admin/tests/foo_test.go` 放行、多 `router*.go` / 通用 `:code` 参数 / `/open/v1` 前缀转换、`types.ts` 豁免 800 行及 `README.md` 自解释目录豁免），并运行 `node scripts/validate.mjs` 全量 35 项门禁、`-race` 测试与双端构建全部通过。
+- 流程日志与性能影响：零运行时代码变动，无日志与线上性能影响；静态门禁仍保持毫秒级执行。
+- 风险和回滚：纯工程校验脚本与规范文档调整，不改变任何线上运行行为；如需回滚可直接还原本次提交涉及的 `server/tests/validation/*` 与文档文件。
+
 ## [2026-12-30] 工程治理与开发规则体系 — 全量开发规范升级、资金账务专项规则与前后端防漂移自动门禁落地
 
 - 需求/业务域编号：DEV-RULES-GOVERNANCE-001（覆盖顶层规范 `AGENTS.md` / `OPS_DEVELOPMENT_RULES.md`、踩坑库 `docs/AI_PITFALLS.md`、专项领域规则 `docs/rules/`、跨平台校验入口 `scripts/validate.{mjs,ps1}` 及前后端代码与门禁）。

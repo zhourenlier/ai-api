@@ -38,14 +38,22 @@ function apiMock(overrides: Partial<AdminClient> = {}): AdminClient {
   return {
     getHealth: vi.fn(),
     login: vi.fn(),
+    loginTotp: vi.fn(),
     logout: vi.fn(),
     me: vi.fn(),
+    getMySecurity: vi.fn(),
+    changeMyPassword: vi.fn(),
+    setupMyTotp: vi.fn(),
+    enableMyTotp: vi.fn(),
+    disableMyTotp: vi.fn(),
     listPermissions: vi.fn().mockResolvedValue([]),
     listAdmins: vi.fn().mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 20 }),
     createAdmin: vi.fn(),
     updateAdmin: vi.fn(),
     deleteAdmin: vi.fn(),
     resetAdminPassword: vi.fn(),
+    resetAdminTotp: vi.fn(),
+    unlockAdmin: vi.fn(),
     listAdminGroups: vi.fn().mockResolvedValue([]),
     createAdminGroup: vi.fn(),
     updateAdminGroup: vi.fn(),
@@ -154,6 +162,23 @@ function apiMock(overrides: Partial<AdminClient> = {}): AdminClient {
     listPointOps: vi.fn().mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 20 }),
     requeuePointOp: vi.fn(),
     listPointLogs: vi.fn().mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 20 }),
+    listSmsLogs: vi.fn().mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 20 }),
+    getProductSmsSetting: vi.fn().mockResolvedValue({
+      product: {
+        signName: '',
+        scenes: { login: { templateId: '', signName: '' }, bind: { templateId: '', signName: '' } },
+      },
+      global: {
+        provider: 'log',
+        signName: '',
+        scenes: { login: { templateId: '', signName: '' }, bind: { templateId: '', signName: '' } },
+      },
+      effective: {
+        login: { signName: '', templateId: '' },
+        bind: { signName: '', templateId: '' },
+      },
+    }),
+    updateProductSmsSetting: vi.fn(),
     ...overrides,
   };
 }

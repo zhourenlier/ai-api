@@ -22,6 +22,7 @@ type Servers struct {
 	Crypto            *CryptoServer
 	OAuthApp          *OAuthAppServer
 	Plan              *PlanServer
+	SMS               *SMSServer
 	Coupon            *commerce.CouponServer
 	Membership        *commerce.MembershipServer
 	Order             *commerce.OrderServer
@@ -44,6 +45,7 @@ var ProviderSet = wire.NewSet(
 	NewCryptoServer,
 	NewOAuthAppServer,
 	NewPlanServer,
+	NewSMSServer,
 	commerce.ProviderSet,
 	wire.Struct(new(Servers), "*"),
 )

@@ -24,6 +24,7 @@ import (
 	"project.com/data/product/ent/plan"
 	"project.com/data/product/ent/processedmessage"
 	"project.com/data/product/ent/setting"
+	"project.com/data/product/ent/smssendlog"
 	"project.com/data/product/ent/source"
 	"project.com/data/product/ent/sourcedailystat"
 	"project.com/data/product/ent/sourceeventlog"
@@ -65,6 +66,8 @@ type Client struct {
 	ProcessedMessage *ProcessedMessageClient
 	// Setting is the client for interacting with the Setting builders.
 	Setting *SettingClient
+	// SmsSendLog is the client for interacting with the SmsSendLog builders.
+	SmsSendLog *SmsSendLogClient
 	// Source is the client for interacting with the Source builders.
 	Source *SourceClient
 	// SourceDailyStat is the client for interacting with the SourceDailyStat builders.
@@ -110,6 +113,7 @@ func (c *Client) init() {
 	c.Plan = NewPlanClient(c.config)
 	c.ProcessedMessage = NewProcessedMessageClient(c.config)
 	c.Setting = NewSettingClient(c.config)
+	c.SmsSendLog = NewSmsSendLogClient(c.config)
 	c.Source = NewSourceClient(c.config)
 	c.SourceDailyStat = NewSourceDailyStatClient(c.config)
 	c.SourceEventLog = NewSourceEventLogClient(c.config)
@@ -224,6 +228,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		Plan:             NewPlanClient(cfg),
 		ProcessedMessage: NewProcessedMessageClient(cfg),
 		Setting:          NewSettingClient(cfg),
+		SmsSendLog:       NewSmsSendLogClient(cfg),
 		Source:           NewSourceClient(cfg),
 		SourceDailyStat:  NewSourceDailyStatClient(cfg),
 		SourceEventLog:   NewSourceEventLogClient(cfg),
@@ -265,6 +270,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		Plan:             NewPlanClient(cfg),
 		ProcessedMessage: NewProcessedMessageClient(cfg),
 		Setting:          NewSettingClient(cfg),
+		SmsSendLog:       NewSmsSendLogClient(cfg),
 		Source:           NewSourceClient(cfg),
 		SourceDailyStat:  NewSourceDailyStatClient(cfg),
 		SourceEventLog:   NewSourceEventLogClient(cfg),
@@ -307,10 +313,10 @@ func (c *Client) Close() error {
 func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
 		c.Coupon, c.CouponUsage, c.MembershipGrant, c.Order, c.OrderCallback,
-		c.OrderExtra, c.OrderRefund, c.Plan, c.ProcessedMessage, c.Setting, c.Source,
-		c.SourceDailyStat, c.SourceEventLog, c.TempOrder, c.User, c.UserCoupon,
-		c.UserMembership, c.UserOAuthBinding, c.UserOperationLog, c.UserPoint,
-		c.UserPointOp, c.UserSession,
+		c.OrderExtra, c.OrderRefund, c.Plan, c.ProcessedMessage, c.Setting,
+		c.SmsSendLog, c.Source, c.SourceDailyStat, c.SourceEventLog, c.TempOrder,
+		c.User, c.UserCoupon, c.UserMembership, c.UserOAuthBinding, c.UserOperationLog,
+		c.UserPoint, c.UserPointOp, c.UserSession,
 	} {
 		n.Use(hooks...)
 	}
@@ -321,10 +327,10 @@ func (c *Client) Use(hooks ...Hook) {
 func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
 		c.Coupon, c.CouponUsage, c.MembershipGrant, c.Order, c.OrderCallback,
-		c.OrderExtra, c.OrderRefund, c.Plan, c.ProcessedMessage, c.Setting, c.Source,
-		c.SourceDailyStat, c.SourceEventLog, c.TempOrder, c.User, c.UserCoupon,
-		c.UserMembership, c.UserOAuthBinding, c.UserOperationLog, c.UserPoint,
-		c.UserPointOp, c.UserSession,
+		c.OrderExtra, c.OrderRefund, c.Plan, c.ProcessedMessage, c.Setting,
+		c.SmsSendLog, c.Source, c.SourceDailyStat, c.SourceEventLog, c.TempOrder,
+		c.User, c.UserCoupon, c.UserMembership, c.UserOAuthBinding, c.UserOperationLog,
+		c.UserPoint, c.UserPointOp, c.UserSession,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -353,6 +359,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.ProcessedMessage.mutate(ctx, m)
 	case *SettingMutation:
 		return c.Setting.mutate(ctx, m)
+	case *SmsSendLogMutation:
+		return c.SmsSendLog.mutate(ctx, m)
 	case *SourceMutation:
 		return c.Source.mutate(ctx, m)
 	case *SourceDailyStatMutation:
@@ -1709,6 +1717,139 @@ func (c *SettingClient) mutate(ctx context.Context, m *SettingMutation) (Value, 
 		return (&SettingDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown Setting mutation op: %q", m.Op())
+	}
+}
+
+// SmsSendLogClient is a client for the SmsSendLog schema.
+type SmsSendLogClient struct {
+	config
+}
+
+// NewSmsSendLogClient returns a client for the SmsSendLog from the given config.
+func NewSmsSendLogClient(c config) *SmsSendLogClient {
+	return &SmsSendLogClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `smssendlog.Hooks(f(g(h())))`.
+func (c *SmsSendLogClient) Use(hooks ...Hook) {
+	c.hooks.SmsSendLog = append(c.hooks.SmsSendLog, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `smssendlog.Intercept(f(g(h())))`.
+func (c *SmsSendLogClient) Intercept(interceptors ...Interceptor) {
+	c.inters.SmsSendLog = append(c.inters.SmsSendLog, interceptors...)
+}
+
+// Create returns a builder for creating a SmsSendLog entity.
+func (c *SmsSendLogClient) Create() *SmsSendLogCreate {
+	mutation := newSmsSendLogMutation(c.config, OpCreate)
+	return &SmsSendLogCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of SmsSendLog entities.
+func (c *SmsSendLogClient) CreateBulk(builders ...*SmsSendLogCreate) *SmsSendLogCreateBulk {
+	return &SmsSendLogCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *SmsSendLogClient) MapCreateBulk(slice any, setFunc func(*SmsSendLogCreate, int)) *SmsSendLogCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &SmsSendLogCreateBulk{err: fmt.Errorf("calling to SmsSendLogClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*SmsSendLogCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &SmsSendLogCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for SmsSendLog.
+func (c *SmsSendLogClient) Update() *SmsSendLogUpdate {
+	mutation := newSmsSendLogMutation(c.config, OpUpdate)
+	return &SmsSendLogUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *SmsSendLogClient) UpdateOne(_m *SmsSendLog) *SmsSendLogUpdateOne {
+	mutation := newSmsSendLogMutation(c.config, OpUpdateOne, withSmsSendLog(_m))
+	return &SmsSendLogUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *SmsSendLogClient) UpdateOneID(id int) *SmsSendLogUpdateOne {
+	mutation := newSmsSendLogMutation(c.config, OpUpdateOne, withSmsSendLogID(id))
+	return &SmsSendLogUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for SmsSendLog.
+func (c *SmsSendLogClient) Delete() *SmsSendLogDelete {
+	mutation := newSmsSendLogMutation(c.config, OpDelete)
+	return &SmsSendLogDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *SmsSendLogClient) DeleteOne(_m *SmsSendLog) *SmsSendLogDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *SmsSendLogClient) DeleteOneID(id int) *SmsSendLogDeleteOne {
+	builder := c.Delete().Where(smssendlog.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &SmsSendLogDeleteOne{builder}
+}
+
+// Query returns a query builder for SmsSendLog.
+func (c *SmsSendLogClient) Query() *SmsSendLogQuery {
+	return &SmsSendLogQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeSmsSendLog},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a SmsSendLog entity by its id.
+func (c *SmsSendLogClient) Get(ctx context.Context, id int) (*SmsSendLog, error) {
+	return c.Query().Where(smssendlog.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *SmsSendLogClient) GetX(ctx context.Context, id int) *SmsSendLog {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *SmsSendLogClient) Hooks() []Hook {
+	return c.hooks.SmsSendLog
+}
+
+// Interceptors returns the client interceptors.
+func (c *SmsSendLogClient) Interceptors() []Interceptor {
+	return c.inters.SmsSendLog
+}
+
+func (c *SmsSendLogClient) mutate(ctx context.Context, m *SmsSendLogMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&SmsSendLogCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&SmsSendLogUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&SmsSendLogUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&SmsSendLogDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown SmsSendLog mutation op: %q", m.Op())
 	}
 }
 
@@ -3312,15 +3453,17 @@ func (c *UserSessionClient) mutate(ctx context.Context, m *UserSessionMutation) 
 type (
 	hooks struct {
 		Coupon, CouponUsage, MembershipGrant, Order, OrderCallback, OrderExtra,
-		OrderRefund, Plan, ProcessedMessage, Setting, Source, SourceDailyStat,
-		SourceEventLog, TempOrder, User, UserCoupon, UserMembership, UserOAuthBinding,
-		UserOperationLog, UserPoint, UserPointOp, UserSession []ent.Hook
+		OrderRefund, Plan, ProcessedMessage, Setting, SmsSendLog, Source,
+		SourceDailyStat, SourceEventLog, TempOrder, User, UserCoupon, UserMembership,
+		UserOAuthBinding, UserOperationLog, UserPoint, UserPointOp,
+		UserSession []ent.Hook
 	}
 	inters struct {
 		Coupon, CouponUsage, MembershipGrant, Order, OrderCallback, OrderExtra,
-		OrderRefund, Plan, ProcessedMessage, Setting, Source, SourceDailyStat,
-		SourceEventLog, TempOrder, User, UserCoupon, UserMembership, UserOAuthBinding,
-		UserOperationLog, UserPoint, UserPointOp, UserSession []ent.Interceptor
+		OrderRefund, Plan, ProcessedMessage, Setting, SmsSendLog, Source,
+		SourceDailyStat, SourceEventLog, TempOrder, User, UserCoupon, UserMembership,
+		UserOAuthBinding, UserOperationLog, UserPoint, UserPointOp,
+		UserSession []ent.Interceptor
 	}
 )
 

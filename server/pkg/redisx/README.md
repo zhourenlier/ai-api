@@ -10,6 +10,8 @@
 - `keys/`：独立子包（`pkg/redisx/keys`），按业务域单文件（`product.go`、`maintenance.go`、`user.go`）集中管理全系统缓存 Key 与分布式锁 Key，杜绝业务层手拼字符串。
 - `cache.go`：`Cache` 与泛型 `GetOrLoad[T]`，内置 `singleflight`、空值哨兵、TTL 抖动与异常降级回源。
 - `lock.go`：`Locker` 分布式锁，基于 `SET NX PX`、Lua 原子解锁/续期及可选 Watchdog 自动续期。
+- `ratelimit.go` & `ratelimit_local.go`：`RateLimiter` 窄接口、Redis 5.x 兼容 Lua 原子令牌桶（`EVALSHA` + `NOSCRIPT` 回退）及故障自动降级至纯标准库 16 分片有界 LRU 令牌桶（见 ADR 0006）。
+- `admin_security_store.go`：管理端登录失败锁定、TOTP 待绑定密文、两步登录一次性 Challenge 与步长防重放原子存储。
 - `provider.go`：Wire `ProviderSet`，供 `admin` 与 `api` 服务装配使用。
 
 ## 依赖边界与禁止事项

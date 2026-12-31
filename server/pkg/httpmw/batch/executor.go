@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net"
 	"net/http"
 	"net/url"
 	"path"
@@ -89,6 +90,7 @@ func (e *Executor) executeAll(parentCtx *gin.Context, items []SubRequest) map[st
 
 	parentReqID, _ := parentCtx.Get(httpx.RequestIDKey)
 	reqIDStr, _ := parentReqID.(string)
+	parentClientIP := strings.TrimSpace(parentCtx.ClientIP())
 	baseHeaders := extractForwardedHeaders(parentCtx.Request.Header)
 	baseCtx := e.buildSubBaseContext(parentCtx)
 
@@ -99,7 +101,7 @@ func (e *Executor) executeAll(parentCtx *gin.Context, items []SubRequest) map[st
 		go func() {
 			defer wg.Done()
 			defer func() { <-sem }()
-			res := e.executeOne(baseCtx, reqIDStr, baseHeaders, sub)
+			res := e.executeOne(baseCtx, reqIDStr, parentClientIP, baseHeaders, sub)
 			mu.Lock()
 			results[strings.TrimSpace(sub.Key)] = res
 			mu.Unlock()
@@ -127,8 +129,8 @@ func (e *Executor) buildSubBaseContext(parentCtx *gin.Context) context.Context {
 	return baseCtx
 }
 
-// executeOne 在独立超时与 Panic 保护下执行单条只读子查询并解析统一响应信封。
-func (e *Executor) executeOne(parentCtx context.Context, parentReqID string, baseHeaders http.Header, sub SubRequest) (res SubResult) {
+// executeOne 在独立超时与 Panic 保护下执行单条只读子查询并解析统一响应信封（透传真实来源 IP 防绕过 IP 限流）。
+func (e *Executor) executeOne(parentCtx context.Context, parentReqID, parentClientIP string, baseHeaders http.Header, sub SubRequest) (res SubResult) {
 	defer func() {
 		if r := recover(); r != nil {
 			res = SubResult{
@@ -162,6 +164,9 @@ func (e *Executor) executeOne(parentCtx context.Context, parentReqID string, bas
 			Message: "子请求路径构造失败",
 			Data:    json.RawMessage("null"),
 		}
+	}
+	if parentClientIP != "" {
+		httpReq.RemoteAddr = net.JoinHostPort(parentClientIP, "0")
 	}
 	applySubHeaders(httpReq.Header, baseHeaders, sub.Headers, parentReqID, strings.TrimSpace(sub.Key), e.cfg.AllowSubProductKey)
 

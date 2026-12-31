@@ -5,6 +5,7 @@ import {
   isApiError,
   type AdminClient,
   type LoginInput,
+  type LoginTotpInput,
   type Principal,
 } from '@project/api-client';
 import { hasRequiredPermissions } from '../../navigation/admin-navigation';
@@ -124,9 +125,32 @@ export const useAdminSessionStore = defineStore('admin-session', () => {
     await restore();
   }
 
-  async function login(input: LoginInput) {
+  async function login(
+    input: LoginInput,
+  ): Promise<{ requiresTotp: boolean; challengeToken?: string }> {
     const result = await requireClient().login(input);
+    if (result.requiresTotp) {
+      return { requiresTotp: true, challengeToken: result.challengeToken };
+    }
+    if (!result.accessToken || !result.admin) {
+      throw new Error('登录响应缺少会话令牌或管理员信息。');
+    }
     establish(result.accessToken, result.admin);
+    return { requiresTotp: false };
+  }
+
+  async function loginTotp(input: LoginTotpInput) {
+    const result = await requireClient().loginTotp(input);
+    if (!result.accessToken || !result.admin) {
+      throw new Error('二次验证响应缺少会话令牌或管理员信息。');
+    }
+    establish(result.accessToken, result.admin);
+  }
+
+  async function refreshPrincipal() {
+    if (!accessToken.value) return;
+    const admin = await requireClient().me();
+    principal.value = admin;
   }
 
   async function logout() {
@@ -143,11 +167,13 @@ export const useAdminSessionStore = defineStore('admin-session', () => {
     hasPermissions,
     isAuthenticated,
     login,
+    loginTotp,
     logout,
     markUnauthorized,
     permissions,
     principal,
     recoveryError,
+    refreshPrincipal,
     restore,
     retryRecovery,
     status,

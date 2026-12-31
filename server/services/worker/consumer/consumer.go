@@ -51,12 +51,13 @@ func NewQueueConsumer(spec messaging.QueueSpec, repository ProcessedMessageRepos
 	if metrics == nil {
 		metrics = observability.NewMetrics()
 	}
+	delayedEnabled := messageClient != nil && messageClient.Topology().DelayedExchangeEnabled
 	return &Consumer{
 		messaging: messageClient,
 		queueName: spec.WorkQueue,
 		qos:       spec.QoS,
 		processor: NewEventProcessor(repository, registry),
-		delivery:  NewQueueDeliveryController(retryPublisher, spec.RetryQueue, metrics, spec.MaxAttempts),
+		delivery:  NewSpecDeliveryController(spec, retryPublisher, delayedEnabled, metrics),
 		logger:    logger,
 		metrics:   metrics,
 	}
@@ -75,7 +76,11 @@ func (consumer *Consumer) Run(ctx context.Context) error {
 		return err
 	}
 	for delivery := range deliveries {
-		result := consumer.processor.Process(ctx, delivery.Body)
+		deliveryCtx := WithDeliveryMeta(ctx, DeliveryMeta{
+			RetryCount:  retryCount(delivery.Headers),
+			MaxAttempts: consumer.delivery.maxAttempts,
+		})
+		result := consumer.processor.Process(deliveryCtx, delivery.Body)
 		consumer.observe(delivery, result)
 		stop, err := consumer.delivery.Handle(ctx, delivery, result)
 		if err != nil {

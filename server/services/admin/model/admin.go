@@ -34,6 +34,10 @@ type Admin struct {
 	Status                              int
 	IsRoot                              bool
 	TokenVersion                        int
+	TOTPSecretEnc                       string
+	TOTPEnabled                         bool
+	PasswordChangedAt                   *time.Time
+	Locked                              bool
 	DeletedAt                           *time.Time
 	CreatedAt                           time.Time
 	Groups                              []Group

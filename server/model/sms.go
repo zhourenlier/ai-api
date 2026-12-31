@@ -48,3 +48,42 @@ func ValidateSmsIdempotencyKey(raw string) (string, string) {
 	}
 	return cleaned, ""
 }
+
+// ResolveSMSSignAndTemplate 按“产品场景 → 产品默认 → 全局场景 → 全局默认”签名优先级与“产品场景 → 全局场景”模板优先级计算生效配置。
+func ResolveSMSSignAndTemplate(
+	globalSignName string,
+	globalSceneSignName string,
+	globalSceneTemplateID string,
+	productSetting SMSSetting,
+	scene string,
+) (signName, templateID string) {
+	normalized := NormalizeSMSSetting(productSetting)
+	var prodScene SMSSceneSetting
+	switch strings.ToLower(strings.TrimSpace(scene)) {
+	case SmsSceneLogin:
+		prodScene = normalized.Scenes.Login
+	case SmsSceneBind:
+		prodScene = normalized.Scenes.Bind
+	}
+	for _, candidate := range []string{
+		prodScene.SignName,
+		normalized.SignName,
+		strings.TrimSpace(globalSceneSignName),
+		strings.TrimSpace(globalSignName),
+	} {
+		if candidate != "" {
+			signName = candidate
+			break
+		}
+	}
+	for _, candidate := range []string{
+		prodScene.TemplateID,
+		strings.TrimSpace(globalSceneTemplateID),
+	} {
+		if candidate != "" {
+			templateID = candidate
+			break
+		}
+	}
+	return signName, templateID
+}

@@ -26,6 +26,9 @@ const (
 	ClientTokenInvalid        Counter = "client_token_invalid_total"
 	SMSSendRequested          Counter = "sms_send_requested_total"
 	SMSDispatched             Counter = "sms_dispatched_total"
+	SMSDispatchedFailures     Counter = "sms_dispatched_failures_total"
+	SMSSendLogWriteFailures   Counter = "sms_send_log_write_failures_total"
+	SMSSendLogsPurged         Counter = "sms_send_logs_purged_total"
 	SMSCodeVerified           Counter = "sms_code_verified_total"
 	SMSCodeVerifyFailures     Counter = "sms_code_verify_failures_total"
 	EmailSendRequested        Counter = "email_send_requested_total"
@@ -40,6 +43,10 @@ const (
 	PointOpsFailed            Counter = "point_ops_failed_total"
 	PointFreezeTimeouts       Counter = "point_freeze_timeouts_total"
 	PointHistoryPurged        Counter = "point_history_purged_total"
+	RateLimitAllowed          Counter = "rate_limit_allowed_total"
+	RateLimitBlocked          Counter = "rate_limit_blocked_total"
+	RateLimitDryRunWouldBlock Counter = "rate_limit_dry_run_would_block_total"
+	RateLimitRedisFallback    Counter = "rate_limit_redis_fallback_total"
 )
 
 // Metrics 维护固定集合的无锁原子计数器。
@@ -55,10 +62,11 @@ func NewMetrics() *Metrics {
 		MessagesProcessed, MessageProcessingFailure, MessagesDuplicate, MessagesDeadLettered,
 		OutboxWritten, OutboxWriteFailures, OutboxRelayed, OutboxRelayFailures,
 		OutboxDead, OutboxPurged, ProductDBPoolEvictions, ProductDBLocationMismatch, ClientTokenInvalid,
-		SMSSendRequested, SMSDispatched, SMSCodeVerified, SMSCodeVerifyFailures,
+		SMSSendRequested, SMSDispatched, SMSDispatchedFailures, SMSSendLogWriteFailures, SMSSendLogsPurged, SMSCodeVerified, SMSCodeVerifyFailures,
 		EmailSendRequested, EmailDispatched, EmailCodeVerified, EmailCodeVerifyFailures,
 		CaptchaGenerated, CaptchaVerified, CaptchaVerifyFailures,
 		PointOpsEnqueued, PointOpsSucceeded, PointOpsFailed, PointFreezeTimeouts, PointHistoryPurged,
+		RateLimitAllowed, RateLimitBlocked, RateLimitDryRunWouldBlock, RateLimitRedisFallback,
 	} {
 		values[name] = &atomic.Uint64{}
 	}

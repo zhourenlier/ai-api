@@ -9,7 +9,7 @@ import (
 	v1 "project.com/services/api/api/v1"
 )
 
-// New 创建用户端 Gin engine，并装配产品解析、维护拦截、内部/可选/强制鉴权、设备解析与传输加密中间件链。
+// New 创建用户端 Gin engine，并装配可信代理、产品解析、维护拦截、鉴权、设备解析、限流与传输加密中间件链。
 func New(
 	config *conf.Configs,
 	health *httpmw.Health,
@@ -19,9 +19,13 @@ func New(
 	maintenance *httpmw.ProductMaintenanceMiddleware,
 	optionalAuth *httpmw.OptionalUserAuthMiddleware,
 	deviceResolver *httpmw.DeviceResolverMiddleware,
+	rateLimiter *httpmw.RateLimitMiddleware,
 	cryptoTransport *httpmw.CryptoTransportMiddleware,
 ) *gin.Engine {
 	engine := gin.New()
+	if config != nil {
+		_ = httpmw.SetTrustedProxies(engine, config.Server.Http.TrustedProxies)
+	}
 	engine.Use(middleware.Common()...)
 	var middlewares api.RouteMiddlewares
 	if productResolver != nil {
@@ -36,6 +40,9 @@ func New(
 	}
 	if deviceResolver != nil {
 		middlewares.ResolveDevice = deviceResolver.Handler()
+	}
+	if rateLimiter != nil {
+		middlewares.RateLimit = rateLimiter.Handler()
 	}
 	if cryptoTransport != nil {
 		middlewares.CryptoTransport = cryptoTransport.Handler()

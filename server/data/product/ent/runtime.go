@@ -16,6 +16,7 @@ import (
 	"project.com/data/product/ent/processedmessage"
 	"project.com/data/product/ent/schema"
 	"project.com/data/product/ent/setting"
+	"project.com/data/product/ent/smssendlog"
 	"project.com/data/product/ent/source"
 	"project.com/data/product/ent/sourcedailystat"
 	"project.com/data/product/ent/sourceeventlog"
@@ -774,6 +775,134 @@ func init() {
 			return nil
 		}
 	}()
+	smssendlogFields := schema.SmsSendLog{}.Fields()
+	_ = smssendlogFields
+	// smssendlogDescMessageID is the schema descriptor for message_id field.
+	smssendlogDescMessageID := smssendlogFields[0].Descriptor()
+	// smssendlog.MessageIDValidator is a validator for the "message_id" field. It is called by the builders before save.
+	smssendlog.MessageIDValidator = func() func(string) error {
+		validators := smssendlogDescMessageID.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(message_id string) error {
+			for _, fn := range fns {
+				if err := fn(message_id); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// smssendlogDescCorrelationID is the schema descriptor for correlation_id field.
+	smssendlogDescCorrelationID := smssendlogFields[1].Descriptor()
+	// smssendlog.DefaultCorrelationID holds the default value on creation for the correlation_id field.
+	smssendlog.DefaultCorrelationID = smssendlogDescCorrelationID.Default.(string)
+	// smssendlog.CorrelationIDValidator is a validator for the "correlation_id" field. It is called by the builders before save.
+	smssendlog.CorrelationIDValidator = smssendlogDescCorrelationID.Validators[0].(func(string) error)
+	// smssendlogDescPhone is the schema descriptor for phone field.
+	smssendlogDescPhone := smssendlogFields[2].Descriptor()
+	// smssendlog.PhoneValidator is a validator for the "phone" field. It is called by the builders before save.
+	smssendlog.PhoneValidator = func() func(string) error {
+		validators := smssendlogDescPhone.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(phone string) error {
+			for _, fn := range fns {
+				if err := fn(phone); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// smssendlogDescScene is the schema descriptor for scene field.
+	smssendlogDescScene := smssendlogFields[3].Descriptor()
+	// smssendlog.SceneValidator is a validator for the "scene" field. It is called by the builders before save.
+	smssendlog.SceneValidator = func() func(string) error {
+		validators := smssendlogDescScene.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(scene string) error {
+			for _, fn := range fns {
+				if err := fn(scene); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// smssendlogDescProvider is the schema descriptor for provider field.
+	smssendlogDescProvider := smssendlogFields[4].Descriptor()
+	// smssendlog.ProviderValidator is a validator for the "provider" field. It is called by the builders before save.
+	smssendlog.ProviderValidator = func() func(string) error {
+		validators := smssendlogDescProvider.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(provider string) error {
+			for _, fn := range fns {
+				if err := fn(provider); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// smssendlogDescSignName is the schema descriptor for sign_name field.
+	smssendlogDescSignName := smssendlogFields[5].Descriptor()
+	// smssendlog.DefaultSignName holds the default value on creation for the sign_name field.
+	smssendlog.DefaultSignName = smssendlogDescSignName.Default.(string)
+	// smssendlog.SignNameValidator is a validator for the "sign_name" field. It is called by the builders before save.
+	smssendlog.SignNameValidator = smssendlogDescSignName.Validators[0].(func(string) error)
+	// smssendlogDescTemplateID is the schema descriptor for template_id field.
+	smssendlogDescTemplateID := smssendlogFields[6].Descriptor()
+	// smssendlog.DefaultTemplateID holds the default value on creation for the template_id field.
+	smssendlog.DefaultTemplateID = smssendlogDescTemplateID.Default.(string)
+	// smssendlog.TemplateIDValidator is a validator for the "template_id" field. It is called by the builders before save.
+	smssendlog.TemplateIDValidator = smssendlogDescTemplateID.Validators[0].(func(string) error)
+	// smssendlogDescRetryCount is the schema descriptor for retry_count field.
+	smssendlogDescRetryCount := smssendlogFields[8].Descriptor()
+	// smssendlog.DefaultRetryCount holds the default value on creation for the retry_count field.
+	smssendlog.DefaultRetryCount = smssendlogDescRetryCount.Default.(int)
+	// smssendlogDescDurationMs is the schema descriptor for duration_ms field.
+	smssendlogDescDurationMs := smssendlogFields[9].Descriptor()
+	// smssendlog.DefaultDurationMs holds the default value on creation for the duration_ms field.
+	smssendlog.DefaultDurationMs = smssendlogDescDurationMs.Default.(int64)
+	// smssendlogDescProviderRequestID is the schema descriptor for provider_request_id field.
+	smssendlogDescProviderRequestID := smssendlogFields[10].Descriptor()
+	// smssendlog.DefaultProviderRequestID holds the default value on creation for the provider_request_id field.
+	smssendlog.DefaultProviderRequestID = smssendlogDescProviderRequestID.Default.(string)
+	// smssendlog.ProviderRequestIDValidator is a validator for the "provider_request_id" field. It is called by the builders before save.
+	smssendlog.ProviderRequestIDValidator = smssendlogDescProviderRequestID.Validators[0].(func(string) error)
+	// smssendlogDescProviderSerialNo is the schema descriptor for provider_serial_no field.
+	smssendlogDescProviderSerialNo := smssendlogFields[11].Descriptor()
+	// smssendlog.DefaultProviderSerialNo holds the default value on creation for the provider_serial_no field.
+	smssendlog.DefaultProviderSerialNo = smssendlogDescProviderSerialNo.Default.(string)
+	// smssendlog.ProviderSerialNoValidator is a validator for the "provider_serial_no" field. It is called by the builders before save.
+	smssendlog.ProviderSerialNoValidator = smssendlogDescProviderSerialNo.Validators[0].(func(string) error)
+	// smssendlogDescErrorCode is the schema descriptor for error_code field.
+	smssendlogDescErrorCode := smssendlogFields[12].Descriptor()
+	// smssendlog.DefaultErrorCode holds the default value on creation for the error_code field.
+	smssendlog.DefaultErrorCode = smssendlogDescErrorCode.Default.(string)
+	// smssendlog.ErrorCodeValidator is a validator for the "error_code" field. It is called by the builders before save.
+	smssendlog.ErrorCodeValidator = smssendlogDescErrorCode.Validators[0].(func(string) error)
+	// smssendlogDescErrorMessage is the schema descriptor for error_message field.
+	smssendlogDescErrorMessage := smssendlogFields[13].Descriptor()
+	// smssendlog.DefaultErrorMessage holds the default value on creation for the error_message field.
+	smssendlog.DefaultErrorMessage = smssendlogDescErrorMessage.Default.(string)
+	// smssendlog.ErrorMessageValidator is a validator for the "error_message" field. It is called by the builders before save.
+	smssendlog.ErrorMessageValidator = smssendlogDescErrorMessage.Validators[0].(func(string) error)
+	// smssendlogDescCreatedAt is the schema descriptor for created_at field.
+	smssendlogDescCreatedAt := smssendlogFields[14].Descriptor()
+	// smssendlog.DefaultCreatedAt holds the default value on creation for the created_at field.
+	smssendlog.DefaultCreatedAt = smssendlogDescCreatedAt.Default.(func() time.Time)
 	sourceFields := schema.Source{}.Fields()
 	_ = sourceFields
 	// sourceDescName is the schema descriptor for name field.

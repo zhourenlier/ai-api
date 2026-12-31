@@ -13,6 +13,7 @@ type AdminRepository interface {
 	Create(context.Context, model.AdminInput, bool) (*model.Admin, error)
 	Update(context.Context, int, model.AdminInput) (*model.Admin, error)
 	ResetPassword(context.Context, int, string) error
+	ClearTOTP(context.Context, int) error
 	SoftDelete(context.Context, int) error
 }
 
@@ -66,6 +67,11 @@ func (r *adminRepository) Update(ctx context.Context, id int, input model.AdminI
 // ResetPassword 更新密码哈希并提升令牌版本。
 func (r *adminRepository) ResetPassword(ctx context.Context, id int, hash string) error {
 	return mapMutationError(r.admins.ResetPassword(ctx, id, hash))
+}
+
+// ClearTOTP 关闭并清空管理员 TOTP 密钥且递增令牌版本。
+func (r *adminRepository) ClearTOTP(ctx context.Context, id int) error {
+	return mapMutationError(r.admins.ClearTOTP(ctx, id))
 }
 
 // SoftDelete 逻辑删除管理员并提升令牌版本。

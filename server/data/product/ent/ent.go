@@ -22,6 +22,7 @@ import (
 	"project.com/data/product/ent/plan"
 	"project.com/data/product/ent/processedmessage"
 	"project.com/data/product/ent/setting"
+	"project.com/data/product/ent/smssendlog"
 	"project.com/data/product/ent/source"
 	"project.com/data/product/ent/sourcedailystat"
 	"project.com/data/product/ent/sourceeventlog"
@@ -104,6 +105,7 @@ func checkColumn(t, c string) error {
 			plan.Table:             plan.ValidColumn,
 			processedmessage.Table: processedmessage.ValidColumn,
 			setting.Table:          setting.ValidColumn,
+			smssendlog.Table:       smssendlog.ValidColumn,
 			source.Table:           source.ValidColumn,
 			sourcedailystat.Table:  sourcedailystat.ValidColumn,
 			sourceeventlog.Table:   sourceeventlog.ValidColumn,

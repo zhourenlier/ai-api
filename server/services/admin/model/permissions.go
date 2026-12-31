@@ -39,6 +39,7 @@ var PermissionCatalog = []PermissionInput{
 	{Code: "product.user-log.read", Name: "查看用户日志与会话", Module: "产品业务"},
 	{Code: "product.setting.read", Name: "查看产品用户设置", Module: "产品业务"},
 	{Code: "product.setting.update", Name: "修改产品用户设置", Module: "产品业务"},
+	{Code: "product.sms.read", Name: "查看短信发送记录", Module: "产品业务"},
 	{Code: "product.source.read", Name: "查看推广渠道", Module: "推广统计"},
 	{Code: "product.source.create", Name: "新增推广渠道", Module: "推广统计"},
 	{Code: "product.source.delete", Name: "删除推广渠道", Module: "推广统计"},

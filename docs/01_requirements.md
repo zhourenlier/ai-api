@@ -70,3 +70,27 @@
 - **2 位小数零浮点误差存储**：全链路采用 `BIGINT *_centi`（`100 = 1` 积分，`1 = 0.01` 积分）与纯十进制解析类型 `model.PointAmount`，超 2 位小数拒绝并返回 `400 INVALID_POINTS_PRECISION`；存量 `plans.plan_info` JSONB 零迁移向后兼容。
 - **永久单行 / 临时多批 / 活动封顶续期**：产品子库 `user_points` 以部分唯一索引强制每用户永久积分物理唯一 1 行、活动积分物理唯一 1 行（受 `settings.points` 上限封顶，过期旧余额先清零记流水再累加防复活，有实际增分才刷新有效期），普通临时积分按来源批次独立记录。
 - **按年独立分表、20 路 Hash 分区与全链路账本治理**：`user_point_logs_<YYYY>` 为顶层独立按年物理分表（无分区父表），建库与每日 `log_partitions` 任务自动预建当年与明年物理表且永久保留，C 端流水支持相邻双年表无缝分页；`user_points` 与 `user_coupons` 按 `user_id` 拆分为 20 个 Hash 分区；`user_point_ops` 提供全表唯一幂等、在途防超扣与两阶段预冻结/按实结算/取消解冻（`frozen_centi`），支持管理端手动核减（可选 `allowPartial`）、滞留单监控重推、用户注销同步清零作废、订单退款永久分跨桶置换补偿，以及 `point_history`（180 天终态操作单与死批次清理）和双库 `processed_messages`（30 天幂等表清理）定时治理。
+
+## SMS-GATEWAY-001 阿里云/腾讯云真实短信网关驱动、产品级覆盖与分区流水治理
+
+完整规格真源持久化于 [docs/features/sms-gateway.md](file:///e:/wwwroot/zhourenlier/new/docs/features/sms-gateway.md)：
+
+- **零新增 SDK 原生双云驱动**：基于 Go 标准库在 `server/pkg/sms/` 实现阿里云 `ACS3-HMAC-SHA256` 与腾讯云 `TC3-HMAC-SHA256` 真实短信驱动，独立禁用重定向 `http.Client` 与显式请求超时，生产环境强制官方 HTTPS 域名，非生产环境允许自定义 `endpoint` 指向联调模拟桩。
+- **产品级签名模板覆盖与阶梯退避**：支持产品子库 `settings.sms` 覆盖签名与 `login`/`bind` 场景模板并按优先级回退全局默认（Redis 5m 缓存 + 写后延迟双删）；RabbitMQ 在保留原 `.retry` 声明参数不变前提下新增 `.retry.2`（30s）与 `.retry.3`（60s）无冲突阶梯退避（开启延迟交换机时走 `15s→30s→60s` 延迟重投），永久错误 0 重试直入 `.dead`，网关发送成功但写日志失败时强制 `ACK` 杜绝重复发信。
+- **`sms_send_logs` 按月分区表、隐私脱敏与 Admin 排障配置**：产品子库新增按月范围分区表 `sms_send_logs`（零验证码明文列、错误信息强脱敏截断、Admin 手机号恒脱敏），由 `log_partitions` 自动预建未来 3 个月子分区、由 `sms_send_logs` 任务按 90 天保留期卸载过期整月分区并兜底清理 `DEFAULT` 分区，Admin 新增「短信记录」菜单与产品签名/模板覆盖弹窗。
+
+## RATE-LIMIT-001 全局限流与防刷（Redis 原子令牌桶 + 有界 LRU 降级 + HTTP 429）
+
+完整规格真源持久化于 [docs/features/rate-limiting.md](file:///e:/wwwroot/zhourenlier/new/docs/features/rate-limiting.md)（架构决策 [0006-rate-limiting.md](file:///e:/wwwroot/zhourenlier/new/server/docs/adr/0006-rate-limiting.md)）：
+
+- **双模原子限流**：`pkg/redisx` 提供 Redis 5.x 兼容单 RTT Lua 令牌桶与故障自动降级至 16 分片有界 LRU 进程内令牌桶（零新外部依赖、总上限 16384、节流告警日志与降级指标）。
+- **多维度防刷与安全边界**：首批覆盖 `admin`（登录、批量查询）与 `api`（滑块、注册、多方式登录、刷新、发短信/邮件、事件上报、批量查询、领/兑券、下单与支付）共 23 条关键路由；限流挂于 `CryptoTransport` 前防解密 DoS，业务层补充脱敏手机号/邮箱维度，`sysKey` 走独立高额度桶，`/batch/query` 子请求不绕过；显式 `TrustedProxies` 防伪造 IP，CORS 暴露 `Retry-After`，支持 `enabled` 与 `dry_run` 一键切换。
+- **双端 SDK 识别**：OpenAPI 23 条路由同步引用 `TooManyRequests`；Admin 与 Web 私有 `@project/api-client` 的 `ApiError` 统一解析并透出 `retryAfterSeconds`（正整数秒与 HTTP-date）及 `isRateLimited`。
+
+## ADMIN-SECURITY-001 管理员账号安全加固（登录锁定 + IP 白名单 + 密码策略 + 谷歌验证器 2FA）
+
+完整规格真源持久化于 [docs/features/admin-security.md](file:///e:/wwwroot/zhourenlier/new/docs/features/admin-security.md)：
+
+- **登录失败锁定与全局 IP 白名单**：Redis 记录管理员登录失败计数与锁定状态（默认连续 5 次锁 15 分钟），超管可在管理员列表一键解锁；支持配置 `admin_security.ip_whitelist`（IP/CIDR，留空默认放行），非白名单来源在认证层直接拦截返回 `403 ADMIN_IP_FORBIDDEN`。
+- **密码复杂度、自助改密与定期提醒**：强制至少 12 位且包含大/小写字母、数字、特殊字符中至少 3 类；管理员可在安全中心自助修改密码；距上次改密超过 90 天（可配 `0` 关闭）在管理后台顶部展示非阻塞提醒条。
+- **谷歌验证器（TOTP 2FA）**：零新增 Go 依赖实现 RFC 6238 TOTP + AES-256-GCM 密钥落主库 + Redis 90 秒防重放；支持两步登录与管理后台 `/security` 离线二维码绑定/关闭；手机丢失由超管一键重置 2FA。

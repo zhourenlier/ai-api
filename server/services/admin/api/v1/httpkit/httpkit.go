@@ -30,6 +30,10 @@ func WriteError(ctx *gin.Context, err error) {
 		httpx.Failure(ctx, http.StatusInternalServerError, "INTERNAL_ERROR", "服务暂时不可用")
 		return
 	}
+	if typed.Kind == model.ErrorRateLimited {
+		httpx.TooManyRequests(ctx, typed.Code, typed.Message, typed.RetryAfterSeconds)
+		return
+	}
 	status := map[model.ErrorKind]int{
 		model.ErrorInvalid:         http.StatusBadRequest,
 		model.ErrorUnauthenticated: http.StatusUnauthorized,

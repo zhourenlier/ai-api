@@ -15,6 +15,7 @@ type RouteMiddlewares struct {
 	InternalOnlyAuth gin.HandlerFunc
 	OptionalUserAuth gin.HandlerFunc
 	ResolveDevice    gin.HandlerFunc
+	RateLimit        gin.HandlerFunc
 	CryptoTransport  gin.HandlerFunc
 	RequireUserAuth  gin.HandlerFunc
 }
@@ -61,6 +62,7 @@ func registerPublicRoutes(base *gin.RouterGroup, servers *v1.Servers, middleware
 		publicGroup,
 		middlewares.InternalOnlyAuth,
 		middlewares.ResolveDevice,
+		middlewares.RateLimit,
 		middlewares.CryptoTransport,
 	)
 
@@ -104,6 +106,7 @@ func registerOptionalAuthRoutes(
 		optionalGroup,
 		middlewares.OptionalUserAuth,
 		middlewares.ResolveDevice,
+		middlewares.RateLimit,
 		middlewares.CryptoTransport,
 	)
 
@@ -137,6 +140,7 @@ func registerRequiredAuthRoutes(base *gin.RouterGroup, servers *v1.Servers, midd
 		middlewares.OptionalUserAuth,
 		requireAuth,
 		middlewares.ResolveDevice,
+		middlewares.RateLimit,
 		middlewares.CryptoTransport,
 	)
 

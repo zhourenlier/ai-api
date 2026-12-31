@@ -8,17 +8,36 @@ import (
 	"project.com/conf"
 )
 
-// QueueSpec 描述单个业务域工作队列及其专属重试队列、死信队列的完整拓扑规格。
+// RetryTier 描述多级阶梯重试队列的名称与对应延时 TTL。
+type RetryTier struct {
+	Queue string
+	TTL   time.Duration
+}
+
+// QueueSpec 描述单个业务域工作队列及其专属重试队列、可选阶梯重试队列与死信队列的完整拓扑规格。
 type QueueSpec struct {
-	Domain      string
-	WorkQueue   string
-	RetryQueue  string
-	DeadQueue   string
-	BindingKey  string
-	QoS         int
-	Consumers   int
-	RetryTTL    time.Duration
-	MaxAttempts int
+	Domain          string
+	WorkQueue       string
+	RetryQueue      string
+	ExtraRetryTiers []RetryTier
+	DeadQueue       string
+	BindingKey      string
+	QoS             int
+	Consumers       int
+	RetryTTL        time.Duration
+	MaxAttempts     int
+}
+
+// RetryTierForAttempt 按当前已重试次数（首投失败为 0）返回本次应投递的重试队列名与延迟时长。
+func (s QueueSpec) RetryTierForAttempt(attempt int) (string, time.Duration) {
+	if attempt <= 0 || len(s.ExtraRetryTiers) == 0 {
+		return s.RetryQueue, s.RetryTTL
+	}
+	idx := attempt - 1
+	if idx >= len(s.ExtraRetryTiers) {
+		idx = len(s.ExtraRetryTiers) - 1
+	}
+	return s.ExtraRetryTiers[idx].Queue, s.ExtraRetryTiers[idx].TTL
 }
 
 // TopologyConfig 聚合主 topic 交换机、可选延迟交换机与各通道队列规格。
@@ -93,9 +112,9 @@ func BuildTopology(cfg conf.RabbitMQ) TopologyConfig {
 		Product: buildQueueSpec(prefix, DomainProduct, "product.shared.#", cfg.Queues.Product, conf.QueueConfig{
 			QoS: 10, Consumers: 4, RetryTTL: 30 * time.Second, MaxAttempts: 5,
 		}),
-		SMS: buildQueueSpec(prefix, DomainSMS, "sms.#", cfg.Queues.SMS, conf.QueueConfig{
+		SMS: withTieredRetries(buildQueueSpec(prefix, DomainSMS, "sms.#", cfg.Queues.SMS, conf.QueueConfig{
 			QoS: 10, Consumers: 2, RetryTTL: 15 * time.Second, MaxAttempts: 3,
-		}),
+		})),
 		Email: buildQueueSpec(prefix, DomainEmail, "email.#", cfg.Queues.Email, conf.QueueConfig{
 			QoS: 10, Consumers: 2, RetryTTL: 15 * time.Second, MaxAttempts: 3,
 		}),
@@ -155,5 +174,24 @@ func declareQueueGroup(ch *amqp091.Channel, exchange, delayedExchange string, sp
 	if _, err := ch.QueueDeclare(spec.RetryQueue, true, false, false, false, retryArgs); err != nil {
 		return fmt.Errorf("declare retry queue %q: %w", spec.RetryQueue, err)
 	}
+	for _, tier := range spec.ExtraRetryTiers {
+		tierArgs := amqp091.Table{
+			"x-dead-letter-exchange":    "",
+			"x-dead-letter-routing-key": spec.WorkQueue,
+			"x-message-ttl":             int32(tier.TTL.Milliseconds()),
+		}
+		if _, err := ch.QueueDeclare(tier.Queue, true, false, false, false, tierArgs); err != nil {
+			return fmt.Errorf("declare tiered retry queue %q: %w", tier.Queue, err)
+		}
+	}
 	return nil
+}
+
+// withTieredRetries 在不改动既有 .retry 队列声明参数的前提下，为短信通道追加 2× 与 4× 指数退避重试队列。
+func withTieredRetries(spec QueueSpec) QueueSpec {
+	spec.ExtraRetryTiers = []RetryTier{
+		{Queue: spec.RetryQueue + ".2", TTL: 2 * spec.RetryTTL},
+		{Queue: spec.RetryQueue + ".3", TTL: 4 * spec.RetryTTL},
+	}
+	return spec
 }

@@ -15,11 +15,12 @@ import (
 	"github.com/spf13/viper"
 )
 
-// Http 描述单个 HTTP 服务的监听地址与运行模式。
+// Http 描述单个 HTTP 服务的监听地址、运行模式与可信反向代理网段。
 type Http struct {
-	Host string `yaml:"host" mapstructure:"host"`
-	Port uint64 `yaml:"port" mapstructure:"port"`
-	Mode string `yaml:"mode" mapstructure:"mode"`
+	Host           string   `yaml:"host" mapstructure:"host"`
+	Port           uint64   `yaml:"port" mapstructure:"port"`
+	Mode           string   `yaml:"mode" mapstructure:"mode"`
+	TrustedProxies []string `yaml:"trusted_proxies" mapstructure:"trusted_proxies"`
 }
 
 // Server 描述当前服务进程的基础运行配置。
@@ -213,6 +214,7 @@ type HousekeepingTasks struct {
 	PointExpiration   HousekeepingTaskToggle `yaml:"point_expiration" mapstructure:"point_expiration"`
 	PointHistory      PointHistoryPurgeTask  `yaml:"point_history" mapstructure:"point_history"`
 	ProcessedMessages HousekeepingTaskToggle `yaml:"processed_messages" mapstructure:"processed_messages"`
+	SMSSendLogs       HousekeepingTaskToggle `yaml:"sms_send_logs" mapstructure:"sms_send_logs"`
 }
 
 // Housekeeping 描述 Worker 公共串行定时清理服务的调度周期与任务配置。
@@ -289,28 +291,30 @@ func (p Payment) EffectiveWechatAPIBase(env string) string {
 
 // Configs 为全服务统一配置根对象。
 type Configs struct {
-	Server       Server            `yaml:"server" mapstructure:"server"`
-	Admin        Admin             `yaml:"admin" mapstructure:"admin"`
-	Common       Common            `yaml:"common" mapstructure:"common"`
-	Payment      Payment           `yaml:"payment" mapstructure:"payment"`
-	Data         Data              `yaml:"data" mapstructure:"data"`
-	RabbitMQ     RabbitMQ          `yaml:"rabbitmq" mapstructure:"rabbitmq"`
-	Outbox       Outbox            `yaml:"outbox" mapstructure:"outbox"`
-	Other        Other             `yaml:"other" mapstructure:"other"`
-	JwtAuth      JwtAuth           `yaml:"jwt_auth" mapstructure:"jwt_auth"`
-	UserToken    UserToken         `yaml:"user_token" mapstructure:"user_token"`
-	InternalAuth InternalAuth      `yaml:"internal_auth" mapstructure:"internal_auth"`
-	Crypto       Crypto            `yaml:"crypto" mapstructure:"crypto"`
-	Worker       Worker            `yaml:"worker" mapstructure:"worker"`
-	Analytics    Analytics         `yaml:"analytics" mapstructure:"analytics"`
-	SMS          SMS               `yaml:"sms" mapstructure:"sms"`
-	Email        Email             `yaml:"email" mapstructure:"email"`
-	Captcha      Captcha           `yaml:"captcha" mapstructure:"captcha"`
-	OAuth        OAuth             `yaml:"oauth" mapstructure:"oauth"`
-	URLVars      map[string]string `yaml:"url_vars" mapstructure:"url_vars"`
-	Storage      Storage           `yaml:"storage" mapstructure:"storage"`
-	Aliyun       Aliyun            `yaml:"aliyun" mapstructure:"aliyun"`
-	Volcengine   Volcengine        `yaml:"volcengine" mapstructure:"volcengine"`
+	Server        Server            `yaml:"server" mapstructure:"server"`
+	Admin         Admin             `yaml:"admin" mapstructure:"admin"`
+	Common        Common            `yaml:"common" mapstructure:"common"`
+	Payment       Payment           `yaml:"payment" mapstructure:"payment"`
+	Data          Data              `yaml:"data" mapstructure:"data"`
+	RabbitMQ      RabbitMQ          `yaml:"rabbitmq" mapstructure:"rabbitmq"`
+	Outbox        Outbox            `yaml:"outbox" mapstructure:"outbox"`
+	Other         Other             `yaml:"other" mapstructure:"other"`
+	JwtAuth       JwtAuth           `yaml:"jwt_auth" mapstructure:"jwt_auth"`
+	UserToken     UserToken         `yaml:"user_token" mapstructure:"user_token"`
+	InternalAuth  InternalAuth      `yaml:"internal_auth" mapstructure:"internal_auth"`
+	Crypto        Crypto            `yaml:"crypto" mapstructure:"crypto"`
+	Worker        Worker            `yaml:"worker" mapstructure:"worker"`
+	Analytics     Analytics         `yaml:"analytics" mapstructure:"analytics"`
+	SMS           SMS               `yaml:"sms" mapstructure:"sms"`
+	Email         Email             `yaml:"email" mapstructure:"email"`
+	Captcha       Captcha           `yaml:"captcha" mapstructure:"captcha"`
+	OAuth         OAuth             `yaml:"oauth" mapstructure:"oauth"`
+	URLVars       map[string]string `yaml:"url_vars" mapstructure:"url_vars"`
+	Storage       Storage           `yaml:"storage" mapstructure:"storage"`
+	Aliyun        Aliyun            `yaml:"aliyun" mapstructure:"aliyun"`
+	Volcengine    Volcengine        `yaml:"volcengine" mapstructure:"volcengine"`
+	RateLimit     RateLimit         `yaml:"ratelimit" mapstructure:"ratelimit"`
+	AdminSecurity AdminSecurity     `yaml:"admin_security" mapstructure:"admin_security"`
 }
 
 var configPath string
@@ -480,6 +484,8 @@ func applyDefaults(config *Configs) {
 	applyCaptchaDefaults(&config.Captcha)
 	applyOAuthDefaults(&config.OAuth)
 	applyStorageAndCloudDefaults(config)
+	applyRateLimitDefaults(&config.RateLimit)
+	applyAdminSecurityDefaults(&config.AdminSecurity)
 }
 
 // applyHousekeepingDefaults 填充公共清理服务默认值，并向后兼容旧 outbox.purge 配置项。
@@ -524,6 +530,9 @@ func applyHousekeepingDefaults(config *Configs) {
 	}
 	if hk.Tasks.PointHistory.FreezeTimeoutHours <= 0 {
 		hk.Tasks.PointHistory.FreezeTimeoutHours = 24
+	}
+	if hk.Tasks.SMSSendLogs.RetentionDays <= 0 {
+		hk.Tasks.SMSSendLogs.RetentionDays = 90
 	}
 }
 

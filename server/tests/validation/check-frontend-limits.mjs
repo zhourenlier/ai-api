@@ -72,10 +72,15 @@ function inspectFile(fullPath) {
     return;
   }
 
-  if (totalLines > LIMITS.tsFileLines) {
+  if (!isApiClientTypesFile(rel) && totalLines > LIMITS.tsFileLines) {
     violations.push(`${rel}: TS 文件行数 ${totalLines} 超过上限 ${LIMITS.tsFileLines}`);
   }
   inspectFunctions(rel, content);
+}
+
+// isApiClientTypesFile 判断路径是否为前端 SDK 纯类型汇总文件，豁免单文件 800 行上限。
+function isApiClientTypesFile(rel) {
+  return /(?:^|\/)packages\/api-client\/src\/types(?:\/[^/]+)?\.ts$/.test(rel);
 }
 
 function countLines(text) {

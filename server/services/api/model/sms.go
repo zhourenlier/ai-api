@@ -21,10 +21,11 @@ type SmsSendResult struct {
 
 // UserPhoneLoginInput 表示客户端手机号验证码登录的领域输入参数。
 type UserPhoneLoginInput struct {
-	Phone      string
-	Code       string
-	DeviceCode string
-	Os         int
-	IP         string
-	UserAgent  string
+	Phone         string
+	Code          string
+	DeviceCode    string
+	Os            int
+	IP            string
+	UserAgent     string
+	SkipRateLimit bool
 }

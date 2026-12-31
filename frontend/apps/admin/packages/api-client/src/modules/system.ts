@@ -6,6 +6,7 @@ import type {
   AdminClient,
   AdminGroup,
   AdminPage,
+  AdminSecurityStatus,
   ClientRequestOptions,
   HealthData,
   LoginLogPage,
@@ -14,6 +15,7 @@ import type {
   OperationLogPage,
   Permission,
   Principal,
+  TotpSetup,
 } from '../types';
 import { appendQuery } from './query';
 
@@ -23,14 +25,22 @@ export type AdminSystemMethods = Pick<
   AdminClient,
   | 'getHealth'
   | 'login'
+  | 'loginTotp'
   | 'logout'
   | 'me'
+  | 'getMySecurity'
+  | 'changeMyPassword'
+  | 'setupMyTotp'
+  | 'enableMyTotp'
+  | 'disableMyTotp'
   | 'listPermissions'
   | 'listAdmins'
   | 'createAdmin'
   | 'updateAdmin'
   | 'deleteAdmin'
   | 'resetAdminPassword'
+  | 'resetAdminTotp'
+  | 'unlockAdmin'
   | 'listAdminGroups'
   | 'createAdminGroup'
   | 'updateAdminGroup'
@@ -46,6 +56,8 @@ export function createAdminSystemModule(request: AdminRequestFn): AdminSystemMet
     getHealth: (opts) => request<HealthData>('/admin/v1/health', opts),
     login: (input, opts) =>
       request<LoginResult>('/admin/v1/auth/login', { ...opts, method: 'POST', body: input }),
+    loginTotp: (input, opts) =>
+      request<LoginResult>('/admin/v1/auth/login/totp', { ...opts, method: 'POST', body: input }),
     logout: (opts) =>
       request<Record<string, never>>('/admin/v1/auth/logout', {
         ...opts,
@@ -53,6 +65,35 @@ export function createAdminSystemModule(request: AdminRequestFn): AdminSystemMet
         authenticated: true,
       }),
     me: (opts) => request<Principal>('/admin/v1/auth/me', { ...opts, authenticated: true }),
+    getMySecurity: (opts) =>
+      request<AdminSecurityStatus>('/admin/v1/auth/security', { ...opts, authenticated: true }),
+    changeMyPassword: (input, opts) =>
+      request<Record<string, never>>('/admin/v1/auth/password', {
+        ...opts,
+        method: 'POST',
+        body: input,
+        authenticated: true,
+      }),
+    setupMyTotp: (opts) =>
+      request<TotpSetup>('/admin/v1/auth/security/totp/setup', {
+        ...opts,
+        method: 'POST',
+        authenticated: true,
+      }),
+    enableMyTotp: (input, opts) =>
+      request<AdminSecurityStatus>('/admin/v1/auth/security/totp/enable', {
+        ...opts,
+        method: 'POST',
+        body: input,
+        authenticated: true,
+      }),
+    disableMyTotp: (input, opts) =>
+      request<AdminSecurityStatus>('/admin/v1/auth/security/totp/disable', {
+        ...opts,
+        method: 'POST',
+        body: input,
+        authenticated: true,
+      }),
     listPermissions: (opts) =>
       request<{ items: Permission[] }>('/admin/v1/permissions', {
         ...opts,
@@ -85,6 +126,18 @@ export function createAdminSystemModule(request: AdminRequestFn): AdminSystemMet
         ...opts,
         method: 'POST',
         body: input,
+        authenticated: true,
+      }),
+    resetAdminTotp: (id, opts) =>
+      request<Record<string, never>>(`/admin/v1/admins/${id}/reset-totp`, {
+        ...opts,
+        method: 'POST',
+        authenticated: true,
+      }),
+    unlockAdmin: (id, opts) =>
+      request<Record<string, never>>(`/admin/v1/admins/${id}/unlock`, {
+        ...opts,
+        method: 'POST',
         authenticated: true,
       }),
     listAdminGroups: (opts) =>

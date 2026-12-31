@@ -88,7 +88,8 @@ func (p *AdminProvider) List(ctx context.Context, username string, status *int, 
 
 // Create 创建管理员并写入管理员组关联，root 标识仅供受控初始化使用。
 func (p *AdminProvider) Create(ctx context.Context, input AdminInput, root bool) (*ent.Admin, error) {
-	create := p.data.client.Admin.Create().SetUsername(input.Username).SetDisplayName(input.DisplayName).SetPasswordHash(input.PasswordHash).SetStatus(input.Status).SetIsRoot(root)
+	now := time.Now()
+	create := p.data.client.Admin.Create().SetUsername(input.Username).SetDisplayName(input.DisplayName).SetPasswordHash(input.PasswordHash).SetStatus(input.Status).SetIsRoot(root).SetPasswordChangedAt(now)
 	if len(input.GroupIDs) > 0 {
 		create.AddGroupIDs(input.GroupIDs...)
 	}
@@ -112,9 +113,19 @@ func (p *AdminProvider) Update(ctx context.Context, id int, input AdminInput) (*
 	return p.Get(ctx, updated.ID)
 }
 
-// ResetPassword 持久化已哈希的密码并提升令牌版本使旧会话失效。
+// ResetPassword 持久化已哈希的密码、记录改密时间并提升令牌版本使旧会话失效。
 func (p *AdminProvider) ResetPassword(ctx context.Context, id int, hash string) error {
-	return p.data.client.Admin.UpdateOneID(id).SetPasswordHash(hash).AddTokenVersion(1).Exec(ctx)
+	return p.data.client.Admin.UpdateOneID(id).SetPasswordHash(hash).SetPasswordChangedAt(time.Now()).AddTokenVersion(1).Exec(ctx)
+}
+
+// UpdateTOTP 持久化管理员的 TOTP 密文与启用状态。
+func (p *AdminProvider) UpdateTOTP(ctx context.Context, id int, secretEnc string, enabled bool) error {
+	return p.data.client.Admin.UpdateOneID(id).SetTotpSecretEnc(secretEnc).SetTotpEnabled(enabled).Exec(ctx)
+}
+
+// ClearTOTP 关闭并清空管理员的 TOTP 密钥，同时提升令牌版本使既有会话重新认证。
+func (p *AdminProvider) ClearTOTP(ctx context.Context, id int) error {
+	return p.data.client.Admin.UpdateOneID(id).SetTotpSecretEnc("").SetTotpEnabled(false).AddTokenVersion(1).Exec(ctx)
 }
 
 // SoftDelete 逻辑删除管理员并提升令牌版本使会话失效。

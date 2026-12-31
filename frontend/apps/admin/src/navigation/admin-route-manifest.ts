@@ -7,9 +7,11 @@ import {
   DataAnalysis,
   Document,
   Grid,
+  Key,
   Lock,
   Connection,
   Medal,
+  Message,
   Promotion,
   Setting,
   ShoppingCart,
@@ -25,6 +27,7 @@ export type AdminRouteKey =
   | 'maintenanceNotices'
   | 'productUsers'
   | 'productOAuthSettings'
+  | 'smsLogs'
   | 'sources'
   | 'sourceAnalytics'
   | 'membershipPlans'
@@ -35,6 +38,7 @@ export type AdminRouteKey =
   | 'orders'
   | 'admins'
   | 'groups'
+  | 'securityCenter'
   | 'oauthApps'
   | 'paymentAccounts'
   | 'cryptoDebug'
@@ -106,6 +110,15 @@ export const ADMIN_ROUTE_MANIFEST: Record<AdminRouteKey, AdminRouteManifestEntry
     path: '/product-oauth-settings',
     title: '第三方登录',
     meta: { requiresAuth: true, requiredPermissions: ['product.setting.read'] },
+  },
+  smsLogs: {
+    key: 'smsLogs',
+    component: () => import('../modules/sms/SmsLogsPage.vue'),
+    menu: { group: '产品', icon: Message },
+    name: 'smsLogs',
+    path: '/sms-logs',
+    title: '短信记录',
+    meta: { requiresAuth: true, requiredPermissions: ['product.sms.read'] },
   },
   sources: {
     key: 'sources',
@@ -196,6 +209,15 @@ export const ADMIN_ROUTE_MANIFEST: Record<AdminRouteKey, AdminRouteManifestEntry
     path: '/groups',
     title: '管理员组',
     meta: { requiresAuth: true, requiredPermissions: ['system.admin-group.read'] },
+  },
+  securityCenter: {
+    key: 'securityCenter',
+    component: () => import('../modules/security/SecurityCenterPage.vue'),
+    menu: { group: '系统', icon: Key },
+    name: 'securityCenter',
+    path: '/security',
+    title: '账号安全',
+    meta: { requiresAuth: true, requiredPermissions: [] },
   },
   oauthApps: {
     key: 'oauthApps',

@@ -18,6 +18,9 @@ var (
 		{Name: "status", Type: field.TypeInt, Default: 1, SchemaType: map[string]string{"postgres": "smallint"}},
 		{Name: "is_root", Type: field.TypeBool, Default: false},
 		{Name: "token_version", Type: field.TypeInt, Default: 1},
+		{Name: "totp_secret_enc", Type: field.TypeString, Default: ""},
+		{Name: "totp_enabled", Type: field.TypeBool, Default: false},
+		{Name: "password_changed_at", Type: field.TypeTime, Nullable: true},
 		{Name: "deleted_at", Type: field.TypeTime, Nullable: true},
 		{Name: "created_at", Type: field.TypeTime},
 		{Name: "updated_at", Type: field.TypeTime},
@@ -36,7 +39,7 @@ var (
 			{
 				Name:    "admin_deleted_at",
 				Unique:  false,
-				Columns: []*schema.Column{AdminsColumns[7]},
+				Columns: []*schema.Column{AdminsColumns[10]},
 			},
 		},
 	}

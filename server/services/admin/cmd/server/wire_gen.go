@@ -56,12 +56,14 @@ func wireApp() (*app.HTTPApplication, func(), error) {
 	adminOperationLogProvider := data.NewAdminOperationLogProvider(dataData)
 	adminOperateProvider := operate.NewAdminOperateProvider(dataData)
 	auditLogRepository := repository.NewAuditLogRepository(adminLoginLogProvider, adminOperationLogProvider, adminOperateProvider)
-	authUsecase := biz.NewAuthUsecase(configs, verifier, authRepository, auditLogRepository, logger)
+	client, cleanup2 := redisx.NewClient(configs, logger)
+	adminSecurityStore := redisx.NewAdminSecurityStore(client)
+	authUsecase := biz.NewAuthUsecase(configs, verifier, authRepository, auditLogRepository, adminSecurityStore, logger)
 	authServer := v1.NewAuthServer(authUsecase)
 	adminRepository := repository.NewAdminRepository(adminProvider)
 	adminGroupProvider := data.NewAdminGroupProvider(dataData)
 	adminGroupRepository := repository.NewAdminGroupRepository(adminGroupProvider, adminOperateProvider)
-	adminUsecase := biz.NewAdminUsecase(adminRepository, adminGroupRepository)
+	adminUsecase := biz.NewAdminUsecase(adminRepository, adminGroupRepository, configs, adminSecurityStore)
 	adminServer := v1.NewAdminServer(adminUsecase)
 	adminGroupUsecase := biz.NewAdminGroupUsecase(adminGroupRepository)
 	adminGroupServer := v1.NewAdminGroupServer(adminGroupUsecase)
@@ -76,10 +78,9 @@ func wireApp() (*app.HTTPApplication, func(), error) {
 	outboxEventProvider := data.NewOutboxEventProvider(dataData)
 	failedMessageStore := bridge.NewOutboxStoreAdapter(outboxEventProvider)
 	metrics := observability.NewMetrics()
-	publisher, cleanup2 := bridge.NewFallbackPublisher(configs, failedMessageStore, logger, metrics)
+	publisher, cleanup3 := bridge.NewFallbackPublisher(configs, failedMessageStore, logger, metrics)
 	maintenanceNoticeProvider := data.NewMaintenanceNoticeProvider(dataData)
 	masterLookupAdapter := httpbridge.NewMasterLookupAdapter(productProvider, maintenanceNoticeProvider)
-	client, cleanup3 := redisx.NewClient(configs, logger)
 	cache := redisx.NewCache(client)
 	productDBManager, cleanup4 := provideProductDBManager(configs, masterLookupAdapter, cache, metrics)
 	productResolverMiddleware := httpmw.NewCachedProductResolver(masterLookupAdapter, cache)
@@ -126,6 +127,9 @@ func wireApp() (*app.HTTPApplication, func(), error) {
 	planRepository := repository.NewPlanRepository(productDBManager)
 	planUsecase := biz.NewPlanUsecase(planRepository, cache, logger)
 	planServer := v1.NewPlanServer(planUsecase)
+	smsRepository := repository.NewSMSRepository(productDBManager)
+	smsUsecase := biz.NewSMSUsecase(smsRepository, configs, cache)
+	smsServer := v1.NewSMSServer(smsUsecase)
 	couponRepository := commerce.NewCouponRepository(productDBManager)
 	couponUsecase := commerce2.NewCouponUsecase(couponRepository, cache)
 	couponServer := commerce3.NewCouponServer(couponUsecase)
@@ -158,14 +162,16 @@ func wireApp() (*app.HTTPApplication, func(), error) {
 		Crypto:            cryptoServer,
 		OAuthApp:          oAuthAppServer,
 		Plan:              planServer,
+		SMS:               smsServer,
 		Coupon:            couponServer,
 		Membership:        membershipServer,
 		Order:             orderServer,
 		PaymentAccount:    paymentAccountServer,
 		Point:             pointServer,
 	}
-	authMiddleware := server.NewAuthMiddleware(authUsecase, auditLogUsecase, logger)
-	engine := server.New(configs, health, middleware, servers, authMiddleware, productResolverMiddleware)
+	authMiddleware := server.NewAuthMiddleware(configs, authUsecase, auditLogUsecase, logger)
+	rateLimiter := redisx.NewRateLimiter(client, configs, metrics, logger)
+	engine := server.New(configs, health, middleware, servers, authMiddleware, productResolverMiddleware, rateLimiter, metrics, logger)
 	httpApplication, cleanup5, err := app.NewHTTPApplication(configs, engine, logger)
 	if err != nil {
 		cleanup4()

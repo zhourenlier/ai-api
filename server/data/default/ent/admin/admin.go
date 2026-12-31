@@ -26,6 +26,12 @@ const (
 	FieldIsRoot = "is_root"
 	// FieldTokenVersion holds the string denoting the token_version field in the database.
 	FieldTokenVersion = "token_version"
+	// FieldTotpSecretEnc holds the string denoting the totp_secret_enc field in the database.
+	FieldTotpSecretEnc = "totp_secret_enc"
+	// FieldTotpEnabled holds the string denoting the totp_enabled field in the database.
+	FieldTotpEnabled = "totp_enabled"
+	// FieldPasswordChangedAt holds the string denoting the password_changed_at field in the database.
+	FieldPasswordChangedAt = "password_changed_at"
 	// FieldDeletedAt holds the string denoting the deleted_at field in the database.
 	FieldDeletedAt = "deleted_at"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
@@ -61,6 +67,9 @@ var Columns = []string{
 	FieldStatus,
 	FieldIsRoot,
 	FieldTokenVersion,
+	FieldTotpSecretEnc,
+	FieldTotpEnabled,
+	FieldPasswordChangedAt,
 	FieldDeletedAt,
 	FieldCreatedAt,
 	FieldUpdatedAt,
@@ -95,6 +104,10 @@ var (
 	DefaultIsRoot bool
 	// DefaultTokenVersion holds the default value on creation for the "token_version" field.
 	DefaultTokenVersion int
+	// DefaultTotpSecretEnc holds the default value on creation for the "totp_secret_enc" field.
+	DefaultTotpSecretEnc string
+	// DefaultTotpEnabled holds the default value on creation for the "totp_enabled" field.
+	DefaultTotpEnabled bool
 	// DefaultCreatedAt holds the default value on creation for the "created_at" field.
 	DefaultCreatedAt func() time.Time
 	// DefaultUpdatedAt holds the default value on creation for the "updated_at" field.
@@ -139,6 +152,21 @@ func ByIsRoot(opts ...sql.OrderTermOption) OrderOption {
 // ByTokenVersion orders the results by the token_version field.
 func ByTokenVersion(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldTokenVersion, opts...).ToFunc()
+}
+
+// ByTotpSecretEnc orders the results by the totp_secret_enc field.
+func ByTotpSecretEnc(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldTotpSecretEnc, opts...).ToFunc()
+}
+
+// ByTotpEnabled orders the results by the totp_enabled field.
+func ByTotpEnabled(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldTotpEnabled, opts...).ToFunc()
+}
+
+// ByPasswordChangedAt orders the results by the password_changed_at field.
+func ByPasswordChangedAt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldPasswordChangedAt, opts...).ToFunc()
 }
 
 // ByDeletedAt orders the results by the deleted_at field.
