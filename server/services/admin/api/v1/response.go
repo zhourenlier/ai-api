@@ -20,6 +20,8 @@ type principalResponse struct {
 	PasswordExpired    bool     `json:"passwordExpired"`
 	PasswordAgeDays    int      `json:"passwordAgeDays"`
 	PasswordMaxAgeDays int      `json:"passwordMaxAgeDays"`
+	AllProducts        bool     `json:"allProducts"`
+	AllowedProductIDs  []int    `json:"allowedProductIds"`
 	Permissions        []string `json:"permissions"`
 }
 
@@ -48,6 +50,8 @@ type groupResponse struct {
 	Name            string    `json:"name"`
 	Description     string    `json:"description"`
 	IsRoot          bool      `json:"isRoot"`
+	AllProducts     bool      `json:"allProducts"`
+	ProductIDs      []int     `json:"productIds"`
 	PermissionCodes []string  `json:"permissionCodes"`
 	AdminCount      int       `json:"adminCount"`
 	CreatedAt       time.Time `json:"createdAt"`
@@ -118,6 +122,10 @@ func principalView(value model.Principal) principalResponse {
 		permissions = append(permissions, permission)
 	}
 	sort.Strings(permissions)
+	allowedProducts := value.AllowedProductIDSlice()
+	if allowedProducts == nil {
+		allowedProducts = []int{}
+	}
 	return principalResponse{
 		ID:                 value.AdminID,
 		Username:           value.Username,
@@ -126,6 +134,8 @@ func principalView(value model.Principal) principalResponse {
 		PasswordExpired:    value.PasswordExpired,
 		PasswordAgeDays:    value.PasswordAgeDays,
 		PasswordMaxAgeDays: value.PasswordMaxAgeDays,
+		AllProducts:        value.AllProducts,
+		AllowedProductIDs:  allowedProducts,
 		Permissions:        permissions,
 	}
 }
@@ -162,11 +172,26 @@ func adminViews(items []model.Admin) []adminResponse {
 	return result
 }
 
-// groupView 将领域管理员组转换为权限码有序的 HTTP 响应。
+// groupView 将领域管理员组转换为权限码与产品范围有序的 HTTP 响应。
 func groupView(item model.Group) groupResponse {
 	permissions := append([]string(nil), item.PermissionCodes...)
 	sort.Strings(permissions)
-	return groupResponse{ID: item.ID, Name: item.Name, Description: item.Description, IsRoot: item.IsRoot, PermissionCodes: permissions, AdminCount: item.AdminCount, CreatedAt: item.CreatedAt}
+	productIDs := append([]int(nil), item.ProductIDs...)
+	if productIDs == nil {
+		productIDs = []int{}
+	}
+	sort.Ints(productIDs)
+	return groupResponse{
+		ID:              item.ID,
+		Name:            item.Name,
+		Description:     item.Description,
+		IsRoot:          item.IsRoot,
+		AllProducts:     item.AllProducts,
+		ProductIDs:      productIDs,
+		PermissionCodes: permissions,
+		AdminCount:      item.AdminCount,
+		CreatedAt:       item.CreatedAt,
+	}
 }
 
 // groupViews 批量转换管理员组响应。

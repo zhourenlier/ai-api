@@ -12,8 +12,8 @@ import (
 
 // ProductRepository 定义管理端产品元数据的持久化访问接口。
 type ProductRepository interface {
-	List(ctx context.Context, status *int, page model.Page) ([]model.Product, int, error)
-	ListReady(ctx context.Context) ([]model.ProductOption, error)
+	List(ctx context.Context, status *int, allowedIDs []int, page model.Page) ([]model.Product, int, error)
+	ListReady(ctx context.Context, allowedIDs []int) ([]model.ProductOption, error)
 	GetByID(ctx context.Context, id int) (model.Product, error)
 	Create(ctx context.Context, productKey, name, description, dbName, queueMode string) (model.Product, error)
 	UpdateMeta(ctx context.Context, id int, name, description string, status int) (model.Product, error)
@@ -30,9 +30,9 @@ func NewProductRepository(products *data.ProductProvider, cfg *conf.Configs) Pro
 	return &productRepository{products: products, cfg: cfg}
 }
 
-// List 按状态分页查询主库产品列表。
-func (r *productRepository) List(ctx context.Context, status *int, page model.Page) ([]model.Product, int, error) {
-	items, total, err := r.products.List(ctx, status, page.Offset(), page.PageSize)
+// List 按状态及可选授权产品集合分页查询主库产品列表。
+func (r *productRepository) List(ctx context.Context, status *int, allowedIDs []int, page model.Page) ([]model.Product, int, error) {
+	items, total, err := r.products.ListByIDs(ctx, status, allowedIDs, page.Offset(), page.PageSize)
 	if err != nil {
 		return nil, 0, mapInternalError(err)
 	}
@@ -43,9 +43,9 @@ func (r *productRepository) List(ctx context.Context, status *int, page model.Pa
 	return result, total, nil
 }
 
-// ListReady 返回全部已就绪产品选项，供后台产品切换器下拉使用。
-func (r *productRepository) ListReady(ctx context.Context) ([]model.ProductOption, error) {
-	items, err := r.products.ListReady(ctx)
+// ListReady 按可选授权产品集合返回已就绪产品选项，供后台产品切换器下拉使用。
+func (r *productRepository) ListReady(ctx context.Context, allowedIDs []int) ([]model.ProductOption, error) {
+	items, err := r.products.ListReadyByIDs(ctx, allowedIDs)
 	if err != nil {
 		return nil, mapInternalError(err)
 	}

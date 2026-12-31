@@ -47,9 +47,20 @@ func (p *ProductProvider) GetByKey(ctx context.Context, productKey string) (*ent
 
 // List 按可选状态分页查询主库产品列表。
 func (p *ProductProvider) List(ctx context.Context, status *int, offset, limit int) ([]*ent.Product, int, error) {
+	return p.ListByIDs(ctx, status, nil, offset, limit)
+}
+
+// ListByIDs 按可选状态与授权产品 ID 集合分页查询主库产品列表；allowedIDs 为 nil 时不过滤。
+func (p *ProductProvider) ListByIDs(ctx context.Context, status *int, allowedIDs []int, offset, limit int) ([]*ent.Product, int, error) {
+	if allowedIDs != nil && len(allowedIDs) == 0 {
+		return []*ent.Product{}, 0, nil
+	}
 	query := p.data.client.Product.Query()
 	if status != nil {
 		query = query.Where(product.StatusEQ(*status))
+	}
+	if allowedIDs != nil {
+		query = query.Where(product.IDIn(allowedIDs...))
 	}
 	total, err := query.Clone().Count(ctx)
 	if err != nil {
@@ -59,12 +70,29 @@ func (p *ProductProvider) List(ctx context.Context, status *int, offset, limit i
 	return items, total, err
 }
 
+// FindByIDs 批量按主键查询产品，用于管理员组绑定指定产品范围时的合法性校验。
+func (p *ProductProvider) FindByIDs(ctx context.Context, ids []int) ([]*ent.Product, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	return p.data.client.Product.Query().Where(product.IDIn(ids...)).All(ctx)
+}
+
 // ListReady 返回全部已就绪产品列表，供后台切换器与启动自检使用。
 func (p *ProductProvider) ListReady(ctx context.Context) ([]*ent.Product, error) {
-	return p.data.client.Product.Query().
-		Where(product.StatusEQ(sharedmodel.ProductStatusReady)).
-		Order(product.ByID(sql.OrderAsc())).
-		All(ctx)
+	return p.ListReadyByIDs(ctx, nil)
+}
+
+// ListReadyByIDs 按可选授权产品 ID 集合返回已就绪产品列表；allowedIDs 为 nil 时返回全部。
+func (p *ProductProvider) ListReadyByIDs(ctx context.Context, allowedIDs []int) ([]*ent.Product, error) {
+	if allowedIDs != nil && len(allowedIDs) == 0 {
+		return []*ent.Product{}, nil
+	}
+	query := p.data.client.Product.Query().Where(product.StatusEQ(sharedmodel.ProductStatusReady))
+	if allowedIDs != nil {
+		query = query.Where(product.IDIn(allowedIDs...))
+	}
+	return query.Order(product.ByID(sql.OrderAsc())).All(ctx)
 }
 
 // ListMigrated 返回全部曾经建库成功（last_migrated_at 非空）的产品列表，供批量迁移与启动自检使用。

@@ -84,12 +84,16 @@ func init() {
 	admingroupDescIsRoot := admingroupFields[2].Descriptor()
 	// admingroup.DefaultIsRoot holds the default value on creation for the is_root field.
 	admingroup.DefaultIsRoot = admingroupDescIsRoot.Default.(bool)
+	// admingroupDescAllProducts is the schema descriptor for all_products field.
+	admingroupDescAllProducts := admingroupFields[3].Descriptor()
+	// admingroup.DefaultAllProducts holds the default value on creation for the all_products field.
+	admingroup.DefaultAllProducts = admingroupDescAllProducts.Default.(bool)
 	// admingroupDescCreatedAt is the schema descriptor for created_at field.
-	admingroupDescCreatedAt := admingroupFields[3].Descriptor()
+	admingroupDescCreatedAt := admingroupFields[4].Descriptor()
 	// admingroup.DefaultCreatedAt holds the default value on creation for the created_at field.
 	admingroup.DefaultCreatedAt = admingroupDescCreatedAt.Default.(func() time.Time)
 	// admingroupDescUpdatedAt is the schema descriptor for updated_at field.
-	admingroupDescUpdatedAt := admingroupFields[4].Descriptor()
+	admingroupDescUpdatedAt := admingroupFields[5].Descriptor()
 	// admingroup.DefaultUpdatedAt holds the default value on creation for the updated_at field.
 	admingroup.DefaultUpdatedAt = admingroupDescUpdatedAt.Default.(func() time.Time)
 	// admingroup.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.

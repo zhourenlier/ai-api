@@ -19,13 +19,14 @@ type AdminGroupRepository interface {
 }
 
 type adminGroupRepository struct {
-	groups  *data.AdminGroupProvider
-	operate *operate.AdminOperateProvider
+	groups   *data.AdminGroupProvider
+	products *data.ProductProvider
+	operate  *operate.AdminOperateProvider
 }
 
 // NewAdminGroupRepository 创建持久化无关的管理员组仓储。
-func NewAdminGroupRepository(groups *data.AdminGroupProvider, operateProvider *operate.AdminOperateProvider) AdminGroupRepository {
-	return &adminGroupRepository{groups: groups, operate: operateProvider}
+func NewAdminGroupRepository(groups *data.AdminGroupProvider, products *data.ProductProvider, operateProvider *operate.AdminOperateProvider) AdminGroupRepository {
+	return &adminGroupRepository{groups: groups, products: products, operate: operateProvider}
 }
 
 // List 查询管理员组、权限和聚合管理员数量。
@@ -66,22 +67,70 @@ func (r *adminGroupRepository) GetMany(ctx context.Context, ids []int) ([]model.
 	return result, nil
 }
 
-// Create 在事务中创建管理员组和权限关联。
+// Create 在事务中创建管理员组、权限关联与产品数据范围。
 func (r *adminGroupRepository) Create(ctx context.Context, input model.GroupInput) (*model.Group, error) {
-	item, err := r.operate.CreateGroup(ctx, data.GroupInput{Name: input.Name, Description: input.Description}, input.PermissionCodes)
+	allProducts, productIDs, err := r.resolveProductScope(ctx, input)
+	if err != nil {
+		return nil, err
+	}
+	item, err := r.operate.CreateGroup(ctx, data.GroupInput{
+		Name:        input.Name,
+		Description: input.Description,
+		AllProducts: allProducts,
+		ProductIDs:  productIDs,
+	}, input.PermissionCodes)
 	if err != nil {
 		return nil, mapGroupWriteError(err)
 	}
 	return groupModel(item, len(item.Edges.Admins)), nil
 }
 
-// Update 在事务中更新管理员组和权限关联。
+// Update 在事务中更新管理员组、权限关联与产品数据范围。
 func (r *adminGroupRepository) Update(ctx context.Context, id int, input model.GroupInput) (*model.Group, error) {
-	item, err := r.operate.UpdateGroup(ctx, id, data.GroupInput{Name: input.Name, Description: input.Description}, input.PermissionCodes)
+	allProducts, productIDs, err := r.resolveProductScope(ctx, input)
+	if err != nil {
+		return nil, err
+	}
+	item, err := r.operate.UpdateGroup(ctx, id, data.GroupInput{
+		Name:        input.Name,
+		Description: input.Description,
+		AllProducts: allProducts,
+		ProductIDs:  productIDs,
+	}, input.PermissionCodes)
 	if err != nil {
 		return nil, mapGroupWriteError(err)
 	}
 	return groupModel(item, len(item.Edges.Admins)), nil
+}
+
+// resolveProductScope 归一化并校验管理员组的产品范围配置（allProducts 缺省为 true，指定模式校验所有产品 ID 存在）。
+func (r *adminGroupRepository) resolveProductScope(ctx context.Context, input model.GroupInput) (bool, []int, error) {
+	allProducts := input.AllProducts == nil || *input.AllProducts
+	if allProducts {
+		return true, nil, nil
+	}
+	dedup := make([]int, 0, len(input.ProductIDs))
+	seen := make(map[int]struct{}, len(input.ProductIDs))
+	for _, pid := range input.ProductIDs {
+		if pid <= 0 {
+			return false, nil, model.NewError(model.ErrorInvalid, "INVALID_PRODUCT_SCOPE", "授权产品 ID 必须为正整数")
+		}
+		if _, exists := seen[pid]; !exists {
+			seen[pid] = struct{}{}
+			dedup = append(dedup, pid)
+		}
+	}
+	if len(dedup) == 0 {
+		return false, nil, nil
+	}
+	found, err := r.products.FindByIDs(ctx, dedup)
+	if err != nil {
+		return false, nil, mapInternalError(err)
+	}
+	if len(found) != len(dedup) {
+		return false, nil, model.NewError(model.ErrorInvalid, "INVALID_PRODUCT_SCOPE", "包含不存在的授权产品 ID")
+	}
+	return false, dedup, nil
 }
 
 // Delete 删除非 root 管理员组。

@@ -47,20 +47,20 @@ type AuditLogService interface {
 
 // ProductService 定义管理端产品管理业务用例窄接口。
 type ProductService interface {
-	List(context.Context, *int, model.Page) ([]model.Product, int, error)
-	ListOptions(context.Context) ([]model.ProductOption, error)
-	Get(context.Context, int) (model.Product, error)
+	List(context.Context, *int, model.Page, model.Principal) ([]model.Product, int, error)
+	ListOptions(context.Context, model.Principal) ([]model.ProductOption, error)
+	Get(context.Context, int, model.Principal) (model.Product, error)
 	Create(context.Context, model.ProductCreateInput, model.Principal, model.RequestMeta) (model.Product, error)
-	Update(context.Context, int, model.ProductUpdateInput) (model.Product, error)
+	Update(context.Context, int, model.ProductUpdateInput, model.Principal) (model.Product, error)
 	Provision(context.Context, int, model.Principal, model.RequestMeta) (model.Product, error)
 }
 
 // MaintenanceNoticeService 定义管理端单产品维护通知业务用例窄接口。
 type MaintenanceNoticeService interface {
-	List(context.Context, *int, *int, model.Page) ([]model.MaintenanceNotice, int, error)
+	List(context.Context, *int, *int, model.Page, model.Principal) ([]model.MaintenanceNotice, int, error)
 	Create(context.Context, model.MaintenanceNoticeCreateInput, model.Principal) (model.MaintenanceNotice, error)
 	Update(context.Context, int, model.MaintenanceNoticeUpdateInput, model.Principal) (model.MaintenanceNotice, error)
-	Delete(context.Context, int) error
+	Delete(context.Context, int, model.Principal) error
 }
 
 // ProductUserService 定义管理端按产品 ID 查询、创建、编辑、注销用户及查看日志与会话的窄接口。

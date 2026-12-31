@@ -65,7 +65,7 @@ func (s *MaintenanceNoticeServer) List(ctx *gin.Context) {
 		httpx.Failure(ctx, http.StatusBadRequest, "INVALID_MAINTENANCE_NOTICE", "维护通知状态筛选值必须为非负整数")
 		return
 	}
-	items, total, err := s.notices.List(ctx.Request.Context(), productID, statusFilter, currentPage)
+	items, total, err := s.notices.List(ctx.Request.Context(), productID, statusFilter, currentPage, principal(ctx))
 	if err != nil {
 		writeError(ctx, err)
 		return
@@ -127,7 +127,7 @@ func (s *MaintenanceNoticeServer) Update(ctx *gin.Context) {
 func (s *MaintenanceNoticeServer) Delete(ctx *gin.Context) {
 	targetID := id(ctx)
 	ctx.Set(auditTargetIDKey, strconv.Itoa(targetID))
-	if err := s.notices.Delete(ctx.Request.Context(), targetID); err != nil {
+	if err := s.notices.Delete(ctx.Request.Context(), targetID, principal(ctx)); err != nil {
 		writeError(ctx, err)
 		return
 	}

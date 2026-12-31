@@ -3339,6 +3339,8 @@ components:
         name: { type: string, minLength: 1 }
         description: { type: string }
         permissionCodes: { type: array, items: { type: string }, uniqueItems: true }
+        allProducts: { type: boolean, default: true }
+        productIds: { type: array, items: { type: integer, minimum: 1 }, uniqueItems: true }
     BaseEnvelope:
       type: object
       required: [code, message, requestId]
@@ -3369,6 +3371,8 @@ components:
         passwordExpired: { type: boolean }
         passwordAgeDays: { type: integer }
         passwordMaxAgeDays: { type: integer }
+        allProducts: { type: boolean }
+        allowedProductIds: { type: array, items: { type: integer } }
         permissions: { type: array, items: { type: string } }
     AdminSecurityStatus:
       type: object
@@ -3417,6 +3421,8 @@ components:
         name: { type: string }
         description: { type: string }
         isRoot: { type: boolean }
+        allProducts: { type: boolean }
+        productIds: { type: array, items: { type: integer } }
         permissionCodes: { type: array, items: { type: string } }
         adminCount: { type: integer, minimum: 0 }
         createdAt: { type: string, format: date-time }

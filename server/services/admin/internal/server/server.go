@@ -42,11 +42,12 @@ func New(
 		},
 	})
 	adminapi.RegisterRoutes(engine, health, servers, adminapi.RouteMiddlewares{
-		Authenticate:   auth.Authenticate(),
-		Authorize:      auth.Authorize,
-		Audit:          auth.Audit,
-		ResolveProduct: resolveHandler,
-		RateLimit:      rateLimitMW.Handler(),
+		Authenticate:      auth.Authenticate(),
+		Authorize:         auth.Authorize,
+		Audit:             auth.Audit,
+		ResolveProduct:    resolveHandler,
+		CheckProductScope: auth.CheckProductScope(),
+		RateLimit:         rateLimitMW.Handler(),
 	})
 	return engine
 }

@@ -48,23 +48,26 @@ func NewProductUsecase(products repository.ProductRepository, cfg *conf.Configs,
 	}
 }
 
-// List 按可选整数状态分页查询产品列表。
-func (u *ProductUsecase) List(ctx context.Context, status *int, page model.Page) ([]model.Product, int, error) {
+// List 按可选整数状态与当前管理员产品数据范围分页查询产品列表。
+func (u *ProductUsecase) List(ctx context.Context, status *int, page model.Page, operator model.Principal) ([]model.Product, int, error) {
 	if status != nil && !model.IsValidProductStatus(*status) {
 		return nil, 0, model.NewError(model.ErrorInvalid, "INVALID_STATUS", "产品状态筛选值无效")
 	}
-	return u.products.List(ctx, status, page.Normalize())
+	return u.products.List(ctx, status, operator.AllowedProductIDSlice(), page.Normalize())
 }
 
-// ListOptions 返回全部已就绪产品精简列表，供后台产品切换器下拉使用。
-func (u *ProductUsecase) ListOptions(ctx context.Context) ([]model.ProductOption, error) {
-	return u.products.ListReady(ctx)
+// ListOptions 返回当前管理员有权访问的已就绪产品精简列表，供后台产品切换器下拉使用。
+func (u *ProductUsecase) ListOptions(ctx context.Context, operator model.Principal) ([]model.ProductOption, error) {
+	return u.products.ListReady(ctx, operator.AllowedProductIDSlice())
 }
 
-// Get 查询单个产品详情及建库迁移状态。
-func (u *ProductUsecase) Get(ctx context.Context, id int) (model.Product, error) {
+// Get 查询单个产品详情及建库迁移状态，非全产品管理员越权返回 403 PRODUCT_FORBIDDEN。
+func (u *ProductUsecase) Get(ctx context.Context, id int, operator model.Principal) (model.Product, error) {
 	if id <= 0 {
 		return model.Product{}, model.NewError(model.ErrorNotFound, "PRODUCT_NOT_FOUND", "指定产品不存在")
+	}
+	if !operator.CanAccessProduct(id) {
+		return model.Product{}, model.NewError(model.ErrorForbidden, "PRODUCT_FORBIDDEN", "当前管理员无权访问该产品")
 	}
 	return u.products.GetByID(ctx, id)
 }
@@ -104,10 +107,13 @@ func (u *ProductUsecase) Create(ctx context.Context, input model.ProductCreateIn
 	return created, nil
 }
 
-// Update 更新产品名称、描述与启停状态；仅已就绪或已停用的产品允许在 ready/disabled 之间切换。
-func (u *ProductUsecase) Update(ctx context.Context, id int, input model.ProductUpdateInput) (model.Product, error) {
+// Update 更新产品名称、描述与启停状态；非全产品管理员越权返回 403 PRODUCT_FORBIDDEN。
+func (u *ProductUsecase) Update(ctx context.Context, id int, input model.ProductUpdateInput, operator model.Principal) (model.Product, error) {
 	if id <= 0 {
 		return model.Product{}, model.NewError(model.ErrorNotFound, "PRODUCT_NOT_FOUND", "指定产品不存在")
+	}
+	if !operator.CanAccessProduct(id) {
+		return model.Product{}, model.NewError(model.ErrorForbidden, "PRODUCT_FORBIDDEN", "当前管理员无权访问该产品")
 	}
 	name := strings.TrimSpace(input.Name)
 	desc := strings.TrimSpace(input.Description)
@@ -134,10 +140,13 @@ func (u *ProductUsecase) Update(ctx context.Context, id int, input model.Product
 	return updated, nil
 }
 
-// Provision 手动重新投递异步建库任务；仅允许 failed 状态或停留在 pending 超过 5 分钟的产品。
+// Provision 手动重新投递异步建库任务；非全产品管理员越权返回 403 PRODUCT_FORBIDDEN。
 func (u *ProductUsecase) Provision(ctx context.Context, id int, operator model.Principal, requestMeta model.RequestMeta) (model.Product, error) {
 	if id <= 0 {
 		return model.Product{}, model.NewError(model.ErrorNotFound, "PRODUCT_NOT_FOUND", "指定产品不存在")
+	}
+	if !operator.CanAccessProduct(id) {
+		return model.Product{}, model.NewError(model.ErrorForbidden, "PRODUCT_FORBIDDEN", "当前管理员无权访问该产品")
 	}
 	var updated model.Product
 	err := u.withProductLock(ctx, rediskeys.LockProductProvisionTrigger(id), "该产品正在触发建库，请稍后刷新", func(lockCtx context.Context) error {

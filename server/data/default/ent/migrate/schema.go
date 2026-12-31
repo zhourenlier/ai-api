@@ -49,6 +49,7 @@ var (
 		{Name: "name", Type: field.TypeString, Unique: true},
 		{Name: "description", Type: field.TypeString, Default: ""},
 		{Name: "is_root", Type: field.TypeBool, Default: false},
+		{Name: "all_products", Type: field.TypeBool, Default: true},
 		{Name: "created_at", Type: field.TypeTime},
 		{Name: "updated_at", Type: field.TypeTime},
 	}
@@ -507,6 +508,31 @@ var (
 			},
 		},
 	}
+	// AdminGroupProductsColumns holds the columns for the "admin_group_products" table.
+	AdminGroupProductsColumns = []*schema.Column{
+		{Name: "group_id", Type: field.TypeInt},
+		{Name: "product_id", Type: field.TypeInt},
+	}
+	// AdminGroupProductsTable holds the schema information for the "admin_group_products" table.
+	AdminGroupProductsTable = &schema.Table{
+		Name:       "admin_group_products",
+		Columns:    AdminGroupProductsColumns,
+		PrimaryKey: []*schema.Column{AdminGroupProductsColumns[0], AdminGroupProductsColumns[1]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "admin_group_products_group_id",
+				Columns:    []*schema.Column{AdminGroupProductsColumns[0]},
+				RefColumns: []*schema.Column{AdminRolesColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+			{
+				Symbol:     "admin_group_products_product_id",
+				Columns:    []*schema.Column{AdminGroupProductsColumns[1]},
+				RefColumns: []*schema.Column{ProductsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+	}
 	// Tables holds all the tables in the schema.
 	Tables = []*schema.Table{
 		AdminsTable,
@@ -525,6 +551,7 @@ var (
 		ProductOauthAppsTable,
 		AdminGroupsTable,
 		AdminGroupPermissionsTable,
+		AdminGroupProductsTable,
 	}
 )
 
@@ -537,4 +564,6 @@ func init() {
 	AdminGroupsTable.ForeignKeys[1].RefTable = AdminRolesTable
 	AdminGroupPermissionsTable.ForeignKeys[0].RefTable = AdminRolesTable
 	AdminGroupPermissionsTable.ForeignKeys[1].RefTable = PermissionsTable
+	AdminGroupProductsTable.ForeignKeys[0].RefTable = AdminRolesTable
+	AdminGroupProductsTable.ForeignKeys[1].RefTable = ProductsTable
 }

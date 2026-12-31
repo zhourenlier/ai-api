@@ -8,6 +8,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"project.com/conf"
+	"project.com/pkg/httpmw"
 	"project.com/pkg/httpx"
 	"project.com/services/admin/api/v1/httpkit"
 	"project.com/services/admin/internal/biz"
@@ -95,6 +96,33 @@ func (m *AuthMiddleware) Authorize(permission string) gin.HandlerFunc {
 			return
 		}
 		ctx.Set(httpkit.PermissionContextKey, permission)
+		ctx.Next()
+	}
+}
+
+// CheckProductScope 校验当前管理员是否被授权访问请求头解析出的目标产品，越权直接返回 403 PRODUCT_FORBIDDEN。
+func (m *AuthMiddleware) CheckProductScope() gin.HandlerFunc {
+	return func(ctx *gin.Context) {
+		value, ok := ctx.Get(model.PrincipalContextKey)
+		principal, valid := value.(model.Principal)
+		if !ok || !valid {
+			httpx.Failure(ctx, http.StatusUnauthorized, "UNAUTHORIZED", "缺少登录凭据")
+			ctx.Abort()
+			return
+		}
+		if principal.AllProducts {
+			ctx.Next()
+			return
+		}
+		productCtx, ok := httpmw.RequireProductContext(ctx)
+		if !ok {
+			return
+		}
+		if !principal.CanAccessProduct(productCtx.ID) {
+			httpx.Failure(ctx, http.StatusForbidden, "PRODUCT_FORBIDDEN", "当前管理员无权访问该产品")
+			ctx.Abort()
+			return
+		}
 		ctx.Next()
 	}
 }

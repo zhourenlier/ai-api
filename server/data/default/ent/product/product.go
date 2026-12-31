@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"entgo.io/ent/dialect/sql"
+	"entgo.io/ent/dialect/sql/sqlgraph"
 )
 
 const (
@@ -39,8 +40,15 @@ const (
 	FieldCreatedAt = "created_at"
 	// FieldUpdatedAt holds the string denoting the updated_at field in the database.
 	FieldUpdatedAt = "updated_at"
+	// EdgeAdminGroups holds the string denoting the admin_groups edge name in mutations.
+	EdgeAdminGroups = "admin_groups"
 	// Table holds the table name of the product in the database.
 	Table = "products"
+	// AdminGroupsTable is the table that holds the admin_groups relation/edge. The primary key declared below.
+	AdminGroupsTable = "admin_group_products"
+	// AdminGroupsInverseTable is the table name for the AdminGroup entity.
+	// It exists in this package in order to avoid circular dependency with the "admingroup" package.
+	AdminGroupsInverseTable = "admin_roles"
 )
 
 // Columns holds all SQL columns for product fields.
@@ -60,6 +68,12 @@ var Columns = []string{
 	FieldCreatedAt,
 	FieldUpdatedAt,
 }
+
+var (
+	// AdminGroupsPrimaryKey and AdminGroupsColumn2 are the table columns denoting the
+	// primary key for the admin_groups relation (M2M).
+	AdminGroupsPrimaryKey = []string{"group_id", "product_id"}
+)
 
 // ValidColumn reports if the column name is valid (part of the table columns).
 func ValidColumn(column string) bool {
@@ -169,4 +183,25 @@ func ByCreatedAt(opts ...sql.OrderTermOption) OrderOption {
 // ByUpdatedAt orders the results by the updated_at field.
 func ByUpdatedAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldUpdatedAt, opts...).ToFunc()
+}
+
+// ByAdminGroupsCount orders the results by admin_groups count.
+func ByAdminGroupsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newAdminGroupsStep(), opts...)
+	}
+}
+
+// ByAdminGroups orders the results by admin_groups terms.
+func ByAdminGroups(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newAdminGroupsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+func newAdminGroupsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(AdminGroupsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2M, true, AdminGroupsTable, AdminGroupsPrimaryKey...),
+	)
 }

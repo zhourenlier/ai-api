@@ -2537,6 +2537,9 @@ export interface components {
       name: string;
       description: string;
       permissionCodes: string[];
+      /** @default true */
+      allProducts: boolean;
+      productIds?: number[];
     };
     BaseEnvelope: {
       code: string;
@@ -2558,6 +2561,8 @@ export interface components {
       passwordExpired?: boolean;
       passwordAgeDays?: number;
       passwordMaxAgeDays?: number;
+      allProducts?: boolean;
+      allowedProductIds?: number[];
       permissions: string[];
     };
     AdminSecurityStatus: {
@@ -2603,6 +2608,8 @@ export interface components {
       name: string;
       description: string;
       isRoot: boolean;
+      allProducts?: boolean;
+      productIds?: number[];
       permissionCodes: string[];
       adminCount: number;
       /** Format: date-time */

@@ -234,12 +234,16 @@ describe('Group page state', () => {
       name: ' Editors ',
       description: ' Example ',
       permissionCodes: ['system.admin.read'],
+      allProducts: false,
+      productIds: [1, 2],
     };
     await state.save();
     expect(api.createAdminGroup).toHaveBeenCalledWith({
       name: 'Editors',
       description: 'Example',
       permissionCodes: ['system.admin.read'],
+      allProducts: false,
+      productIds: [1, 2],
     });
     await state.openDialog();
     expect(api.listPermissions).toHaveBeenCalledOnce();

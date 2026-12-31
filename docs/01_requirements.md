@@ -102,3 +102,10 @@
 - **Prometheus 指标与独立内网端口**：四服务（`api`/`admin`/`common`/`worker`）分别在独立内网端口（默认 `127.0.0.1:9000~9003`）暴露 `/metrics` 并强制 IP/CIDR 白名单保护，采集 Go/Process、主库 `sql.DBStats`、HTTP 黄金指标与全部业务 Counter/Gauge。
 - **W3C `traceparent` 全链路贯通**：HTTP 中间件解析/生成 `traceparent` 并写入 `slog trace_id`，RabbitMQ 发布与 Outbox 补发自动透传 `traceparent` 至 Worker 消费日志。
 - **企业微信告警与主动巡检**：`pkg/alert` 提供企业微信群机器人 Markdown 发送器（URL `key` 脱敏 + 生产域名校验）与 Redis 静默窗口防风暴去重；Worker 周期巡检 Outbox 死信/积压、短信连续失败与 DLQ 增长并支持 `-run-once=inspect:alerts`，配套 `server/deploy/monitoring/alerts.yml`。
+
+## ADMIN-DATA-SCOPE-001 管理员产品数据范围隔离
+
+完整规格真源持久化于 [docs/features/admin-data-scope.md](file:///e:/wwwroot/zhourenlier/new/docs/features/admin-data-scope.md)：
+
+- **按管理员组配置产品范围**：主库 `admin_roles` 增加 `all_products`（默认 `true`），新增多对多关联表 `admin_group_products(group_id, product_id)`；多组采用并集规则计算 `Principal.{AllProducts,AllowedProductIDs}`，`root` 组恒定全产品可见。
+- **单点越权拦截与平台收敛**：`ProductScopedAuth` 路由组按 `ResolveProduct → CheckProductScope` 挂载，访问未授权产品直接返 `403 PRODUCT_FORBIDDEN`；顶栏产品切换器、产品管理与维护通知列表按授权范围收敛；Admin 管理员组弹窗支持“全部产品 / 指定产品集合”可视化配置。

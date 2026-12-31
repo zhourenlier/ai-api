@@ -38,14 +38,14 @@ func (p Page) normalized() Page {
 	return p
 }
 
-// FindByUsername 按用户名查询未删除管理员及其权限关联。
+// FindByUsername 按用户名查询未删除管理员及其权限与产品范围关联。
 func (p *AdminProvider) FindByUsername(ctx context.Context, username string) (*ent.Admin, error) {
-	return p.data.client.Admin.Query().Where(admin.UsernameEQ(username)).WithGroups(func(q *ent.AdminGroupQuery) { q.WithPermissions() }).Only(ctx)
+	return p.data.client.Admin.Query().Where(admin.UsernameEQ(username)).WithGroups(func(q *ent.AdminGroupQuery) { q.WithPermissions().WithProducts() }).Only(ctx)
 }
 
-// Get 按标识查询管理员及其权限关联。
+// Get 按标识查询管理员及其权限与产品范围关联。
 func (p *AdminProvider) Get(ctx context.Context, id int) (*ent.Admin, error) {
-	return p.data.client.Admin.Query().Where(admin.IDEQ(id), admin.DeletedAtIsNil()).WithGroups(func(q *ent.AdminGroupQuery) { q.WithPermissions() }).Only(ctx)
+	return p.data.client.Admin.Query().Where(admin.IDEQ(id), admin.DeletedAtIsNil()).WithGroups(func(q *ent.AdminGroupQuery) { q.WithPermissions().WithProducts() }).Only(ctx)
 }
 
 // FindNamesByIDs 批量按管理员主键查询显示名（优先 DisplayName，缺失时回退 Username），避免操作日志列表出现 N+1 查询。

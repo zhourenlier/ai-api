@@ -16,6 +16,7 @@ import (
 	"project.com/data/default/ent/admingroup"
 	"project.com/data/default/ent/permission"
 	"project.com/data/default/ent/predicate"
+	"project.com/data/default/ent/product"
 )
 
 // AdminGroupQuery is the builder for querying AdminGroup entities.
@@ -27,6 +28,7 @@ type AdminGroupQuery struct {
 	predicates      []predicate.AdminGroup
 	withAdmins      *AdminQuery
 	withPermissions *PermissionQuery
+	withProducts    *ProductQuery
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -100,6 +102,28 @@ func (_q *AdminGroupQuery) QueryPermissions() *PermissionQuery {
 			sqlgraph.From(admingroup.Table, admingroup.FieldID, selector),
 			sqlgraph.To(permission.Table, permission.FieldID),
 			sqlgraph.Edge(sqlgraph.M2M, false, admingroup.PermissionsTable, admingroup.PermissionsPrimaryKey...),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryProducts chains the current query on the "products" edge.
+func (_q *AdminGroupQuery) QueryProducts() *ProductQuery {
+	query := (&ProductClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(admingroup.Table, admingroup.FieldID, selector),
+			sqlgraph.To(product.Table, product.FieldID),
+			sqlgraph.Edge(sqlgraph.M2M, false, admingroup.ProductsTable, admingroup.ProductsPrimaryKey...),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -301,6 +325,7 @@ func (_q *AdminGroupQuery) Clone() *AdminGroupQuery {
 		predicates:      append([]predicate.AdminGroup{}, _q.predicates...),
 		withAdmins:      _q.withAdmins.Clone(),
 		withPermissions: _q.withPermissions.Clone(),
+		withProducts:    _q.withProducts.Clone(),
 		// clone intermediate query.
 		sql:  _q.sql.Clone(),
 		path: _q.path,
@@ -326,6 +351,17 @@ func (_q *AdminGroupQuery) WithPermissions(opts ...func(*PermissionQuery)) *Admi
 		opt(query)
 	}
 	_q.withPermissions = query
+	return _q
+}
+
+// WithProducts tells the query-builder to eager-load the nodes that are connected to
+// the "products" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *AdminGroupQuery) WithProducts(opts ...func(*ProductQuery)) *AdminGroupQuery {
+	query := (&ProductClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withProducts = query
 	return _q
 }
 
@@ -407,9 +443,10 @@ func (_q *AdminGroupQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*A
 	var (
 		nodes       = []*AdminGroup{}
 		_spec       = _q.querySpec()
-		loadedTypes = [2]bool{
+		loadedTypes = [3]bool{
 			_q.withAdmins != nil,
 			_q.withPermissions != nil,
+			_q.withProducts != nil,
 		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
@@ -441,6 +478,13 @@ func (_q *AdminGroupQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*A
 		if err := _q.loadPermissions(ctx, query, nodes,
 			func(n *AdminGroup) { n.Edges.Permissions = []*Permission{} },
 			func(n *AdminGroup, e *Permission) { n.Edges.Permissions = append(n.Edges.Permissions, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withProducts; query != nil {
+		if err := _q.loadProducts(ctx, query, nodes,
+			func(n *AdminGroup) { n.Edges.Products = []*Product{} },
+			func(n *AdminGroup, e *Product) { n.Edges.Products = append(n.Edges.Products, e) }); err != nil {
 			return nil, err
 		}
 	}
@@ -562,6 +606,67 @@ func (_q *AdminGroupQuery) loadPermissions(ctx context.Context, query *Permissio
 		nodes, ok := nids[n.ID]
 		if !ok {
 			return fmt.Errorf(`unexpected "permissions" node returned %v`, n.ID)
+		}
+		for kn := range nodes {
+			assign(kn, n)
+		}
+	}
+	return nil
+}
+func (_q *AdminGroupQuery) loadProducts(ctx context.Context, query *ProductQuery, nodes []*AdminGroup, init func(*AdminGroup), assign func(*AdminGroup, *Product)) error {
+	edgeIDs := make([]driver.Value, len(nodes))
+	byID := make(map[int]*AdminGroup)
+	nids := make(map[int]map[*AdminGroup]struct{})
+	for i, node := range nodes {
+		edgeIDs[i] = node.ID
+		byID[node.ID] = node
+		if init != nil {
+			init(node)
+		}
+	}
+	query.Where(func(s *sql.Selector) {
+		joinT := sql.Table(admingroup.ProductsTable)
+		s.Join(joinT).On(s.C(product.FieldID), joinT.C(admingroup.ProductsPrimaryKey[1]))
+		s.Where(sql.InValues(joinT.C(admingroup.ProductsPrimaryKey[0]), edgeIDs...))
+		columns := s.SelectedColumns()
+		s.Select(joinT.C(admingroup.ProductsPrimaryKey[0]))
+		s.AppendSelect(columns...)
+		s.SetDistinct(false)
+	})
+	if err := query.prepareQuery(ctx); err != nil {
+		return err
+	}
+	qr := QuerierFunc(func(ctx context.Context, q Query) (Value, error) {
+		return query.sqlAll(ctx, func(_ context.Context, spec *sqlgraph.QuerySpec) {
+			assign := spec.Assign
+			values := spec.ScanValues
+			spec.ScanValues = func(columns []string) ([]any, error) {
+				values, err := values(columns[1:])
+				if err != nil {
+					return nil, err
+				}
+				return append([]any{new(sql.NullInt64)}, values...), nil
+			}
+			spec.Assign = func(columns []string, values []any) error {
+				outValue := int(values[0].(*sql.NullInt64).Int64)
+				inValue := int(values[1].(*sql.NullInt64).Int64)
+				if nids[inValue] == nil {
+					nids[inValue] = map[*AdminGroup]struct{}{byID[outValue]: {}}
+					return assign(columns[1:], values[1:])
+				}
+				nids[inValue][byID[outValue]] = struct{}{}
+				return nil
+			}
+		})
+	})
+	neighbors, err := withInterceptors[[]*Product](ctx, query, qr, query.inters)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		nodes, ok := nids[n.ID]
+		if !ok {
+			return fmt.Errorf(`unexpected "products" node returned %v`, n.ID)
 		}
 		for kn := range nodes {
 			assign(kn, n)

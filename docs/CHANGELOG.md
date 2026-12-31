@@ -2,6 +2,19 @@
 
 本文件是项目唯一的核心业务更新日志。新增条目必须按日期倒序放在最前方，并使用规定标题和完整字段。
 
+## [2026-12-31] 管理员数据范围 — 落地按管理员组配置产品访问范围、多组并集鉴权与 `403 PRODUCT_FORBIDDEN` 越权拦截
+
+- 需求/业务域编号：ADMIN-DATA-SCOPE-001（详见 `docs/features/admin-data-scope.md`）。
+- 变更范围：
+  1. 主库版本化迁移与 Ent 模型：新增 `server/migrations/master/20261231000001_add_admin_group_product_scope.sql`（同步 `atlas.sum`），在 `admin_roles` 新增 `all_products BOOLEAN NOT NULL DEFAULT TRUE` 并创建 `admin_group_products(group_id, product_id)` 多对多关联表及索引；同步更新 Ent `AdminGroup`/`Product` Schema 与生成代码。
+  2. 数据层、认证主体与单点越权拦截：`data/default/{admin_group,admin,product,maintenance_notice}.go` 扩展产品范围预加载、写入与按授权产品 ID 过滤查询；`services/admin/model/principal.go` 新增 `AllProducts`/`AllowedProductIDs` 与 `CanAccessProduct`；`biz/auth.go` 按多组并集计算主体范围；`server/auth.go` 新增 `CheckProductScope` 中间件并挂载于 `ProductScopedAuth` 路由组（紧随 `ResolveProduct` 之后），拦截越权产品请求返回 `403 PRODUCT_FORBIDDEN`。
+  3. 平台接口收敛与 OpenAPI：`ProductUsecase` 与 `MaintenanceNoticeUsecase` 全面按主体范围过滤列表并拦截越权详情/修改/建库/删除；`AdminGroupServer` 与 `response.go` 同步支持 `allProducts`/`productIds`/`allowedProductIds`；更新 `openapi.yaml` 并重生成 `admin` Wire 与双端 `generated.ts`。
+  4. 管理后台 UI 与集中测试：`GroupsPage.vue` 与 `useGroupsPage.ts` 新增「产品数据范围」列与“全部产品 / 指定产品集合”配置表单；`product-store.ts` 自动按授权列表淘汰本地缓存的越权产品；新增 `server/tests/unit/admin_data_scope_test.go` 并同步 `docs/features/admin-data-scope.md`、`docs/features/README.md` 与 `docs/01_requirements.md`。
+- API/数据/权限/消息影响：主库 `admin_roles` 新增向后兼容列 `all_products` 及关联表 `admin_group_products`；OpenAPI 扩展 `Principal`/`AdminGroup`/`AdminGroupRequest` 可选字段；无新增权限码、无 MQ 拓扑变更。
+- 验证：已运行全量 `node scripts/validate.mjs` 全部 35 项门禁 + `go test -race -count=1 ./...` + Admin/Web 双端单测与构建 100% 通过；已完成本地真机 E2E 审计（本地主库 `project_master` 落盘 `20261231000001_add_admin_group_product_scope.sql`，实测零产品组访问 `/products/:id`、`/product-users` 与 `/batch/query` 子请求均精准拦截返回 `403 PRODUCT_FORBIDDEN`、`/products/options` 返回空数组；授权单产品后无需重登立即生效 `200 OK`；切回 `allProducts: true` 恢复全产品可见；20 并发 `ProductScopedAuth` 压测 20/20 通过 `goroutines=4->6`、`heapKB=476->457`；`admin_group_products` 查询命中主键索引 `admin_group_products_pkey` 耗时 `0.063ms`、`0 idle in transaction`，运行日志 `0 ERROR / 0 WARN`）。
+- 流程日志与性能影响：认证阶段一次性预加载所属组产品 ID 并在内存中 O(1) 判定 `CanAccessProduct`，越权请求在打开产品子库连接前即刻短路返回 `403 PRODUCT_FORBIDDEN`。
+- 风险和回滚：所有存量管理员组默认 `all_products = TRUE` 保持 100% 向后兼容；回滚仅需回退代码版本，严禁物理删表或删列。
+
 ## [2026-12-31] 可观测性与运维告警 — 落地 Prometheus 指标端点、W3C `traceparent` 全链路追踪与企业微信巡检告警
 
 - 需求/业务域编号：OBSERVABILITY-001（详见 `docs/features/observability.md`）。

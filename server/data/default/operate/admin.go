@@ -108,9 +108,9 @@ func ensureRootGroup(ctx context.Context, groups *data.AdminGroupProvider, permi
 		ids = append(ids, permission.ID)
 	}
 	if missing || group == nil {
-		return groups.Create(ctx, data.GroupInput{Name: "root", Description: "受保护的最高权限组", PermissionIDs: ids}, true)
+		return groups.Create(ctx, data.GroupInput{Name: "root", Description: "受保护的最高权限组", PermissionIDs: ids, AllProducts: true}, true)
 	}
-	return groups.Update(ctx, group.ID, data.GroupInput{Name: group.Name, Description: group.Description, PermissionIDs: ids}, true)
+	return groups.Update(ctx, group.ID, data.GroupInput{Name: group.Name, Description: group.Description, PermissionIDs: ids, AllProducts: true}, true)
 }
 
 // BootstrapRoot 在一个事务内同步权限目录、确保 root 组并创建唯一 root 管理员。

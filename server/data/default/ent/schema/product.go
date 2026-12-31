@@ -5,6 +5,7 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect"
+	"entgo.io/ent/schema/edge"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
 	sharedmodel "project.com/model"
@@ -39,5 +40,12 @@ func (Product) Indexes() []ent.Index {
 	return []ent.Index{
 		index.Fields("status"),
 		index.Fields("queue_mode"),
+	}
+}
+
+// Edges 定义产品与管理员组的多对多反向数据范围关联。
+func (Product) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.From("admin_groups", AdminGroup.Type).Ref("products"),
 	}
 }

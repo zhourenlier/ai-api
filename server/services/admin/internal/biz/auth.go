@@ -185,13 +185,25 @@ func unauthorized() error {
 	return model.NewError(model.ErrorUnauthenticated, "UNAUTHORIZED", "登录已失效")
 }
 
-// principalFromAdmin 从领域管理员、权限与密码策略状态构造认证主体。
+// principalFromAdmin 从领域管理员、权限、产品数据范围（多组并集）与密码策略状态构造认证主体。
 func (u *AuthUsecase) principalFromAdmin(account *model.Admin) Principal {
 	permissions := make(map[string]struct{})
+	allProducts := account.IsRoot
+	allowedProducts := make(map[int]struct{})
 	for _, group := range account.Groups {
 		for _, code := range group.PermissionCodes {
 			permissions[code] = struct{}{}
 		}
+		if group.IsRoot || group.AllProducts {
+			allProducts = true
+		} else {
+			for _, pid := range group.ProductIDs {
+				allowedProducts[pid] = struct{}{}
+			}
+		}
+	}
+	if allProducts {
+		allowedProducts = nil
 	}
 	maxAge := 0
 	if u.config != nil {
@@ -207,6 +219,8 @@ func (u *AuthUsecase) principalFromAdmin(account *model.Admin) Principal {
 		PasswordAgeDays:    ageDays,
 		PasswordMaxAgeDays: maxAge,
 		Permissions:        permissions,
+		AllProducts:        allProducts,
+		AllowedProductIDs:  allowedProducts,
 	}
 }
 

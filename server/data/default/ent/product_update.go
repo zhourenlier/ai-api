@@ -11,6 +11,7 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"project.com/data/default/ent/admingroup"
 	"project.com/data/default/ent/predicate"
 	"project.com/data/default/ent/product"
 )
@@ -186,9 +187,45 @@ func (_u *ProductUpdate) SetUpdatedAt(v time.Time) *ProductUpdate {
 	return _u
 }
 
+// AddAdminGroupIDs adds the "admin_groups" edge to the AdminGroup entity by IDs.
+func (_u *ProductUpdate) AddAdminGroupIDs(ids ...int) *ProductUpdate {
+	_u.mutation.AddAdminGroupIDs(ids...)
+	return _u
+}
+
+// AddAdminGroups adds the "admin_groups" edges to the AdminGroup entity.
+func (_u *ProductUpdate) AddAdminGroups(v ...*AdminGroup) *ProductUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddAdminGroupIDs(ids...)
+}
+
 // Mutation returns the ProductMutation object of the builder.
 func (_u *ProductUpdate) Mutation() *ProductMutation {
 	return _u.mutation
+}
+
+// ClearAdminGroups clears all "admin_groups" edges to the AdminGroup entity.
+func (_u *ProductUpdate) ClearAdminGroups() *ProductUpdate {
+	_u.mutation.ClearAdminGroups()
+	return _u
+}
+
+// RemoveAdminGroupIDs removes the "admin_groups" edge to AdminGroup entities by IDs.
+func (_u *ProductUpdate) RemoveAdminGroupIDs(ids ...int) *ProductUpdate {
+	_u.mutation.RemoveAdminGroupIDs(ids...)
+	return _u
+}
+
+// RemoveAdminGroups removes "admin_groups" edges to AdminGroup entities.
+func (_u *ProductUpdate) RemoveAdminGroups(v ...*AdminGroup) *ProductUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveAdminGroupIDs(ids...)
 }
 
 // Save executes the query and returns the number of nodes affected by the update operation.
@@ -290,6 +327,51 @@ func (_u *ProductUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(product.FieldUpdatedAt, field.TypeTime, value)
+	}
+	if _u.mutation.AdminGroupsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2M,
+			Inverse: true,
+			Table:   product.AdminGroupsTable,
+			Columns: product.AdminGroupsPrimaryKey,
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(admingroup.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedAdminGroupsIDs(); len(nodes) > 0 && !_u.mutation.AdminGroupsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2M,
+			Inverse: true,
+			Table:   product.AdminGroupsTable,
+			Columns: product.AdminGroupsPrimaryKey,
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(admingroup.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.AdminGroupsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2M,
+			Inverse: true,
+			Table:   product.AdminGroupsTable,
+			Columns: product.AdminGroupsPrimaryKey,
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(admingroup.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
@@ -469,9 +551,45 @@ func (_u *ProductUpdateOne) SetUpdatedAt(v time.Time) *ProductUpdateOne {
 	return _u
 }
 
+// AddAdminGroupIDs adds the "admin_groups" edge to the AdminGroup entity by IDs.
+func (_u *ProductUpdateOne) AddAdminGroupIDs(ids ...int) *ProductUpdateOne {
+	_u.mutation.AddAdminGroupIDs(ids...)
+	return _u
+}
+
+// AddAdminGroups adds the "admin_groups" edges to the AdminGroup entity.
+func (_u *ProductUpdateOne) AddAdminGroups(v ...*AdminGroup) *ProductUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddAdminGroupIDs(ids...)
+}
+
 // Mutation returns the ProductMutation object of the builder.
 func (_u *ProductUpdateOne) Mutation() *ProductMutation {
 	return _u.mutation
+}
+
+// ClearAdminGroups clears all "admin_groups" edges to the AdminGroup entity.
+func (_u *ProductUpdateOne) ClearAdminGroups() *ProductUpdateOne {
+	_u.mutation.ClearAdminGroups()
+	return _u
+}
+
+// RemoveAdminGroupIDs removes the "admin_groups" edge to AdminGroup entities by IDs.
+func (_u *ProductUpdateOne) RemoveAdminGroupIDs(ids ...int) *ProductUpdateOne {
+	_u.mutation.RemoveAdminGroupIDs(ids...)
+	return _u
+}
+
+// RemoveAdminGroups removes "admin_groups" edges to AdminGroup entities.
+func (_u *ProductUpdateOne) RemoveAdminGroups(v ...*AdminGroup) *ProductUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveAdminGroupIDs(ids...)
 }
 
 // Where appends a list predicates to the ProductUpdate builder.
@@ -603,6 +721,51 @@ func (_u *ProductUpdateOne) sqlSave(ctx context.Context) (_node *Product, err er
 	}
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(product.FieldUpdatedAt, field.TypeTime, value)
+	}
+	if _u.mutation.AdminGroupsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2M,
+			Inverse: true,
+			Table:   product.AdminGroupsTable,
+			Columns: product.AdminGroupsPrimaryKey,
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(admingroup.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedAdminGroupsIDs(); len(nodes) > 0 && !_u.mutation.AdminGroupsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2M,
+			Inverse: true,
+			Table:   product.AdminGroupsTable,
+			Columns: product.AdminGroupsPrimaryKey,
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(admingroup.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.AdminGroupsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2M,
+			Inverse: true,
+			Table:   product.AdminGroupsTable,
+			Columns: product.AdminGroupsPrimaryKey,
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(admingroup.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
 	_node = &Product{config: _u.config}
 	_spec.Assign = _node.assignValues

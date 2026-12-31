@@ -13,6 +13,7 @@ import (
 	"project.com/data/default/ent/admin"
 	"project.com/data/default/ent/admingroup"
 	"project.com/data/default/ent/permission"
+	"project.com/data/default/ent/product"
 )
 
 // AdminGroupCreate is the builder for creating a AdminGroup entity.
@@ -52,6 +53,20 @@ func (_c *AdminGroupCreate) SetIsRoot(v bool) *AdminGroupCreate {
 func (_c *AdminGroupCreate) SetNillableIsRoot(v *bool) *AdminGroupCreate {
 	if v != nil {
 		_c.SetIsRoot(*v)
+	}
+	return _c
+}
+
+// SetAllProducts sets the "all_products" field.
+func (_c *AdminGroupCreate) SetAllProducts(v bool) *AdminGroupCreate {
+	_c.mutation.SetAllProducts(v)
+	return _c
+}
+
+// SetNillableAllProducts sets the "all_products" field if the given value is not nil.
+func (_c *AdminGroupCreate) SetNillableAllProducts(v *bool) *AdminGroupCreate {
+	if v != nil {
+		_c.SetAllProducts(*v)
 	}
 	return _c
 }
@@ -114,6 +129,21 @@ func (_c *AdminGroupCreate) AddPermissions(v ...*Permission) *AdminGroupCreate {
 	return _c.AddPermissionIDs(ids...)
 }
 
+// AddProductIDs adds the "products" edge to the Product entity by IDs.
+func (_c *AdminGroupCreate) AddProductIDs(ids ...int) *AdminGroupCreate {
+	_c.mutation.AddProductIDs(ids...)
+	return _c
+}
+
+// AddProducts adds the "products" edges to the Product entity.
+func (_c *AdminGroupCreate) AddProducts(v ...*Product) *AdminGroupCreate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddProductIDs(ids...)
+}
+
 // Mutation returns the AdminGroupMutation object of the builder.
 func (_c *AdminGroupCreate) Mutation() *AdminGroupMutation {
 	return _c.mutation
@@ -157,6 +187,10 @@ func (_c *AdminGroupCreate) defaults() {
 		v := admingroup.DefaultIsRoot
 		_c.mutation.SetIsRoot(v)
 	}
+	if _, ok := _c.mutation.AllProducts(); !ok {
+		v := admingroup.DefaultAllProducts
+		_c.mutation.SetAllProducts(v)
+	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
 		v := admingroup.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
@@ -182,6 +216,9 @@ func (_c *AdminGroupCreate) check() error {
 	}
 	if _, ok := _c.mutation.IsRoot(); !ok {
 		return &ValidationError{Name: "is_root", err: errors.New(`ent: missing required field "AdminGroup.is_root"`)}
+	}
+	if _, ok := _c.mutation.AllProducts(); !ok {
+		return &ValidationError{Name: "all_products", err: errors.New(`ent: missing required field "AdminGroup.all_products"`)}
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
 		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "AdminGroup.created_at"`)}
@@ -227,6 +264,10 @@ func (_c *AdminGroupCreate) createSpec() (*AdminGroup, *sqlgraph.CreateSpec) {
 		_spec.SetField(admingroup.FieldIsRoot, field.TypeBool, value)
 		_node.IsRoot = value
 	}
+	if value, ok := _c.mutation.AllProducts(); ok {
+		_spec.SetField(admingroup.FieldAllProducts, field.TypeBool, value)
+		_node.AllProducts = value
+	}
 	if value, ok := _c.mutation.CreatedAt(); ok {
 		_spec.SetField(admingroup.FieldCreatedAt, field.TypeTime, value)
 		_node.CreatedAt = value
@@ -260,6 +301,22 @@ func (_c *AdminGroupCreate) createSpec() (*AdminGroup, *sqlgraph.CreateSpec) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(permission.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.ProductsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2M,
+			Inverse: false,
+			Table:   admingroup.ProductsTable,
+			Columns: admingroup.ProductsPrimaryKey,
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(product.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {

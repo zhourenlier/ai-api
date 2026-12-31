@@ -22,6 +22,7 @@ func (AdminGroup) Fields() []ent.Field {
 		field.String("name").NotEmpty().Unique(),
 		field.String("description").Default(""),
 		field.Bool("is_root").Default(false),
+		field.Bool("all_products").Default(true),
 		field.Time("created_at").Default(time.Now).Immutable(),
 		field.Time("updated_at").Default(time.Now).UpdateDefault(time.Now),
 	}
@@ -31,5 +32,7 @@ func (AdminGroup) Edges() []ent.Edge {
 	return []ent.Edge{
 		edge.From("admins", Admin.Type).Ref("groups"),
 		edge.To("permissions", Permission.Type),
+		edge.To("products", Product.Type).
+			StorageKey(edge.Table("admin_group_products"), edge.Columns("group_id", "product_id")),
 	}
 }

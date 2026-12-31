@@ -17,6 +17,8 @@ type groupRequest struct {
 	Name            string   `json:"name"`
 	Description     string   `json:"description"`
 	PermissionCodes []string `json:"permissionCodes"`
+	AllProducts     *bool    `json:"allProducts"`
+	ProductIDs      []int    `json:"productIds"`
 }
 
 // List 返回管理员组、权限和聚合管理员数量。
@@ -38,7 +40,13 @@ func (s *AdminGroupServer) Create(ctx *gin.Context) {
 		httpx.Failure(ctx, 400, "INVALID_REQUEST", "请求参数无效")
 		return
 	}
-	item, err := s.groups.Create(ctx.Request.Context(), model.GroupInput{Name: request.Name, Description: request.Description, PermissionCodes: request.PermissionCodes})
+	item, err := s.groups.Create(ctx.Request.Context(), model.GroupInput{
+		Name:            request.Name,
+		Description:     request.Description,
+		PermissionCodes: request.PermissionCodes,
+		AllProducts:     request.AllProducts,
+		ProductIDs:      request.ProductIDs,
+	})
 	if err != nil {
 		writeError(ctx, err)
 		return
@@ -54,7 +62,13 @@ func (s *AdminGroupServer) Update(ctx *gin.Context) {
 		httpx.Failure(ctx, 400, "INVALID_REQUEST", "请求参数无效")
 		return
 	}
-	item, err := s.groups.Update(ctx.Request.Context(), id(ctx), model.GroupInput{Name: request.Name, Description: request.Description, PermissionCodes: request.PermissionCodes})
+	item, err := s.groups.Update(ctx.Request.Context(), id(ctx), model.GroupInput{
+		Name:            request.Name,
+		Description:     request.Description,
+		PermissionCodes: request.PermissionCodes,
+		AllProducts:     request.AllProducts,
+		ProductIDs:      request.ProductIDs,
+	})
 	if err != nil {
 		writeError(ctx, err)
 		return

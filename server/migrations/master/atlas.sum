@@ -1,5 +1,6 @@
-h1:Q7g9MWli407kgrw6q/gG0auxheC9ZtM23niHMlnE/bY=
+h1:/w9WRjmT9Rwo6+33Xj1Kb58/RY4AiZHnQY5xts8Cok8=
 20261225000001_init.sql h1:hgC+Eh3HymzD2Jf+03Awoe0fklvueTdZ6gRp5ANNYlo=
 20261228000001_add_payment_accounts.sql h1:i956WUOC+5etR+JinOxD1fo9bZ183vFuxlNAQCOYuM4=
 20261229000001_index_processed_messages.sql h1:iAJF+QC0koTjtLkQJQJXjNExA74eVrYtZSNnaYWEf3g=
 20261230000001_add_admin_security.sql h1:oSh68EEbBZWOOb1vBb3XvGN9y7BYtwpFBq6aZhZt3vk=
+20261231000001_add_admin_group_product_scope.sql h1:ltVeBD6/ek4AL3nSRlsGfIJ241enU5w2vTdRcwReo90=

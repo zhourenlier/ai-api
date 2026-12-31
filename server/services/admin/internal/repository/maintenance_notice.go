@@ -12,7 +12,7 @@ import (
 
 // MaintenanceNoticeRepository 定义单产品维护通知的持久化访问接口。
 type MaintenanceNoticeRepository interface {
-	List(ctx context.Context, productID *int, status *int, page model.Page) ([]model.MaintenanceNotice, int, error)
+	List(ctx context.Context, productID *int, allowedIDs []int, status *int, page model.Page) ([]model.MaintenanceNotice, int, error)
 	GetByID(ctx context.Context, id int) (model.MaintenanceNotice, error)
 	Create(ctx context.Context, input model.MaintenanceNoticeCreateInput) (model.MaintenanceNotice, error)
 	Update(ctx context.Context, id int, input model.MaintenanceNoticeUpdateInput) (model.MaintenanceNotice, error)
@@ -29,9 +29,9 @@ func NewMaintenanceNoticeRepository(notices *data.MaintenanceNoticeProvider, ops
 	return &maintenanceNoticeRepository{notices: notices, ops: ops}
 }
 
-// List 按可选产品 ID 与状态分页查询维护通知。
-func (r *maintenanceNoticeRepository) List(ctx context.Context, productID *int, status *int, page model.Page) ([]model.MaintenanceNotice, int, error) {
-	items, total, err := r.notices.List(ctx, productID, status, page.Offset(), page.PageSize)
+// List 按可选产品 ID、授权产品集合与状态分页查询维护通知。
+func (r *maintenanceNoticeRepository) List(ctx context.Context, productID *int, allowedIDs []int, status *int, page model.Page) ([]model.MaintenanceNotice, int, error) {
+	items, total, err := r.notices.ListByProductIDs(ctx, productID, allowedIDs, status, page.Offset(), page.PageSize)
 	if err != nil {
 		return nil, 0, mapInternalError(err)
 	}

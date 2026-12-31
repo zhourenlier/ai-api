@@ -6,6 +6,7 @@ import { useGroupsPage } from './useGroupsPage';
 const {
   groups,
   permissions,
+  productOptions,
   loading,
   loadingPermissions,
   error,
@@ -46,6 +47,17 @@ onMounted(load);
         <el-table-column prop="adminCount" label="成员数" width="100" />
         <el-table-column label="权限数" width="100">
           <template #default="{ row }">{{ row.permissionCodes.length }}</template>
+        </el-table-column>
+        <el-table-column label="产品数据范围" width="150">
+          <template #default="{ row }">
+            <el-tag :type="row.allProducts !== false ? 'success' : 'primary'" size="small">
+              {{
+                row.allProducts !== false
+                  ? '全部产品'
+                  : `指定 ${(row.productIds ?? []).length} 个产品`
+              }}
+            </el-tag>
+          </template>
         </el-table-column>
         <el-table-column label="创建时间" min-width="170">
           <template #default="{ row }">{{ formatDateTime(row.createdAt) }}</template>
@@ -88,6 +100,21 @@ onMounted(load);
               :value="permission.code"
             >
               {{ permission.module }} / {{ permission.name }}
+            </el-checkbox>
+          </el-checkbox-group>
+        </el-form-item>
+        <el-form-item label="产品数据范围">
+          <el-radio-group v-model="form.allProducts">
+            <el-radio :value="true">全部产品（含未来新建）</el-radio>
+            <el-radio :value="false">指定产品集合</el-radio>
+          </el-radio-group>
+          <el-checkbox-group
+            v-if="!form.allProducts"
+            v-model="form.productIds"
+            class="permission-list product-scope-list"
+          >
+            <el-checkbox v-for="item in productOptions" :key="item.id" :value="item.id">
+              {{ item.name }} ({{ item.productKey }})
             </el-checkbox>
           </el-checkbox-group>
         </el-form-item>
@@ -140,5 +167,9 @@ h1 {
 
 .retry {
   margin: 12px 0;
+}
+
+.product-scope-list {
+  margin-top: 10px;
 }
 </style>

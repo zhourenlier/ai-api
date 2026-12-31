@@ -620,6 +620,22 @@ func (c *AdminGroupClient) QueryPermissions(_m *AdminGroup) *PermissionQuery {
 	return query
 }
 
+// QueryProducts queries the products edge of a AdminGroup.
+func (c *AdminGroupClient) QueryProducts(_m *AdminGroup) *ProductQuery {
+	query := (&ProductClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(admingroup.Table, admingroup.FieldID, id),
+			sqlgraph.To(product.Table, product.FieldID),
+			sqlgraph.Edge(sqlgraph.M2M, false, admingroup.ProductsTable, admingroup.ProductsPrimaryKey...),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *AdminGroupClient) Hooks() []Hook {
 	return c.hooks.AdminGroup
@@ -2113,6 +2129,22 @@ func (c *ProductClient) GetX(ctx context.Context, id int) *Product {
 		panic(err)
 	}
 	return obj
+}
+
+// QueryAdminGroups queries the admin_groups edge of a Product.
+func (c *ProductClient) QueryAdminGroups(_m *Product) *AdminGroupQuery {
+	query := (&AdminGroupClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(product.Table, product.FieldID, id),
+			sqlgraph.To(admingroup.Table, admingroup.FieldID),
+			sqlgraph.Edge(sqlgraph.M2M, true, product.AdminGroupsTable, product.AdminGroupsPrimaryKey...),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
 }
 
 // Hooks returns the client hooks.

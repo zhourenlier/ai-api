@@ -47,6 +47,8 @@ type Admin struct {
 type GroupInput struct {
 	Name, Description string
 	PermissionCodes   []string
+	AllProducts       *bool
+	ProductIDs        []int
 }
 
 // Group 表示管理端权限组领域模型。
@@ -54,6 +56,8 @@ type Group struct {
 	ID                int
 	Name, Description string
 	IsRoot            bool
+	AllProducts       bool
+	ProductIDs        []int
 	PermissionCodes   []string
 	AdminCount        int
 	CreatedAt         time.Time

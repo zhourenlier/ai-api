@@ -20,9 +20,20 @@ func NewMaintenanceNoticeProvider(data *Data) *MaintenanceNoticeProvider {
 
 // List 按可选产品 ID 与状态分页查询维护通知，并按开启态优先、更新时间倒序排列。
 func (p *MaintenanceNoticeProvider) List(ctx context.Context, productID *int, status *int, offset, limit int) ([]*ent.MaintenanceNotice, int, error) {
+	return p.ListByProductIDs(ctx, productID, nil, status, offset, limit)
+}
+
+// ListByProductIDs 按可选产品 ID、授权产品集合与状态分页查询维护通知；allowedIDs 为 nil 时不过滤。
+func (p *MaintenanceNoticeProvider) ListByProductIDs(ctx context.Context, productID *int, allowedIDs []int, status *int, offset, limit int) ([]*ent.MaintenanceNotice, int, error) {
+	if allowedIDs != nil && len(allowedIDs) == 0 {
+		return []*ent.MaintenanceNotice{}, 0, nil
+	}
 	query := p.data.client.MaintenanceNotice.Query()
 	if productID != nil && *productID > 0 {
 		query = query.Where(maintenancenotice.ProductIDEQ(*productID))
+	}
+	if allowedIDs != nil {
+		query = query.Where(maintenancenotice.ProductIDIn(allowedIDs...))
 	}
 	if status != nil {
 		query = query.Where(maintenancenotice.StatusEQ(*status))

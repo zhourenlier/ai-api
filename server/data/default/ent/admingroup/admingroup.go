@@ -20,6 +20,8 @@ const (
 	FieldDescription = "description"
 	// FieldIsRoot holds the string denoting the is_root field in the database.
 	FieldIsRoot = "is_root"
+	// FieldAllProducts holds the string denoting the all_products field in the database.
+	FieldAllProducts = "all_products"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
 	FieldCreatedAt = "created_at"
 	// FieldUpdatedAt holds the string denoting the updated_at field in the database.
@@ -28,6 +30,8 @@ const (
 	EdgeAdmins = "admins"
 	// EdgePermissions holds the string denoting the permissions edge name in mutations.
 	EdgePermissions = "permissions"
+	// EdgeProducts holds the string denoting the products edge name in mutations.
+	EdgeProducts = "products"
 	// Table holds the table name of the admingroup in the database.
 	Table = "admin_roles"
 	// AdminsTable is the table that holds the admins relation/edge. The primary key declared below.
@@ -40,6 +44,11 @@ const (
 	// PermissionsInverseTable is the table name for the Permission entity.
 	// It exists in this package in order to avoid circular dependency with the "permission" package.
 	PermissionsInverseTable = "permissions"
+	// ProductsTable is the table that holds the products relation/edge. The primary key declared below.
+	ProductsTable = "admin_group_products"
+	// ProductsInverseTable is the table name for the Product entity.
+	// It exists in this package in order to avoid circular dependency with the "product" package.
+	ProductsInverseTable = "products"
 )
 
 // Columns holds all SQL columns for admingroup fields.
@@ -48,6 +57,7 @@ var Columns = []string{
 	FieldName,
 	FieldDescription,
 	FieldIsRoot,
+	FieldAllProducts,
 	FieldCreatedAt,
 	FieldUpdatedAt,
 }
@@ -59,6 +69,9 @@ var (
 	// PermissionsPrimaryKey and PermissionsColumn2 are the table columns denoting the
 	// primary key for the permissions relation (M2M).
 	PermissionsPrimaryKey = []string{"admin_group_id", "permission_id"}
+	// ProductsPrimaryKey and ProductsColumn2 are the table columns denoting the
+	// primary key for the products relation (M2M).
+	ProductsPrimaryKey = []string{"group_id", "product_id"}
 )
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -78,6 +91,8 @@ var (
 	DefaultDescription string
 	// DefaultIsRoot holds the default value on creation for the "is_root" field.
 	DefaultIsRoot bool
+	// DefaultAllProducts holds the default value on creation for the "all_products" field.
+	DefaultAllProducts bool
 	// DefaultCreatedAt holds the default value on creation for the "created_at" field.
 	DefaultCreatedAt func() time.Time
 	// DefaultUpdatedAt holds the default value on creation for the "updated_at" field.
@@ -107,6 +122,11 @@ func ByDescription(opts ...sql.OrderTermOption) OrderOption {
 // ByIsRoot orders the results by the is_root field.
 func ByIsRoot(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldIsRoot, opts...).ToFunc()
+}
+
+// ByAllProducts orders the results by the all_products field.
+func ByAllProducts(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldAllProducts, opts...).ToFunc()
 }
 
 // ByCreatedAt orders the results by the created_at field.
@@ -146,6 +166,20 @@ func ByPermissions(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 		sqlgraph.OrderByNeighborTerms(s, newPermissionsStep(), append([]sql.OrderTerm{term}, terms...)...)
 	}
 }
+
+// ByProductsCount orders the results by products count.
+func ByProductsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newProductsStep(), opts...)
+	}
+}
+
+// ByProducts orders the results by products terms.
+func ByProducts(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newProductsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
 func newAdminsStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
@@ -158,5 +192,12 @@ func newPermissionsStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(PermissionsInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.M2M, false, PermissionsTable, PermissionsPrimaryKey...),
+	)
+}
+func newProductsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(ProductsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2M, false, ProductsTable, ProductsPrimaryKey...),
 	)
 }

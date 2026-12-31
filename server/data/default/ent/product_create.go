@@ -10,6 +10,7 @@ import (
 
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"project.com/data/default/ent/admingroup"
 	"project.com/data/default/ent/product"
 )
 
@@ -176,6 +177,21 @@ func (_c *ProductCreate) SetNillableUpdatedAt(v *time.Time) *ProductCreate {
 		_c.SetUpdatedAt(*v)
 	}
 	return _c
+}
+
+// AddAdminGroupIDs adds the "admin_groups" edge to the AdminGroup entity by IDs.
+func (_c *ProductCreate) AddAdminGroupIDs(ids ...int) *ProductCreate {
+	_c.mutation.AddAdminGroupIDs(ids...)
+	return _c
+}
+
+// AddAdminGroups adds the "admin_groups" edges to the AdminGroup entity.
+func (_c *ProductCreate) AddAdminGroups(v ...*AdminGroup) *ProductCreate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddAdminGroupIDs(ids...)
 }
 
 // Mutation returns the ProductMutation object of the builder.
@@ -374,6 +390,22 @@ func (_c *ProductCreate) createSpec() (*Product, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.UpdatedAt(); ok {
 		_spec.SetField(product.FieldUpdatedAt, field.TypeTime, value)
 		_node.UpdatedAt = value
+	}
+	if nodes := _c.mutation.AdminGroupsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2M,
+			Inverse: true,
+			Table:   product.AdminGroupsTable,
+			Columns: product.AdminGroupsPrimaryKey,
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(admingroup.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
 	}
 	return _node, _spec
 }

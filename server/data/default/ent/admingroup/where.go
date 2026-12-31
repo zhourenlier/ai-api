@@ -70,6 +70,11 @@ func IsRoot(v bool) predicate.AdminGroup {
 	return predicate.AdminGroup(sql.FieldEQ(FieldIsRoot, v))
 }
 
+// AllProducts applies equality check predicate on the "all_products" field. It's identical to AllProductsEQ.
+func AllProducts(v bool) predicate.AdminGroup {
+	return predicate.AdminGroup(sql.FieldEQ(FieldAllProducts, v))
+}
+
 // CreatedAt applies equality check predicate on the "created_at" field. It's identical to CreatedAtEQ.
 func CreatedAt(v time.Time) predicate.AdminGroup {
 	return predicate.AdminGroup(sql.FieldEQ(FieldCreatedAt, v))
@@ -220,6 +225,16 @@ func IsRootNEQ(v bool) predicate.AdminGroup {
 	return predicate.AdminGroup(sql.FieldNEQ(FieldIsRoot, v))
 }
 
+// AllProductsEQ applies the EQ predicate on the "all_products" field.
+func AllProductsEQ(v bool) predicate.AdminGroup {
+	return predicate.AdminGroup(sql.FieldEQ(FieldAllProducts, v))
+}
+
+// AllProductsNEQ applies the NEQ predicate on the "all_products" field.
+func AllProductsNEQ(v bool) predicate.AdminGroup {
+	return predicate.AdminGroup(sql.FieldNEQ(FieldAllProducts, v))
+}
+
 // CreatedAtEQ applies the EQ predicate on the "created_at" field.
 func CreatedAtEQ(v time.Time) predicate.AdminGroup {
 	return predicate.AdminGroup(sql.FieldEQ(FieldCreatedAt, v))
@@ -338,6 +353,29 @@ func HasPermissions() predicate.AdminGroup {
 func HasPermissionsWith(preds ...predicate.Permission) predicate.AdminGroup {
 	return predicate.AdminGroup(func(s *sql.Selector) {
 		step := newPermissionsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasProducts applies the HasEdge predicate on the "products" edge.
+func HasProducts() predicate.AdminGroup {
+	return predicate.AdminGroup(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.M2M, false, ProductsTable, ProductsPrimaryKey...),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasProductsWith applies the HasEdge predicate on the "products" edge with a given conditions (other predicates).
+func HasProductsWith(preds ...predicate.Product) predicate.AdminGroup {
+	return predicate.AdminGroup(func(s *sql.Selector) {
+		step := newProductsStep()
 		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
 			for _, p := range preds {
 				p(s)

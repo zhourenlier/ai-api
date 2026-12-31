@@ -24,20 +24,26 @@ func NewMaintenanceNoticeUsecase(notices repository.MaintenanceNoticeRepository,
 	return &MaintenanceNoticeUsecase{notices: notices, cache: cache, locker: locker}
 }
 
-// List 按可选产品 ID 与整数状态分页查询维护通知列表。
-func (u *MaintenanceNoticeUsecase) List(ctx context.Context, productID *int, status *int, page model.Page) ([]model.MaintenanceNotice, int, error) {
+// List 按可选产品 ID、状态与当前管理员产品数据范围分页查询维护通知列表。
+func (u *MaintenanceNoticeUsecase) List(ctx context.Context, productID *int, status *int, page model.Page, operator model.Principal) ([]model.MaintenanceNotice, int, error) {
 	if status != nil && !model.IsValidMaintenanceStatus(*status) {
 		return nil, 0, model.NewError(model.ErrorInvalid, "INVALID_MAINTENANCE_NOTICE", "维护通知状态必须为 0(关闭) 或 1(开启)")
 	}
-	return u.notices.List(ctx, productID, status, page.Normalize())
+	if productID != nil && *productID > 0 && !operator.CanAccessProduct(*productID) {
+		return nil, 0, model.NewError(model.ErrorForbidden, "PRODUCT_FORBIDDEN", "当前管理员无权访问该产品")
+	}
+	return u.notices.List(ctx, productID, operator.AllowedProductIDSlice(), status, page.Normalize())
 }
 
-// Create 校验参数与时间范围后新增单产品维护通知，同产品唯一开启约束由仓储事务保证。
+// Create 校验参数、产品数据范围与时间范围后新增单产品维护通知，同产品唯一开启约束由仓储事务保证。
 func (u *MaintenanceNoticeUsecase) Create(ctx context.Context, input model.MaintenanceNoticeCreateInput, operator model.Principal) (model.MaintenanceNotice, error) {
 	input.Title = strings.TrimSpace(input.Title)
 	input.Content = strings.TrimSpace(input.Content)
 	if input.ProductID <= 0 || input.Title == "" || input.Content == "" {
 		return model.MaintenanceNotice{}, model.NewError(model.ErrorInvalid, "INVALID_MAINTENANCE_NOTICE", "产品 ID、维护标题和公告内容不能为空")
+	}
+	if !operator.CanAccessProduct(input.ProductID) {
+		return model.MaintenanceNotice{}, model.NewError(model.ErrorForbidden, "PRODUCT_FORBIDDEN", "当前管理员无权操作该产品的维护通知")
 	}
 	if !model.IsValidMaintenanceStatus(input.Status) {
 		return model.MaintenanceNotice{}, model.NewError(model.ErrorInvalid, "INVALID_MAINTENANCE_NOTICE", "维护通知状态必须为 0(关闭) 或 1(开启)")
@@ -83,6 +89,9 @@ func (u *MaintenanceNoticeUsecase) Update(ctx context.Context, id int, input mod
 	if err != nil {
 		return model.MaintenanceNotice{}, err
 	}
+	if !operator.CanAccessProduct(current.ProductID) {
+		return model.MaintenanceNotice{}, model.NewError(model.ErrorForbidden, "PRODUCT_FORBIDDEN", "当前管理员无权操作该产品的维护通知")
+	}
 	adminID := operator.AdminID
 	input.UpdatedBy = &adminID
 	var updated model.MaintenanceNotice
@@ -102,13 +111,16 @@ func (u *MaintenanceNoticeUsecase) Update(ctx context.Context, id int, input mod
 }
 
 // Delete 删除已关闭的维护通知并在成功后清理对应产品的维护状态缓存。
-func (u *MaintenanceNoticeUsecase) Delete(ctx context.Context, id int) error {
+func (u *MaintenanceNoticeUsecase) Delete(ctx context.Context, id int, operator model.Principal) error {
 	if id <= 0 {
 		return model.NewError(model.ErrorNotFound, "MAINTENANCE_NOTICE_NOT_FOUND", "维护通知不存在")
 	}
 	current, err := u.notices.GetByID(ctx, id)
 	if err != nil {
 		return err
+	}
+	if !operator.CanAccessProduct(current.ProductID) {
+		return model.NewError(model.ErrorForbidden, "PRODUCT_FORBIDDEN", "当前管理员无权操作该产品的维护通知")
 	}
 	err = u.withProductMaintenanceLock(ctx, current.ProductID, func(lockCtx context.Context) error {
 		return u.notices.Delete(lockCtx, id)

@@ -1,6 +1,8 @@
 package repository
 
 import (
+	"sort"
+
 	data "project.com/data/default"
 	"project.com/data/default/ent"
 	"project.com/services/admin/model"
@@ -34,13 +36,32 @@ func adminModel(item *ent.Admin) *model.Admin {
 	}
 }
 
-// groupModel 将 Ent 管理员组及权限边映射为领域模型。
+// groupModel 将 Ent 管理员组、权限边及授权产品范围映射为领域模型。
 func groupModel(item *ent.AdminGroup, adminCount int) *model.Group {
 	permissions := make([]string, 0, len(item.Edges.Permissions))
 	for _, permission := range item.Edges.Permissions {
 		permissions = append(permissions, permission.Code)
 	}
-	return &model.Group{ID: item.ID, Name: item.Name, Description: item.Description, IsRoot: item.IsRoot, PermissionCodes: permissions, AdminCount: adminCount, CreatedAt: item.CreatedAt}
+	allProducts := item.IsRoot || item.AllProducts
+	var productIDs []int
+	if !allProducts && len(item.Edges.Products) > 0 {
+		productIDs = make([]int, 0, len(item.Edges.Products))
+		for _, p := range item.Edges.Products {
+			productIDs = append(productIDs, p.ID)
+		}
+		sort.Ints(productIDs)
+	}
+	return &model.Group{
+		ID:              item.ID,
+		Name:            item.Name,
+		Description:     item.Description,
+		IsRoot:          item.IsRoot,
+		AllProducts:     allProducts,
+		ProductIDs:      productIDs,
+		PermissionCodes: permissions,
+		AdminCount:      adminCount,
+		CreatedAt:       item.CreatedAt,
+	}
 }
 
 // operationLogModel 将 Ent 操作日志映射为只读领域模型。

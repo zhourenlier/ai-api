@@ -8,13 +8,14 @@ import (
 	v1 "project.com/services/admin/api/v1"
 )
 
-// RouteMiddlewares 聚合管理端路由所需的认证、授权、审计与产品上下文解析中间件。
+// RouteMiddlewares 聚合管理端路由所需的认证、授权、审计、产品上下文解析与产品数据范围校验中间件。
 type RouteMiddlewares struct {
-	Authenticate   gin.HandlerFunc
-	Authorize      func(string) gin.HandlerFunc
-	Audit          func(string, string, string) gin.HandlerFunc
-	ResolveProduct gin.HandlerFunc
-	RateLimit      gin.HandlerFunc
+	Authenticate      gin.HandlerFunc
+	Authorize         func(string) gin.HandlerFunc
+	Audit             func(string, string, string) gin.HandlerFunc
+	ResolveProduct    gin.HandlerFunc
+	CheckProductScope gin.HandlerFunc
+	RateLimit         gin.HandlerFunc
 }
 
 // authorizeOrNoop 返回单路由权限校验构造函数；当未注入 Authorize（如局部单测）时安全回退为空放行中间件。
@@ -62,6 +63,9 @@ func RegisterRoutes(
 	productScoped := authenticated.Group("")
 	if middlewares.ResolveProduct != nil {
 		productScoped.Use(middlewares.ResolveProduct)
+	}
+	if middlewares.CheckProductScope != nil {
+		productScoped.Use(middlewares.CheckProductScope)
 	}
 	registerProductScopedAuthRoutes(productScoped, servers, middlewares)
 }

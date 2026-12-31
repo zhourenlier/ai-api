@@ -23,6 +23,8 @@ type AdminGroup struct {
 	Description string `json:"description,omitempty"`
 	// IsRoot holds the value of the "is_root" field.
 	IsRoot bool `json:"is_root,omitempty"`
+	// AllProducts holds the value of the "all_products" field.
+	AllProducts bool `json:"all_products,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
 	CreatedAt time.Time `json:"created_at,omitempty"`
 	// UpdatedAt holds the value of the "updated_at" field.
@@ -39,9 +41,11 @@ type AdminGroupEdges struct {
 	Admins []*Admin `json:"admins,omitempty"`
 	// Permissions holds the value of the permissions edge.
 	Permissions []*Permission `json:"permissions,omitempty"`
+	// Products holds the value of the products edge.
+	Products []*Product `json:"products,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [2]bool
+	loadedTypes [3]bool
 }
 
 // AdminsOrErr returns the Admins value or an error if the edge
@@ -62,12 +66,21 @@ func (e AdminGroupEdges) PermissionsOrErr() ([]*Permission, error) {
 	return nil, &NotLoadedError{edge: "permissions"}
 }
 
+// ProductsOrErr returns the Products value or an error if the edge
+// was not loaded in eager-loading.
+func (e AdminGroupEdges) ProductsOrErr() ([]*Product, error) {
+	if e.loadedTypes[2] {
+		return e.Products, nil
+	}
+	return nil, &NotLoadedError{edge: "products"}
+}
+
 // scanValues returns the types for scanning values from sql.Rows.
 func (*AdminGroup) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case admingroup.FieldIsRoot:
+		case admingroup.FieldIsRoot, admingroup.FieldAllProducts:
 			values[i] = new(sql.NullBool)
 		case admingroup.FieldID:
 			values[i] = new(sql.NullInt64)
@@ -114,6 +127,12 @@ func (_m *AdminGroup) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.IsRoot = value.Bool
 			}
+		case admingroup.FieldAllProducts:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field all_products", values[i])
+			} else if value.Valid {
+				_m.AllProducts = value.Bool
+			}
 		case admingroup.FieldCreatedAt:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field created_at", values[i])
@@ -149,6 +168,11 @@ func (_m *AdminGroup) QueryPermissions() *PermissionQuery {
 	return NewAdminGroupClient(_m.config).QueryPermissions(_m)
 }
 
+// QueryProducts queries the "products" edge of the AdminGroup entity.
+func (_m *AdminGroup) QueryProducts() *ProductQuery {
+	return NewAdminGroupClient(_m.config).QueryProducts(_m)
+}
+
 // Update returns a builder for updating this AdminGroup.
 // Note that you need to call AdminGroup.Unwrap() before calling this method if this AdminGroup
 // was returned from a transaction, and the transaction was committed or rolled back.
@@ -180,6 +204,9 @@ func (_m *AdminGroup) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("is_root=")
 	builder.WriteString(fmt.Sprintf("%v", _m.IsRoot))
+	builder.WriteString(", ")
+	builder.WriteString("all_products=")
+	builder.WriteString(fmt.Sprintf("%v", _m.AllProducts))
 	builder.WriteString(", ")
 	builder.WriteString("created_at=")
 	builder.WriteString(_m.CreatedAt.Format(time.ANSIC))

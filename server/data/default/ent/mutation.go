@@ -1269,6 +1269,7 @@ type AdminGroupMutation struct {
 	name               *string
 	description        *string
 	is_root            *bool
+	all_products       *bool
 	created_at         *time.Time
 	updated_at         *time.Time
 	clearedFields      map[string]struct{}
@@ -1278,6 +1279,9 @@ type AdminGroupMutation struct {
 	permissions        map[int]struct{}
 	removedpermissions map[int]struct{}
 	clearedpermissions bool
+	products           map[int]struct{}
+	removedproducts    map[int]struct{}
+	clearedproducts    bool
 	done               bool
 	oldValue           func(context.Context) (*AdminGroup, error)
 	predicates         []predicate.AdminGroup
@@ -1489,6 +1493,42 @@ func (m *AdminGroupMutation) ResetIsRoot() {
 	m.is_root = nil
 }
 
+// SetAllProducts sets the "all_products" field.
+func (m *AdminGroupMutation) SetAllProducts(b bool) {
+	m.all_products = &b
+}
+
+// AllProducts returns the value of the "all_products" field in the mutation.
+func (m *AdminGroupMutation) AllProducts() (r bool, exists bool) {
+	v := m.all_products
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAllProducts returns the old "all_products" field's value of the AdminGroup entity.
+// If the AdminGroup object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AdminGroupMutation) OldAllProducts(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAllProducts is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAllProducts requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAllProducts: %w", err)
+	}
+	return oldValue.AllProducts, nil
+}
+
+// ResetAllProducts resets all changes to the "all_products" field.
+func (m *AdminGroupMutation) ResetAllProducts() {
+	m.all_products = nil
+}
+
 // SetCreatedAt sets the "created_at" field.
 func (m *AdminGroupMutation) SetCreatedAt(t time.Time) {
 	m.created_at = &t
@@ -1669,6 +1709,60 @@ func (m *AdminGroupMutation) ResetPermissions() {
 	m.removedpermissions = nil
 }
 
+// AddProductIDs adds the "products" edge to the Product entity by ids.
+func (m *AdminGroupMutation) AddProductIDs(ids ...int) {
+	if m.products == nil {
+		m.products = make(map[int]struct{})
+	}
+	for i := range ids {
+		m.products[ids[i]] = struct{}{}
+	}
+}
+
+// ClearProducts clears the "products" edge to the Product entity.
+func (m *AdminGroupMutation) ClearProducts() {
+	m.clearedproducts = true
+}
+
+// ProductsCleared reports if the "products" edge to the Product entity was cleared.
+func (m *AdminGroupMutation) ProductsCleared() bool {
+	return m.clearedproducts
+}
+
+// RemoveProductIDs removes the "products" edge to the Product entity by IDs.
+func (m *AdminGroupMutation) RemoveProductIDs(ids ...int) {
+	if m.removedproducts == nil {
+		m.removedproducts = make(map[int]struct{})
+	}
+	for i := range ids {
+		delete(m.products, ids[i])
+		m.removedproducts[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedProducts returns the removed IDs of the "products" edge to the Product entity.
+func (m *AdminGroupMutation) RemovedProductsIDs() (ids []int) {
+	for id := range m.removedproducts {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ProductsIDs returns the "products" edge IDs in the mutation.
+func (m *AdminGroupMutation) ProductsIDs() (ids []int) {
+	for id := range m.products {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetProducts resets all changes to the "products" edge.
+func (m *AdminGroupMutation) ResetProducts() {
+	m.products = nil
+	m.clearedproducts = false
+	m.removedproducts = nil
+}
+
 // Where appends a list predicates to the AdminGroupMutation builder.
 func (m *AdminGroupMutation) Where(ps ...predicate.AdminGroup) {
 	m.predicates = append(m.predicates, ps...)
@@ -1703,7 +1797,7 @@ func (m *AdminGroupMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *AdminGroupMutation) Fields() []string {
-	fields := make([]string, 0, 5)
+	fields := make([]string, 0, 6)
 	if m.name != nil {
 		fields = append(fields, admingroup.FieldName)
 	}
@@ -1712,6 +1806,9 @@ func (m *AdminGroupMutation) Fields() []string {
 	}
 	if m.is_root != nil {
 		fields = append(fields, admingroup.FieldIsRoot)
+	}
+	if m.all_products != nil {
+		fields = append(fields, admingroup.FieldAllProducts)
 	}
 	if m.created_at != nil {
 		fields = append(fields, admingroup.FieldCreatedAt)
@@ -1733,6 +1830,8 @@ func (m *AdminGroupMutation) Field(name string) (ent.Value, bool) {
 		return m.Description()
 	case admingroup.FieldIsRoot:
 		return m.IsRoot()
+	case admingroup.FieldAllProducts:
+		return m.AllProducts()
 	case admingroup.FieldCreatedAt:
 		return m.CreatedAt()
 	case admingroup.FieldUpdatedAt:
@@ -1752,6 +1851,8 @@ func (m *AdminGroupMutation) OldField(ctx context.Context, name string) (ent.Val
 		return m.OldDescription(ctx)
 	case admingroup.FieldIsRoot:
 		return m.OldIsRoot(ctx)
+	case admingroup.FieldAllProducts:
+		return m.OldAllProducts(ctx)
 	case admingroup.FieldCreatedAt:
 		return m.OldCreatedAt(ctx)
 	case admingroup.FieldUpdatedAt:
@@ -1785,6 +1886,13 @@ func (m *AdminGroupMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetIsRoot(v)
+		return nil
+	case admingroup.FieldAllProducts:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAllProducts(v)
 		return nil
 	case admingroup.FieldCreatedAt:
 		v, ok := value.(time.Time)
@@ -1858,6 +1966,9 @@ func (m *AdminGroupMutation) ResetField(name string) error {
 	case admingroup.FieldIsRoot:
 		m.ResetIsRoot()
 		return nil
+	case admingroup.FieldAllProducts:
+		m.ResetAllProducts()
+		return nil
 	case admingroup.FieldCreatedAt:
 		m.ResetCreatedAt()
 		return nil
@@ -1870,12 +1981,15 @@ func (m *AdminGroupMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *AdminGroupMutation) AddedEdges() []string {
-	edges := make([]string, 0, 2)
+	edges := make([]string, 0, 3)
 	if m.admins != nil {
 		edges = append(edges, admingroup.EdgeAdmins)
 	}
 	if m.permissions != nil {
 		edges = append(edges, admingroup.EdgePermissions)
+	}
+	if m.products != nil {
+		edges = append(edges, admingroup.EdgeProducts)
 	}
 	return edges
 }
@@ -1896,18 +2010,27 @@ func (m *AdminGroupMutation) AddedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case admingroup.EdgeProducts:
+		ids := make([]ent.Value, 0, len(m.products))
+		for id := range m.products {
+			ids = append(ids, id)
+		}
+		return ids
 	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *AdminGroupMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 2)
+	edges := make([]string, 0, 3)
 	if m.removedadmins != nil {
 		edges = append(edges, admingroup.EdgeAdmins)
 	}
 	if m.removedpermissions != nil {
 		edges = append(edges, admingroup.EdgePermissions)
+	}
+	if m.removedproducts != nil {
+		edges = append(edges, admingroup.EdgeProducts)
 	}
 	return edges
 }
@@ -1928,18 +2051,27 @@ func (m *AdminGroupMutation) RemovedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case admingroup.EdgeProducts:
+		ids := make([]ent.Value, 0, len(m.removedproducts))
+		for id := range m.removedproducts {
+			ids = append(ids, id)
+		}
+		return ids
 	}
 	return nil
 }
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *AdminGroupMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 2)
+	edges := make([]string, 0, 3)
 	if m.clearedadmins {
 		edges = append(edges, admingroup.EdgeAdmins)
 	}
 	if m.clearedpermissions {
 		edges = append(edges, admingroup.EdgePermissions)
+	}
+	if m.clearedproducts {
+		edges = append(edges, admingroup.EdgeProducts)
 	}
 	return edges
 }
@@ -1952,6 +2084,8 @@ func (m *AdminGroupMutation) EdgeCleared(name string) bool {
 		return m.clearedadmins
 	case admingroup.EdgePermissions:
 		return m.clearedpermissions
+	case admingroup.EdgeProducts:
+		return m.clearedproducts
 	}
 	return false
 }
@@ -1973,6 +2107,9 @@ func (m *AdminGroupMutation) ResetEdge(name string) error {
 		return nil
 	case admingroup.EdgePermissions:
 		m.ResetPermissions()
+		return nil
+	case admingroup.EdgeProducts:
+		m.ResetProducts()
 		return nil
 	}
 	return fmt.Errorf("unknown AdminGroup edge %s", name)
@@ -10333,6 +10470,9 @@ type ProductMutation struct {
 	created_at            *time.Time
 	updated_at            *time.Time
 	clearedFields         map[string]struct{}
+	admin_groups          map[int]struct{}
+	removedadmin_groups   map[int]struct{}
+	clearedadmin_groups   bool
 	done                  bool
 	oldValue              func(context.Context) (*Product, error)
 	predicates            []predicate.Product
@@ -10970,6 +11110,60 @@ func (m *ProductMutation) ResetUpdatedAt() {
 	m.updated_at = nil
 }
 
+// AddAdminGroupIDs adds the "admin_groups" edge to the AdminGroup entity by ids.
+func (m *ProductMutation) AddAdminGroupIDs(ids ...int) {
+	if m.admin_groups == nil {
+		m.admin_groups = make(map[int]struct{})
+	}
+	for i := range ids {
+		m.admin_groups[ids[i]] = struct{}{}
+	}
+}
+
+// ClearAdminGroups clears the "admin_groups" edge to the AdminGroup entity.
+func (m *ProductMutation) ClearAdminGroups() {
+	m.clearedadmin_groups = true
+}
+
+// AdminGroupsCleared reports if the "admin_groups" edge to the AdminGroup entity was cleared.
+func (m *ProductMutation) AdminGroupsCleared() bool {
+	return m.clearedadmin_groups
+}
+
+// RemoveAdminGroupIDs removes the "admin_groups" edge to the AdminGroup entity by IDs.
+func (m *ProductMutation) RemoveAdminGroupIDs(ids ...int) {
+	if m.removedadmin_groups == nil {
+		m.removedadmin_groups = make(map[int]struct{})
+	}
+	for i := range ids {
+		delete(m.admin_groups, ids[i])
+		m.removedadmin_groups[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedAdminGroups returns the removed IDs of the "admin_groups" edge to the AdminGroup entity.
+func (m *ProductMutation) RemovedAdminGroupsIDs() (ids []int) {
+	for id := range m.removedadmin_groups {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// AdminGroupsIDs returns the "admin_groups" edge IDs in the mutation.
+func (m *ProductMutation) AdminGroupsIDs() (ids []int) {
+	for id := range m.admin_groups {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetAdminGroups resets all changes to the "admin_groups" edge.
+func (m *ProductMutation) ResetAdminGroups() {
+	m.admin_groups = nil
+	m.clearedadmin_groups = false
+	m.removedadmin_groups = nil
+}
+
 // Where appends a list predicates to the ProductMutation builder.
 func (m *ProductMutation) Where(ps ...predicate.Product) {
 	m.predicates = append(m.predicates, ps...)
@@ -11349,49 +11543,85 @@ func (m *ProductMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *ProductMutation) AddedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 1)
+	if m.admin_groups != nil {
+		edges = append(edges, product.EdgeAdminGroups)
+	}
 	return edges
 }
 
 // AddedIDs returns all IDs (to other nodes) that were added for the given edge
 // name in this mutation.
 func (m *ProductMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case product.EdgeAdminGroups:
+		ids := make([]ent.Value, 0, len(m.admin_groups))
+		for id := range m.admin_groups {
+			ids = append(ids, id)
+		}
+		return ids
+	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *ProductMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 1)
+	if m.removedadmin_groups != nil {
+		edges = append(edges, product.EdgeAdminGroups)
+	}
 	return edges
 }
 
 // RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
 // the given name in this mutation.
 func (m *ProductMutation) RemovedIDs(name string) []ent.Value {
+	switch name {
+	case product.EdgeAdminGroups:
+		ids := make([]ent.Value, 0, len(m.removedadmin_groups))
+		for id := range m.removedadmin_groups {
+			ids = append(ids, id)
+		}
+		return ids
+	}
 	return nil
 }
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *ProductMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 1)
+	if m.clearedadmin_groups {
+		edges = append(edges, product.EdgeAdminGroups)
+	}
 	return edges
 }
 
 // EdgeCleared returns a boolean which indicates if the edge with the given name
 // was cleared in this mutation.
 func (m *ProductMutation) EdgeCleared(name string) bool {
+	switch name {
+	case product.EdgeAdminGroups:
+		return m.clearedadmin_groups
+	}
 	return false
 }
 
 // ClearEdge clears the value of the edge with the given name. It returns an error
 // if that edge is not defined in the schema.
 func (m *ProductMutation) ClearEdge(name string) error {
+	switch name {
+	}
 	return fmt.Errorf("unknown Product unique edge %s", name)
 }
 
 // ResetEdge resets all changes to the edge with the given name in this mutation.
 // It returns an error if the edge is not defined in the schema.
 func (m *ProductMutation) ResetEdge(name string) error {
+	switch name {
+	case product.EdgeAdminGroups:
+		m.ResetAdminGroups()
+		return nil
+	}
 	return fmt.Errorf("unknown Product edge %s", name)
 }
 

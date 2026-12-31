@@ -62,7 +62,7 @@ func (s *ProductServer) List(ctx *gin.Context) {
 		return
 	}
 	currentPage := page(ctx)
-	items, total, err := s.products.List(ctx.Request.Context(), statusFilter, currentPage)
+	items, total, err := s.products.List(ctx.Request.Context(), statusFilter, currentPage, principal(ctx))
 	if err != nil {
 		writeError(ctx, err)
 		return
@@ -74,9 +74,9 @@ func (s *ProductServer) List(ctx *gin.Context) {
 	httpx.Success(ctx, pageResponse[productResponse]{Items: views, Total: total, Page: currentPage.Page, PageSize: currentPage.PageSize}, "products loaded")
 }
 
-// Options 返回全部 ready 状态产品下拉选项，供管理端顶栏切换器使用。
+// Options 返回当前管理员有权访问的 ready 状态产品下拉选项，供管理端顶栏切换器使用。
 func (s *ProductServer) Options(ctx *gin.Context) {
-	items, err := s.products.ListOptions(ctx.Request.Context())
+	items, err := s.products.ListOptions(ctx.Request.Context(), principal(ctx))
 	if err != nil {
 		writeError(ctx, err)
 		return
@@ -92,7 +92,7 @@ func (s *ProductServer) Options(ctx *gin.Context) {
 
 // Get 返回单个产品详情及建库状态，供前端轮询建库进度。
 func (s *ProductServer) Get(ctx *gin.Context) {
-	item, err := s.products.Get(ctx.Request.Context(), id(ctx))
+	item, err := s.products.Get(ctx.Request.Context(), id(ctx), principal(ctx))
 	if err != nil {
 		writeError(ctx, err)
 		return
@@ -133,7 +133,7 @@ func (s *ProductServer) Update(ctx *gin.Context) {
 		Name:        body.Name,
 		Description: body.Description,
 		Status:      body.Status,
-	})
+	}, principal(ctx))
 	if err != nil {
 		writeError(ctx, err)
 		return

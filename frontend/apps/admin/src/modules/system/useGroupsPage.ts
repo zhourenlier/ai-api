@@ -1,21 +1,25 @@
 import { computed, ref } from 'vue';
-import type { AdminClient, AdminGroup, Permission } from '@project/api-client';
+import type { AdminClient, AdminGroup, Permission, ProductOption } from '@project/api-client';
 import { useAdminApi } from '../../app/services';
 import { ADMIN_ACTION_PERMISSIONS } from '../../navigation/admin-navigation';
 import { useAdminSessionStore, type AdminSessionStore } from '../auth/session';
 
 interface GroupForm {
+  allProducts: boolean;
   description: string;
   name: string;
   permissionCodes: string[];
+  productIds: number[];
 }
 
+/** 管理员组与产品数据范围管理页组合式状态与增删改查逻辑。 */
 export function useGroupsPage(
   api: AdminClient = useAdminApi(),
   session: AdminSessionStore = useAdminSessionStore(),
 ) {
   const groups = ref<AdminGroup[]>([]);
   const permissions = ref<Permission[]>([]);
+  const productOptions = ref<ProductOption[]>([]);
   const permissionsLoaded = ref(false);
   const loading = ref(false);
   const loadingPermissions = ref(false);
@@ -38,7 +42,7 @@ export function useGroupsPage(
   const canManagePermissions = computed(() => canCreate.value || canUpdate.value);
 
   function emptyForm(): GroupForm {
-    return { name: '', description: '', permissionCodes: [] };
+    return { name: '', description: '', permissionCodes: [], allProducts: true, productIds: [] };
   }
 
   async function load() {
@@ -57,7 +61,12 @@ export function useGroupsPage(
     if (!canManagePermissions.value || permissionsLoaded.value || loadingPermissions.value) return;
     loadingPermissions.value = true;
     try {
-      permissions.value = await api.listPermissions();
+      const [permList, products] = await Promise.all([
+        api.listPermissions(),
+        api.listProductOptions().catch(() => [] as ProductOption[]),
+      ]);
+      permissions.value = permList;
+      productOptions.value = products;
       permissionsLoaded.value = true;
     } catch (cause) {
       formError.value = cause instanceof Error ? cause.message : '加载权限目录失败，请稍后重试。';
@@ -74,6 +83,8 @@ export function useGroupsPage(
           name: group.name,
           description: group.description,
           permissionCodes: [...group.permissionCodes],
+          allProducts: group.allProducts ?? true,
+          productIds: [...(group.productIds ?? [])],
         }
       : emptyForm();
     formError.value = '';
@@ -97,6 +108,8 @@ export function useGroupsPage(
         name: form.value.name.trim(),
         description: form.value.description.trim(),
         permissionCodes: [...form.value.permissionCodes],
+        allProducts: form.value.allProducts,
+        productIds: form.value.allProducts ? [] : [...form.value.productIds],
       };
       if (editing.value) await api.updateAdminGroup(editing.value.id, payload);
       else await api.createAdminGroup(payload);
@@ -122,6 +135,7 @@ export function useGroupsPage(
   return {
     groups,
     permissions,
+    productOptions,
     permissionsLoaded,
     loading,
     loadingPermissions,
