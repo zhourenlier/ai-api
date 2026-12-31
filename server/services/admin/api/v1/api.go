@@ -23,6 +23,7 @@ type Servers struct {
 	OAuthApp          *OAuthAppServer
 	Plan              *PlanServer
 	SMS               *SMSServer
+	Dashboard         *DashboardServer
 	Coupon            *commerce.CouponServer
 	Membership        *commerce.MembershipServer
 	Order             *commerce.OrderServer
@@ -46,6 +47,7 @@ var ProviderSet = wire.NewSet(
 	NewOAuthAppServer,
 	NewPlanServer,
 	NewSMSServer,
+	NewDashboardServer,
 	commerce.ProviderSet,
 	wire.Struct(new(Servers), "*"),
 )

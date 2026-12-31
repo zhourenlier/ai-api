@@ -106,3 +106,9 @@ type SMSService interface {
 	GetSetting(context.Context, int) (model.ProductSMSSettingDetail, error)
 	UpdateSetting(context.Context, int, model.ProductSMSSetting, int) (model.ProductSMSSettingDetail, error)
 }
+
+// DashboardService 定义管理端平台全局与单产品经营数据大盘查询窄接口。
+type DashboardService interface {
+	GetPlatform(context.Context, string, string, model.Principal) (model.PlatformDashboard, error)
+	GetProduct(context.Context, int, string, string) (model.ProductDashboard, error)
+}

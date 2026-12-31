@@ -10,6 +10,7 @@ var ProviderSet = wire.NewSet(
 	NewRateLimiter,
 	NewAdminSecurityStore,
 	NewAlertDeduplicator,
+	NewDAUStore,
 	NewSMSStore,
 	NewEmailStore,
 	NewCaptchaStore,

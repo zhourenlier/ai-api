@@ -42,6 +42,8 @@ type Deps struct {
 	MessageClient     *messaging.Client
 	FailedStore       messaging.FailedMessageStore
 	ProductDBs        *productdata.ProductDBManager
+	Dashboard         *defaultdata.DashboardProvider
+	DAUStore          *redisx.DAUStore
 	RedisCache        *redisx.Cache
 	RedisLocker       *redisx.Locker
 	AlertDeduplicator *redisx.AlertDeduplicator
@@ -49,13 +51,14 @@ type Deps struct {
 	EmailSender       email.Sender
 }
 
-// Application 承载公用队列消费者与可选 Outbox 补发/公共清理/订单自愈巡检/告警巡检/指标服务的统一生命周期。
+// Application 承载公用队列消费者与可选 Outbox 补发/公共清理/订单自愈巡检/告警巡检/大盘汇总/指标服务的统一生命周期。
 type Application struct {
 	consumers     []*consumer.Consumer
 	relay         *relay.Relay
 	purger        *purge.Scheduler
 	reconciler    *orderReconciler
 	inspector     *alertInspector
+	statRollup    *statRollupRunner
 	metricsServer *observability.MetricsServer
 	logger        *slog.Logger
 }
@@ -143,6 +146,10 @@ func NewApplicationFromDeps(deps Deps) (*Application, error) {
 	if deps.Config.Observability.Alert.IsEnabled() {
 		inspector = newAlertInspector(deps.Config.Observability.Alert.Inspect, deps.Outbox, deps.Metrics, notifier, logger)
 	}
+	var statRollup *statRollupRunner
+	if runAux {
+		statRollup = newStatRollupRunner(deps.Products, deps.ProductDBs, deps.Dashboard, deps.DAUStore, analyticsLoc, logger)
+	}
 	metricsServer := observability.NewMetricsServer(deps.Config.Observability.Metrics, "worker", deps.Metrics, logger)
 
 	return &Application{
@@ -151,6 +158,7 @@ func NewApplicationFromDeps(deps Deps) (*Application, error) {
 		purger:        purger,
 		reconciler:    reconciler,
 		inspector:     inspector,
+		statRollup:    statRollup,
 		metricsServer: metricsServer,
 		logger:        logger,
 	}, nil
@@ -380,7 +388,7 @@ func (application *Application) Run(ctx context.Context) error {
 
 	application.metricsServer.Start(runCtx)
 
-	errCh := make(chan error, len(application.consumers)+4)
+	errCh := make(chan error, len(application.consumers)+5)
 	var wg sync.WaitGroup
 
 	for _, c := range application.consumers {
@@ -434,6 +442,16 @@ func (application *Application) Run(ctx context.Context) error {
 			}
 		}()
 	}
+	if application.statRollup != nil {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if err := application.statRollup.Run(runCtx); err != nil && runCtx.Err() == nil {
+				errCh <- err
+				cancel()
+			}
+		}()
+	}
 
 	wg.Wait()
 	close(errCh)
@@ -459,4 +477,12 @@ func (application *Application) RunAlertInspectOnce(ctx context.Context) (int, e
 		return 0, fmt.Errorf("alert inspector is not enabled")
 	}
 	return application.inspector.InspectOnce(ctx), nil
+}
+
+// RunStatRollupOnce 立即执行一次经营大盘全产品今日+昨日数据滚动聚合，供 -run-once=rollup:stats 调用。
+func (application *Application) RunStatRollupOnce(ctx context.Context) (int, error) {
+	if application.statRollup == nil {
+		return 0, fmt.Errorf("stat rollup runner is not initialized")
+	}
+	return application.statRollup.RunOnce(ctx)
 }

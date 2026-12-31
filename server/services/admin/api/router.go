@@ -167,6 +167,9 @@ func registerPlatformAuthRoutes(
 		authenticated.PATCH("/oauth-apps/:id", middlewares.auditAuth("system.oauth-app.update", "oauth-app.update", "oauth_app", servers.OAuthApp.UpdateApp)...)
 		authenticated.DELETE("/oauth-apps/:id", middlewares.auditAuth("system.oauth-app.delete", "oauth-app.delete", "oauth_app", servers.OAuthApp.DeleteApp)...)
 	}
+	if servers.Dashboard != nil {
+		authenticated.GET("/dashboard/platform", authorize("system.dashboard.read"), servers.Dashboard.GetPlatform)
+	}
 	if servers.PaymentAccount != nil {
 		authenticated.GET("/payment-accounts", authorize("system.payment-account.read"), servers.PaymentAccount.ListAccounts)
 		authenticated.POST("/payment-accounts", middlewares.auditAuth("system.payment-account.create", "payment-account.create", "payment_account", servers.PaymentAccount.CreateAccount)...)
@@ -179,6 +182,9 @@ func registerPlatformAuthRoutes(
 // registerProductScopedAuthRoutes 注册挂载于产品上下文（X-Product-Key）下的全部产品子库必登业务路由。
 func registerProductScopedAuthRoutes(productScoped *gin.RouterGroup, servers *v1.Servers, middlewares RouteMiddlewares) {
 	authorize := middlewares.authorizeOrNoop()
+	if servers.Dashboard != nil {
+		productScoped.GET("/dashboard/product", authorize("product.dashboard.read"), servers.Dashboard.GetProduct)
+	}
 	if servers.ProductUser != nil {
 		productScoped.GET("/product-users", authorize("product.user.read"), servers.ProductUser.List)
 		productScoped.POST("/product-users", middlewares.auditAuth("product.user.create", "product-user.create", "product_user", servers.ProductUser.Create)...)

@@ -47,6 +47,8 @@ func wireWorker(config *conf.Configs, opts worker.Options) (*worker.Application,
 	redisxClient, cleanup3 := redisx.NewClient(config, logger)
 	cache := redisx.NewCache(redisxClient)
 	productDBManager, cleanup4 := provideProductDBManager(config, productMetaAdapter, cache, metrics)
+	dashboardProvider := data.NewDashboardProvider(dataData)
+	dauStore := redisx.NewDAUStore(redisxClient)
 	locker := redisx.NewLocker(redisxClient)
 	alertDeduplicator := redisx.NewAlertDeduplicator(redisxClient)
 	sender := provideSMSSender(config, logger)
@@ -65,6 +67,8 @@ func wireWorker(config *conf.Configs, opts worker.Options) (*worker.Application,
 		MessageClient:     client,
 		FailedStore:       failedMessageStore,
 		ProductDBs:        productDBManager,
+		Dashboard:         dashboardProvider,
+		DAUStore:          dauStore,
 		RedisCache:        cache,
 		RedisLocker:       locker,
 		AlertDeduplicator: alertDeduplicator,

@@ -3113,6 +3113,55 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/InternalError' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /admin/v1/dashboard/platform:
+    get:
+      tags: [AdminDashboard]
+      operationId: getAdminPlatformDashboard
+      summary: 查询平台全局经营数据大盘（按管理员授权产品范围聚合）
+      security: [{ bearerAuth: [] }]
+      x-permission: system.dashboard.read
+      parameters:
+        - name: startDate
+          in: query
+          schema: { type: string, format: date }
+        - name: endDate
+          in: query
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: 平台全局大盘数据
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminPlatformDashboardEnvelope' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /admin/v1/dashboard/product:
+    get:
+      tags: [AdminDashboard]
+      operationId: getAdminProductDashboard
+      summary: 查询单产品经营数据大盘（趋势、转化漏斗、套餐排行与渠道转化）
+      security: [{ bearerAuth: [] }]
+      x-permission: product.dashboard.read
+      parameters:
+        - { $ref: '#/components/parameters/ProductKeyHeader' }
+        - name: startDate
+          in: query
+          schema: { type: string, format: date }
+        - name: endDate
+          in: query
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: 单产品经营大盘数据
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminProductDashboardEnvelope' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
   /admin/v1/sms-logs:
     get:
       tags: [AdminSMS]
@@ -5996,6 +6045,107 @@ components:
         errorCode: { type: string }
         errorMessage: { type: string }
         createdAt: { type: string, format: date-time }
+    AdminDashboardSummary:
+      type: object
+      required: [newUsers, totalDau, paidOrders, paidUsers, paidAmountCents, refundOrders, refundAmountCents, netAmountCents, payConversionRate]
+      properties:
+        newUsers: { type: integer, format: int64 }
+        totalDau: { type: integer, format: int64 }
+        paidOrders: { type: integer, format: int64 }
+        paidUsers: { type: integer, format: int64 }
+        paidAmountCents: { type: integer, format: int64 }
+        refundOrders: { type: integer, format: int64 }
+        refundAmountCents: { type: integer, format: int64 }
+        netAmountCents: { type: integer, format: int64 }
+        payConversionRate: { type: number }
+    AdminDashboardTrendItem:
+      type: object
+      required: [statDate, newUsers, dau, paidOrders, paidUsers, paidAmountCents, refundOrders, refundAmountCents, netAmountCents]
+      properties:
+        statDate: { type: string }
+        newUsers: { type: integer, format: int64 }
+        dau: { type: integer, format: int64 }
+        paidOrders: { type: integer, format: int64 }
+        paidUsers: { type: integer, format: int64 }
+        paidAmountCents: { type: integer, format: int64 }
+        refundOrders: { type: integer, format: int64 }
+        refundAmountCents: { type: integer, format: int64 }
+        netAmountCents: { type: integer, format: int64 }
+    AdminPlatformProductRankItem:
+      type: object
+      required: [productId, productKey, productName, newUsers, totalDau, paidOrders, paidAmountCents, refundAmountCents, netAmountCents]
+      properties:
+        productId: { type: integer }
+        productKey: { type: string }
+        productName: { type: string }
+        newUsers: { type: integer, format: int64 }
+        totalDau: { type: integer, format: int64 }
+        paidOrders: { type: integer, format: int64 }
+        paidAmountCents: { type: integer, format: int64 }
+        refundAmountCents: { type: integer, format: int64 }
+        netAmountCents: { type: integer, format: int64 }
+    AdminPlatformDashboard:
+      type: object
+      required: [startDate, endDate, summary, trends, products]
+      properties:
+        startDate: { type: string }
+        endDate: { type: string }
+        summary: { $ref: '#/components/schemas/AdminDashboardSummary' }
+        trends: { type: array, items: { $ref: '#/components/schemas/AdminDashboardTrendItem' } }
+        products: { type: array, items: { $ref: '#/components/schemas/AdminPlatformProductRankItem' } }
+    AdminPlatformDashboardEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties:
+            data: { $ref: '#/components/schemas/AdminPlatformDashboard' }
+    AdminDashboardFunnel:
+      type: object
+      required: [newUsers, totalDau, paidUsers]
+      properties:
+        newUsers: { type: integer, format: int64 }
+        totalDau: { type: integer, format: int64 }
+        paidUsers: { type: integer, format: int64 }
+    AdminDashboardPlanRankItem:
+      type: object
+      required: [planId, planType, planName, paidOrders, paidAmountCents, refundOrders, refundAmountCents, netAmountCents]
+      properties:
+        planId: { type: integer }
+        planType: { type: integer }
+        planName: { type: string }
+        paidOrders: { type: integer, format: int64 }
+        paidAmountCents: { type: integer, format: int64 }
+        refundOrders: { type: integer, format: int64 }
+        refundAmountCents: { type: integer, format: int64 }
+        netAmountCents: { type: integer, format: int64 }
+    AdminDashboardSourceRankItem:
+      type: object
+      required: [sourceId, sourceCode, uniqueDevices, paidOrders, paidAmountCents]
+      properties:
+        sourceId: { type: integer }
+        sourceCode: { type: string }
+        uniqueDevices: { type: integer, format: int64 }
+        paidOrders: { type: integer, format: int64 }
+        paidAmountCents: { type: integer, format: int64 }
+    AdminProductDashboard:
+      type: object
+      required: [startDate, endDate, summary, trends, funnel, topPlans, topSources]
+      properties:
+        startDate: { type: string }
+        endDate: { type: string }
+        summary: { $ref: '#/components/schemas/AdminDashboardSummary' }
+        trends: { type: array, items: { $ref: '#/components/schemas/AdminDashboardTrendItem' } }
+        funnel: { $ref: '#/components/schemas/AdminDashboardFunnel' }
+        topPlans: { type: array, items: { $ref: '#/components/schemas/AdminDashboardPlanRankItem' } }
+        topSources: { type: array, items: { $ref: '#/components/schemas/AdminDashboardSourceRankItem' } }
+    AdminProductDashboardEnvelope:
+      allOf:
+        - { $ref: '#/components/schemas/BaseEnvelope' }
+        - type: object
+          required: [data]
+          properties:
+            data: { $ref: '#/components/schemas/AdminProductDashboard' }
     AdminSmsLogListEnvelope:
       allOf:
         - { $ref: '#/components/schemas/BaseEnvelope' }

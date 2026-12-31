@@ -3,6 +3,7 @@ package model
 // PermissionCatalog 定义全后台系统唯一权限目录，由 seed/bootstrap 幂等同步至主库并自动授予 root 组。
 // 后续新增或调整权限码时，仅需维护本清单后重新执行 `task seed:run`。
 var PermissionCatalog = []PermissionInput{
+	{Code: "system.dashboard.read", Name: "查看平台全局数据大盘", Module: "数据大盘"},
 	{Code: "system.admin.read", Name: "查看管理员", Module: "系统管理"},
 	{Code: "system.admin.create", Name: "创建管理员", Module: "系统管理"},
 	{Code: "system.admin.update", Name: "编辑管理员", Module: "系统管理"},
@@ -30,6 +31,7 @@ var PermissionCatalog = []PermissionInput{
 	{Code: "system.payment-account.create", Name: "创建全局支付账号", Module: "系统管理"},
 	{Code: "system.payment-account.update", Name: "编辑全局支付账号", Module: "系统管理"},
 	{Code: "system.payment-account.delete", Name: "删除全局支付账号", Module: "系统管理"},
+	{Code: "product.dashboard.read", Name: "查看单产品经营数据大盘", Module: "数据大盘"},
 	{Code: "product.user.read", Name: "查看产品用户", Module: "产品业务"},
 	{Code: "product.user.create", Name: "创建产品用户", Module: "产品业务"},
 	{Code: "product.user.update", Name: "编辑产品用户", Module: "产品业务"},

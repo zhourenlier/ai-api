@@ -137,6 +137,8 @@ function client(overrides: Partial<AdminClient> = {}): AdminClient {
     listSmsLogs: vi.fn().mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 20 }),
     getProductSmsSetting: vi.fn(),
     updateProductSmsSetting: vi.fn(),
+    getPlatformDashboard: vi.fn(),
+    getProductDashboard: vi.fn(),
     ...overrides,
   };
 }

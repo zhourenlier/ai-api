@@ -2447,6 +2447,40 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/admin/v1/dashboard/platform': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** 查询平台全局经营数据大盘（按管理员授权产品范围聚合） */
+    get: operations['getAdminPlatformDashboard'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/v1/dashboard/product': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** 查询单产品经营数据大盘（趋势、转化漏斗、套餐排行与渠道转化） */
+    get: operations['getAdminProductDashboard'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/admin/v1/sms-logs': {
     parameters: {
       query?: never;
@@ -4714,6 +4748,116 @@ export interface components {
       errorMessage: string;
       /** Format: date-time */
       createdAt: string;
+    };
+    AdminDashboardSummary: {
+      /** Format: int64 */
+      newUsers: number;
+      /** Format: int64 */
+      totalDau: number;
+      /** Format: int64 */
+      paidOrders: number;
+      /** Format: int64 */
+      paidUsers: number;
+      /** Format: int64 */
+      paidAmountCents: number;
+      /** Format: int64 */
+      refundOrders: number;
+      /** Format: int64 */
+      refundAmountCents: number;
+      /** Format: int64 */
+      netAmountCents: number;
+      payConversionRate: number;
+    };
+    AdminDashboardTrendItem: {
+      statDate: string;
+      /** Format: int64 */
+      newUsers: number;
+      /** Format: int64 */
+      dau: number;
+      /** Format: int64 */
+      paidOrders: number;
+      /** Format: int64 */
+      paidUsers: number;
+      /** Format: int64 */
+      paidAmountCents: number;
+      /** Format: int64 */
+      refundOrders: number;
+      /** Format: int64 */
+      refundAmountCents: number;
+      /** Format: int64 */
+      netAmountCents: number;
+    };
+    AdminPlatformProductRankItem: {
+      productId: number;
+      productKey: string;
+      productName: string;
+      /** Format: int64 */
+      newUsers: number;
+      /** Format: int64 */
+      totalDau: number;
+      /** Format: int64 */
+      paidOrders: number;
+      /** Format: int64 */
+      paidAmountCents: number;
+      /** Format: int64 */
+      refundAmountCents: number;
+      /** Format: int64 */
+      netAmountCents: number;
+    };
+    AdminPlatformDashboard: {
+      startDate: string;
+      endDate: string;
+      summary: components['schemas']['AdminDashboardSummary'];
+      trends: components['schemas']['AdminDashboardTrendItem'][];
+      products: components['schemas']['AdminPlatformProductRankItem'][];
+    };
+    AdminPlatformDashboardEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['AdminPlatformDashboard'];
+    };
+    AdminDashboardFunnel: {
+      /** Format: int64 */
+      newUsers: number;
+      /** Format: int64 */
+      totalDau: number;
+      /** Format: int64 */
+      paidUsers: number;
+    };
+    AdminDashboardPlanRankItem: {
+      planId: number;
+      planType: number;
+      planName: string;
+      /** Format: int64 */
+      paidOrders: number;
+      /** Format: int64 */
+      paidAmountCents: number;
+      /** Format: int64 */
+      refundOrders: number;
+      /** Format: int64 */
+      refundAmountCents: number;
+      /** Format: int64 */
+      netAmountCents: number;
+    };
+    AdminDashboardSourceRankItem: {
+      sourceId: number;
+      sourceCode: string;
+      /** Format: int64 */
+      uniqueDevices: number;
+      /** Format: int64 */
+      paidOrders: number;
+      /** Format: int64 */
+      paidAmountCents: number;
+    };
+    AdminProductDashboard: {
+      startDate: string;
+      endDate: string;
+      summary: components['schemas']['AdminDashboardSummary'];
+      trends: components['schemas']['AdminDashboardTrendItem'][];
+      funnel: components['schemas']['AdminDashboardFunnel'];
+      topPlans: components['schemas']['AdminDashboardPlanRankItem'][];
+      topSources: components['schemas']['AdminDashboardSourceRankItem'][];
+    };
+    AdminProductDashboardEnvelope: components['schemas']['BaseEnvelope'] & {
+      data: components['schemas']['AdminProductDashboard'];
     };
     AdminSmsLogListEnvelope: components['schemas']['BaseEnvelope'] & {
       data: {
@@ -9766,6 +9910,63 @@ export interface operations {
       404: components['responses']['NotFound'];
       500: components['responses']['InternalError'];
       503: components['responses']['ServiceUnavailable'];
+    };
+  };
+  getAdminPlatformDashboard: {
+    parameters: {
+      query?: {
+        startDate?: string;
+        endDate?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description 平台全局大盘数据 */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AdminPlatformDashboardEnvelope'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      500: components['responses']['InternalError'];
+    };
+  };
+  getAdminProductDashboard: {
+    parameters: {
+      query?: {
+        startDate?: string;
+        endDate?: string;
+      };
+      header: {
+        /** @description 产品唯一标识（小写字母开头，2~32 位小写字母、数字或下划线） */
+        'X-Product-Key': components['parameters']['ProductKeyHeader'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description 单产品经营大盘数据 */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AdminProductDashboardEnvelope'];
+        };
+      };
+      400: components['responses']['BadRequest'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      500: components['responses']['InternalError'];
     };
   };
   listAdminSmsLogs: {

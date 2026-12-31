@@ -130,6 +130,10 @@ func wireApp() (*app.HTTPApplication, func(), error) {
 	smsRepository := repository.NewSMSRepository(productDBManager)
 	smsUsecase := biz.NewSMSUsecase(smsRepository, configs, cache)
 	smsServer := v1.NewSMSServer(smsUsecase)
+	dashboardProvider := data.NewDashboardProvider(dataData)
+	dashboardRepository := repository.NewDashboardRepository(dashboardProvider, productDBManager)
+	dashboardUsecase := biz.NewDashboardUsecase(dashboardRepository, configs)
+	dashboardServer := v1.NewDashboardServer(dashboardUsecase)
 	couponRepository := commerce.NewCouponRepository(productDBManager)
 	couponUsecase := commerce2.NewCouponUsecase(couponRepository, cache)
 	couponServer := commerce3.NewCouponServer(couponUsecase)
@@ -163,6 +167,7 @@ func wireApp() (*app.HTTPApplication, func(), error) {
 		OAuthApp:          oAuthAppServer,
 		Plan:              planServer,
 		SMS:               smsServer,
+		Dashboard:         dashboardServer,
 		Coupon:            couponServer,
 		Membership:        membershipServer,
 		Order:             orderServer,

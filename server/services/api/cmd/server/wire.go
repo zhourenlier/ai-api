@@ -3,7 +3,9 @@
 package main
 
 import (
+	"context"
 	"log/slog"
+	"time"
 
 	"github.com/google/wire"
 	"project.com/conf"
@@ -156,17 +158,23 @@ func provideProductDBManager(config *conf.Configs, lookup *httpbridge.MasterLook
 	return manager, func() { _ = manager.Close() }
 }
 
-// provideOptionalUserAuth 创建客户端可选鉴权中间件并注入只读在线会话状态加载器与内部 sysKey 验签器。
+// provideOptionalUserAuth 创建客户端可选鉴权中间件并注入只读在线会话状态加载器、内部 sysKey 验签器与日活打点器。
 func provideOptionalUserAuth(
+	config *conf.Configs,
 	verifier *auth.Verifier,
 	internalVerifier *internalauth.Verifier,
 	loader httpmw.UserAuthStateLoader,
+	dauStore *redisx.DAUStore,
 	logger *slog.Logger,
 	metrics *observability.Metrics,
 ) *httpmw.OptionalUserAuthMiddleware {
+	loc := config.Analytics.Location()
 	return httpmw.NewOptionalUserAuthMiddleware(verifier, logger, metrics).
 		SetStateLoader(loader).
-		SetInternalVerifier(internalVerifier)
+		SetInternalVerifier(internalVerifier).
+		SetDAURecorder(func(ctx context.Context, productID, userID int) {
+			dauStore.RecordActiveUser(ctx, productID, time.Now().In(loc).Format("2006-01-02"), userID)
+		})
 }
 
 // providePayGatewayRegistry 注册用户端支持的支付通道策略（含优惠券免付、支付宝与微信 APIv3 驱动，非生产环境支持联调桩地址）。

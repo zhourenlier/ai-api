@@ -63,16 +63,23 @@ type UserAuthStateLoader interface {
 
 // OptionalUserAuthMiddleware 负责在公开或混合路由上可选解析并校验客户端 Bearer Token 或内部 sysKey 令牌。
 type OptionalUserAuthMiddleware struct {
-	verifier *auth.Verifier
-	internal *internalauth.Verifier
-	loader   UserAuthStateLoader
-	logger   *slog.Logger
-	metrics  *observability.Metrics
+	verifier    *auth.Verifier
+	internal    *internalauth.Verifier
+	loader      UserAuthStateLoader
+	dauRecorder func(ctx context.Context, productID, userID int)
+	logger      *slog.Logger
+	metrics     *observability.Metrics
 }
 
 // NewOptionalUserAuthMiddleware 创建客户端可选用户鉴权中间件。
 func NewOptionalUserAuthMiddleware(verifier *auth.Verifier, logger *slog.Logger, metrics *observability.Metrics) *OptionalUserAuthMiddleware {
 	return &OptionalUserAuthMiddleware{verifier: verifier, logger: logger, metrics: metrics}
+}
+
+// SetDAURecorder 挂载可选的产品日活（DAU）打点回调，鉴权成功时以零阻塞方式记录活跃用户。
+func (m *OptionalUserAuthMiddleware) SetDAURecorder(fn func(ctx context.Context, productID, userID int)) *OptionalUserAuthMiddleware {
+	m.dauRecorder = fn
+	return m
 }
 
 // SetStateLoader 挂载只读用户鉴权状态加载器，启用在线会话与 Token 代号实时校验。
@@ -161,6 +168,9 @@ func (m *OptionalUserAuthMiddleware) Handler() gin.HandlerFunc {
 			TokenGen:   claims.TokenGen,
 			DeviceCode: strings.TrimSpace(claims.DeviceCode),
 		})
+		if m.dauRecorder != nil && claims.ProductID > 0 && claims.UserID > 0 {
+			m.dauRecorder(ctx.Request.Context(), claims.ProductID, claims.UserID)
+		}
 		ctx.Next()
 	}
 }

@@ -2,6 +2,19 @@
 
 本文件是项目唯一的核心业务更新日志。新增条目必须按日期倒序放在最前方，并使用规定标题和完整字段。
 
+## [2026-12-31] 经营数据大盘 — 落地双库日汇总表、Redis HLL 日活、Worker 定时滚动聚合与 ECharts 双视角工作台
+
+- 需求/业务域编号：DASHBOARD-001（详见 `docs/features/dashboard.md`）。
+- 变更范围：
+  1. 双库版本化迁移：产品子库新增 `server/migrations/product/20261231000001_add_dashboard_stats.sql`（`stat_daily_overview`、`stat_daily_plan`，同步升级 `model.ProductSchemaVersion = "20261231000001"` 与 `atlas.sum`）；主库新增 `server/migrations/master/20261231000002_add_stat_platform_daily.sql`（`stat_platform_daily` 与 `atlas.sum`）。
+  2. Redis HyperLogLog 日活与 Worker 滚动聚合：新增 `server/pkg/redisx/{dau_store.go,keys/dashboard.go}`（Redis 5.x 原生 `PFADD`/`PFCOUNT` 异常静默降级）并在 `pkg/httpmw/user_auth.go` 与 `services/api/cmd/server/wire.go` 接入零阻塞日活打点；新增 `server/data/{default,product}/dashboard.go` 与 `server/services/worker/internal/worker/stat_rollup.go`（每 10 分钟刷新当日、每日 01:00 固化前日、幂等 Upsert、数据库活跃人数兜底，支持 `-run-once=rollup:stats`）。
+  3. 管理端大盘 API、权限与 OpenAPI：`services/admin/model/permissions.go` 新增 `system.dashboard.read` 与 `product.dashboard.read`；新增 `services/admin/{model,internal/repository,internal/biz,api/v1}/dashboard.go`，注册 `GET /admin/v1/dashboard/platform`（严格按 `Principal.AllowedProductIDSlice()` 聚合）与 `GET /admin/v1/dashboard/product`（受 `CheckProductScope` 保护，含转化漏斗、套餐 Top 10 与渠道转化 Top 10）；同步 `openapi.yaml` 并重生成 `admin`/`api`/`worker` Wire 与双端 `generated.ts`。
+  4. 管理端 ECharts 工作台与测试：安装 `echarts`（按需引入折线/柱状/漏斗图与 `onUnmounted` 严格释放）；新增 Admin SDK `packages/api-client/src/modules/dashboard.ts`；升级 `src/modules/dashboard/{DashboardPage.vue,useDashboardPage.ts,DashboardChart.vue}` 支持平台/单产品双视角、日期快捷切换与产品上下文自动刷新；新增 `server/tests/unit/dashboard_test.go`、`frontend/apps/admin/tests/dashboard-page.spec.ts` 并同步 `docs/features/dashboard.md`、`docs/features/README.md` 与 `docs/01_requirements.md`。
+- API/数据/权限/消息影响：主库新增 `stat_platform_daily`，产品子库新增 `stat_daily_overview`/`stat_daily_plan`（`ProductSchemaVersion` 升至 `20261231000001`）；新增 2 条读权限码与 2 个只读 OpenAPI 接口；无 MQ 拓扑变更。
+- 验证：已运行全量 `node scripts/validate.mjs` 全部 35 项门禁 + `go test -race -count=1 ./...` + Admin（含 ECharts）/Web 双端单测与构建 100% 通过（耗时 115.1s）；已完成本地真机 E2E 审计（`cmd/migrate --scope=products` 升级 `project_test` 至 `20261231000001`、主库落盘 `stat_platform_daily`、`cmd/seed` 同步 65 条权限码、`worker -run-once=rollup:stats` 聚合今日+昨日成功；并在 E2E 中捕获并修复 `ListTopSources` SQL 将 `sources.name` 误写为 `s.code` 的真实列名缺陷；修复后复测 `GET /dashboard/platform`（`7ms`）与 `GET /dashboard/product`（`37ms`）全部通过、超 90 天与反转日期返 `400 INVALID_DATE_RANGE`、20 并发压测 20/20 通过 `goroutines=4->6`、`stat_platform_daily` 命中唯一复合索引耗时 `0.079ms`、`0 idle in transaction`，运行日志 `0 ERROR`）。
+- 流程日志与性能影响：大盘查询全部直读按 `stat_date` 索引的预聚合日汇总表，避免实时全表扫描业务大表；DAU 打点采用 Redis HyperLogLog 固定 12KB/天极低内存占用。
+- 风险和回滚：全部为增量汇总表与只读接口，无权限账号工作台自动保持原欢迎卡片；回滚仅需回退代码版本，严禁物理删表。
+
 ## [2026-12-31] 管理员数据范围 — 落地按管理员组配置产品访问范围、多组并集鉴权与 `403 PRODUCT_FORBIDDEN` 越权拦截
 
 - 需求/业务域编号：ADMIN-DATA-SCOPE-001（详见 `docs/features/admin-data-scope.md`）。

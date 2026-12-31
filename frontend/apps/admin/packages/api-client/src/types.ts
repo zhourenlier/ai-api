@@ -354,6 +354,18 @@ export type AdminEffectiveSmsScenes = components['schemas']['AdminEffectiveSmsSc
 export type AdminProductSmsSettingDetail = components['schemas']['AdminProductSmsSettingDetail'];
 export type AdminProductSmsSettingUpdateInput =
   components['schemas']['AdminProductSmsSettingUpdateRequest'];
+export interface AdminDashboardQuery {
+  startDate?: string;
+  endDate?: string;
+}
+export type AdminDashboardSummary = components['schemas']['AdminDashboardSummary'];
+export type AdminDashboardTrendItem = components['schemas']['AdminDashboardTrendItem'];
+export type AdminPlatformProductRankItem = components['schemas']['AdminPlatformProductRankItem'];
+export type AdminPlatformDashboard = components['schemas']['AdminPlatformDashboard'];
+export type AdminDashboardFunnel = components['schemas']['AdminDashboardFunnel'];
+export type AdminDashboardPlanRankItem = components['schemas']['AdminDashboardPlanRankItem'];
+export type AdminDashboardSourceRankItem = components['schemas']['AdminDashboardSourceRankItem'];
+export type AdminProductDashboard = components['schemas']['AdminProductDashboard'];
 
 export interface AdminClient {
   getHealth(options?: RequestOptions): Promise<HealthData>;
@@ -651,4 +663,12 @@ export interface AdminClient {
     input: AdminProductSmsSettingUpdateInput,
     options?: RequestOptions,
   ): Promise<AdminProductSmsSettingDetail>;
+  getPlatformDashboard(
+    query?: AdminDashboardQuery,
+    options?: RequestOptions,
+  ): Promise<AdminPlatformDashboard>;
+  getProductDashboard(
+    query?: AdminDashboardQuery,
+    options?: RequestOptions,
+  ): Promise<AdminProductDashboard>;
 }

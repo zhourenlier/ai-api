@@ -109,3 +109,10 @@
 
 - **按管理员组配置产品范围**：主库 `admin_roles` 增加 `all_products`（默认 `true`），新增多对多关联表 `admin_group_products(group_id, product_id)`；多组采用并集规则计算 `Principal.{AllProducts,AllowedProductIDs}`，`root` 组恒定全产品可见。
 - **单点越权拦截与平台收敛**：`ProductScopedAuth` 路由组按 `ResolveProduct → CheckProductScope` 挂载，访问未授权产品直接返 `403 PRODUCT_FORBIDDEN`；顶栏产品切换器、产品管理与维护通知列表按授权范围收敛；Admin 管理员组弹窗支持“全部产品 / 指定产品集合”可视化配置。
+
+## DASHBOARD-001 经营数据大盘（双库日汇总 + Redis HLL + Worker 定时聚合 + ECharts 工作台）
+
+完整规格真源持久化于 [docs/features/dashboard.md](file:///e:/wwwroot/zhourenlier/new/docs/features/dashboard.md)：
+
+- **双库预聚合与日活采集**：产品子库新增 `stat_daily_overview` 与 `stat_daily_plan`（`ProductSchemaVersion` 升级至 `20261231000001`），主库新增 `stat_platform_daily`；C 端鉴权成功轻量写入 Redis HyperLogLog 日活；Worker 每 10 分钟滚动刷新当日并每日 01:00 固化前日，支持 `-run-once=rollup:stats`。
+- **双视角接口与 ECharts 工作台**：新增 `system.dashboard.read`（平台全局，严格按授权产品范围聚合）与 `product.dashboard.read`（单产品，受 `CheckProductScope` 保护）；Admin 工作台按需引入 `echarts` 呈现 KPI 卡片、双趋势图、产品排行、转化漏斗及套餐/渠道 Top 10。

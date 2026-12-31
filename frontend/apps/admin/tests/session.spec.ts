@@ -129,6 +129,8 @@ function clientMock(overrides: Partial<AdminClient> = {}): AdminClient {
     listSmsLogs: vi.fn(),
     getProductSmsSetting: vi.fn(),
     updateProductSmsSetting: vi.fn(),
+    getPlatformDashboard: vi.fn(),
+    getProductDashboard: vi.fn(),
     ...overrides,
   };
 }

@@ -20,6 +20,7 @@
   "dependencies": {
     "@element-plus/icons-vue": "^2.3.2",
     "@project/api-client": "file:packages/api-client",
+    "echarts": "^6.1.0",
     "element-plus": "^2.9.0",
     "pinia": "^2.2.6",
     "qrcode": "^1.5.4",

@@ -179,6 +179,8 @@ function apiMock(overrides: Partial<AdminClient> = {}): AdminClient {
       },
     }),
     updateProductSmsSetting: vi.fn(),
+    getPlatformDashboard: vi.fn(),
+    getProductDashboard: vi.fn(),
     ...overrides,
   };
 }

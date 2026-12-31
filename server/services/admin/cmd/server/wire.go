@@ -72,6 +72,7 @@ func wireApp() (*app.HTTPApplication, func(), error) {
 		wire.Bind(new(v1.OAuthAppService), new(*biz.OAuthAppUsecase)),
 		wire.Bind(new(v1.PlanService), new(*biz.PlanUsecase)),
 		wire.Bind(new(v1.SMSService), new(*biz.SMSUsecase)),
+		wire.Bind(new(v1.DashboardService), new(*biz.DashboardUsecase)),
 		wire.Bind(new(admincommerce.CouponService), new(*commercebiz.CouponUsecase)),
 		wire.Bind(new(admincommerce.MembershipService), new(*commercebiz.MembershipUsecase)),
 		wire.Bind(new(admincommerce.OrderService), new(*commercebiz.OrderUsecase)),
